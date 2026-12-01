@@ -1,11 +1,12 @@
 "use client";
 
 import { Printer } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 
+import { ReceiptPaper } from "@/components/print-parts";
 import { Badge, Button, ErrorBanner, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull, withQuery } from "@/lib/api";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { decimalsOf, fromMinor, toMinor } from "@/lib/money";
 import type { Page, PosMethod, PosSale, Register, Shift } from "@/lib/types";
@@ -79,84 +80,39 @@ export function minorToInput(minor: bigint, decimals: number) {
 
 // --- Receipt slip -------------------------------------------------------------------------------
 
-/** The 80 mm till receipt. Wrap it in `.print-area` and call window.print() to print only it. */
+/** The 80 mm till receipt, in the Al-Burhan layout (see print-parts). Wrap it in `.print-area`
+ * and call window.print() to print only it. */
 export function ReceiptSlip({ sale }: { sale: PosSale }) {
-  const { company, locale, t } = useWorkspace();
-  const money = (value: string) => formatMoney(value, sale.currency, locale);
-  const label = (line: { name: string; name_ar: string }) => (locale === "ar" && line.name_ar ? line.name_ar : line.name);
+  const { locale, t } = useWorkspace();
+  const decimals = decimalsOf(sale.currency);
   const paid = sale.payments.filter((payment) => Number(payment.amount) > 0);
   // Change only comes out of cash, so the first cash line shows what was handed over (applied + change).
   const tenderedId = Number(sale.change_given) > 0 ? paid.find((payment) => payment.method === "cash")?.id : undefined;
   const shown = (payment: (typeof paid)[number]) =>
-    payment.id === tenderedId ? fromMinor(toMinor(payment.amount, decimalsOf(sale.currency)) + toMinor(sale.change_given, decimalsOf(sale.currency)), decimalsOf(sale.currency)) : payment.amount;
+    payment.id === tenderedId ? fromMinor(toMinor(payment.amount, decimals) + toMinor(sale.change_given, decimals), decimals) : payment.amount;
+  const gross = sale.lines.reduce((sum, line) => sum + toMinor((Number(line.quantity) * Number(line.unit_price)).toFixed(decimals), decimals), BigInt(0));
+  const net = sale.lines.reduce((sum, line) => sum + toMinor(line.net_amount, decimals), BigInt(0));
   return (
-    <div className="receipt-slip mx-auto w-full max-w-[320px] rounded-xl border border-line bg-surface px-5 py-6 font-mono text-[13px] leading-5 text-ink">
-      <div className="text-center">
-        <div className="text-base font-bold tracking-tight">{company.name}</div>
-        <div className="text-xs text-ink-soft">{sale.branch_name}</div>
-        {sale.receipt_header ? <div className="mt-2 text-xs whitespace-pre-line">{sale.receipt_header}</div> : null}
-      </div>
-      {sale.status === "voided" ? (
-        <div className="mt-3 rounded-md border border-danger/40 bg-danger-soft py-1 text-center text-xs font-bold tracking-widest text-danger uppercase">{t("Voided")}</div>
-      ) : null}
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-        <dt className="text-ink-soft">{t("Receipt")}</dt>
-        <dd className="text-end font-semibold">{sale.number}</dd>
-        <dt className="text-ink-soft">{t("Date")}</dt>
-        <dd className="text-end tabular-nums">{formatDate(sale.date, locale)} {formatTime(sale.created_at, locale)}</dd>
-        <dt className="text-ink-soft">{t("Cashier")}</dt>
-        <dd className="text-end">{sale.cashier ?? "—"}</dd>
-        <dt className="text-ink-soft">{t("Customer")}</dt>
-        <dd className="text-end">{sale.customer_name}</dd>
-      </dl>
-      <div className="my-3 border-t border-dashed border-line-strong" />
-      <table className="w-full text-xs">
-        <tbody>
-          {sale.lines.map((line) => (
-            <tr key={`${line.product}-${line.quantity}`} className="align-top">
-              <td className="py-0.5 pe-2">
-                <div>{label(line)}</div>
-                <div className="text-ink-soft tabular-nums">
-                  {trimQty(line.quantity)} × {money(line.unit_price)}
-                  {Number(line.discount_percent) > 0 ? ` −${trimQty(line.discount_percent)}%` : ""}
-                </div>
-              </td>
-              <td className="py-0.5 text-end tabular-nums whitespace-nowrap">{money(line.total_amount)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="my-3 border-t border-dashed border-line-strong" />
-      <dl className="grid grid-cols-[1fr_auto] gap-y-0.5 text-xs tabular-nums">
-        <dt className="text-ink-soft">{t("Subtotal")}</dt>
-        <dd className="text-end">{money(sale.subtotal)}</dd>
-        {Number(sale.tax_total) > 0 ? (
-          <>
-            <dt className="text-ink-soft">{t("VAT")}</dt>
-            <dd className="text-end">{money(sale.tax_total)}</dd>
-          </>
-        ) : null}
-        <dt className="text-sm font-bold">{t("Total")}</dt>
-        <dd className="text-end text-sm font-bold">{money(sale.total)}</dd>
-        {paid.map((payment) => (
-          <Fragment key={payment.id}>
-            <dt className="text-ink-soft">
-              {t(payment.method_label)}
-              {payment.reference ? <span className="ms-1 text-ink-faint">{payment.reference}</span> : null}
-            </dt>
-            <dd className="text-end">{money(shown(payment))}</dd>
-          </Fragment>
-        ))}
-        {Number(sale.change_given) > 0 ? (
-          <>
-            <dt className="text-ink-soft">{t("Change")}</dt>
-            <dd className="text-end">{money(sale.change_given)}</dd>
-          </>
-        ) : null}
-      </dl>
-      {sale.receipt_footer ? <div className="mt-4 text-center text-xs whitespace-pre-line text-ink-soft">{sale.receipt_footer}</div> : null}
-      <div className="mt-3 text-center text-[11px] text-ink-faint">{t("Invoice")} {sale.number}</div>
-    </div>
+    <ReceiptPaper
+      number={sale.number}
+      date={`${sale.date} ${formatTime(sale.created_at, locale)}`}
+      customer={sale.customer_name}
+      currency={sale.currency}
+      lines={sale.lines.map((line, index) => ({ key: `${line.product}-${index}`, name: locale === "ar" && line.name_ar ? line.name_ar : line.name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom, category: line.category_name, total: line.total_amount }))}
+      total={fromMinor(gross, decimals)}
+      discount={fromMinor(gross > net ? gross - net : BigInt(0), decimals)}
+      tax={sale.tax_total}
+      grandTotal={sale.total}
+      payments={paid.map((payment) => ({ label: `${t(payment.method_label)}${payment.reference ? ` ${payment.reference}` : ""}`, amount: shown(payment) }))}
+      change={sale.change_given}
+      saleNote=""
+      staffNote={sale.cashier ?? ""}
+      header={sale.receipt_header}
+      footer={sale.receipt_footer}
+      address={sale.branch_address}
+      phone={sale.branch_phone}
+      banner={sale.status === "voided" ? <div className="mt-3 border border-black py-1 text-center text-xs font-bold tracking-widest uppercase">{t("Voided")}</div> : null}
+    />
   );
 }
 

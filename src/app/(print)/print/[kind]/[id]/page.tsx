@@ -1,208 +1,264 @@
 "use client";
 
 import { Printer } from "lucide-react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
+import { DocBarcode, type Firm, Letterhead, MAROON, NAVY, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
 import { Button, ErrorBanner, Loading } from "@/components/ui";
-import { formatDate } from "@/lib/format";
 import { useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount } from "@/lib/money";
-import type { Company, Customer, DeliveryLine, DeliveryNote, Invoice, Quotation, SalesLine } from "@/lib/types";
+import type { CreditNote, DeliveryLine, DeliveryNote, Invoice, Quotation, SalesLine } from "@/lib/types";
+import { amountInWords } from "@/lib/words";
 import { useWorkspace } from "@/lib/workspace";
 
-type Kind = "quotation" | "invoice" | "delivery";
-const ENDPOINT: Record<Kind, string> = { quotation: "/sales/quotations", invoice: "/sales/invoices", delivery: "/sales/deliveries" };
-const TITLE: Record<Kind, [string, string]> = {
-  quotation: ["Quotation", "عرض سعر"],
-  invoice: ["Invoice", "فاتورة"],
-  delivery: ["Delivery note", "إذن تسليم"],
+type Kind = "quotation" | "invoice" | "delivery" | "credit";
+const ENDPOINT: Record<Kind, string> = { quotation: "/sales/quotations", invoice: "/sales/invoices", delivery: "/sales/deliveries", credit: "/sales/credit-notes" };
+
+type Line = SalesLine & { product_image?: string | null; category_name?: string | null };
+type Doc = Quotation & Invoice & CreditNote & DeliveryNote & { customer_phone?: string; branch_address?: string; branch_phone?: string; project?: number | null; project_name?: string | null };
+
+const qty = (value: string | undefined) => String(Number(value ?? 0));
+const stamp = (date: string, created?: string) => {
+  if (!created) return date;
+  const at = new Date(created);
+  return `${date} ${at.toLocaleTimeString("en-GB", { hour12: false })}`;
 };
 
-type Line = SalesLine & { product_image?: string | null };
-const trim = (value: string | undefined) => {
-  const n = Number(value ?? 0);
-  return Number.isInteger(n) ? String(n) : String(n);
-};
+/** Line sums the way the old prints showed them: gross (qty × price) and the discount off it. */
+function sums(lines: Line[], decimals: number) {
+  const round = (value: number) => Math.round(value * 10 ** decimals) / 10 ** decimals;
+  const gross = lines.reduce((sum, line) => sum + round(Number(line.quantity) * Number(line.unit_price)), 0);
+  const net = lines.reduce((sum, line) => sum + Number(line.net_amount ?? 0), 0);
+  return { gross: round(gross), discount: round(Math.max(0, gross - net)) };
+}
 
 /**
- * A4 print of a sales document, opened in its own tab from the document. The browser's print
- * dialog opens straight away; "Save as PDF" there gives the PDF.
+ * Prints in the layout Al-Burhan's staff and customers know from the previous system: the A4
+ * invoice / quotation / return (letterhead, navy table, totals, amount in words, barcode), the
+ * 80 mm receipt (?format=receipt), and the delivery note. The print dialog opens straight away;
+ * "Save as PDF" there gives the PDF.
  */
 export default function PrintDocument() {
   const { kind, id } = useParams<{ kind: Kind; id: string }>();
-  const { company, locale } = useWorkspace();
-  const doc = useResource<Quotation & Invoice & DeliveryNote>(ENDPOINT[kind] ? `${ENDPOINT[kind]}/${id}` : null);
-  const firm = useResource<Company & { logo_url?: string | null; address?: string; phone?: string; tax_registration_number?: string }>(`/organization/companies/${company.id}`);
-  const invoice = useResource<Invoice>(kind === "delivery" && doc.data ? `/sales/invoices/${doc.data.invoice}` : null);
-  const customerId = kind === "delivery" ? invoice.data?.customer : doc.data?.customer;
-  const customer = useResource<Customer>(customerId ? `/partners/customers/${customerId}` : null);
+  const receipt = useSearchParams().get("format") === "receipt";
+  const { company } = useWorkspace();
+  const doc = useResource<Doc>(ENDPOINT[kind] ? `${ENDPOINT[kind]}/${id}` : null);
+  const firm = useResource<Firm>(`/organization/companies/${company.id}`);
   const printed = useRef(false);
-  const ready = doc.data && firm.data && (kind !== "delivery" || invoice.data);
+  // The company record only changes the footer; a cashier who may not read it still prints.
+  const ready = Boolean(doc.data && (firm.data || firm.error));
 
   useEffect(() => {
     if (!ready || printed.current) return;
     printed.current = true;
-    // Give photos a moment to load before the print dialog takes the page.
     const timer = window.setTimeout(() => window.print(), 900);
     return () => window.clearTimeout(timer);
   }, [ready]);
 
   if (!ENDPOINT[kind]) return <ErrorBanner error={{ message: "Unknown document." } as never} />;
   if (doc.error) return <div className="mx-auto max-w-3xl"><ErrorBanner error={doc.error} /></div>;
-  if (!ready || !doc.data || !firm.data) return <Loading />;
+  if (!ready || !doc.data) return <Loading />;
 
   const d = doc.data;
-  const decimals = decimalsOf(d.currency ?? company.currency);
-  const money = (value: string | undefined) => formatAmount(value ?? "0", decimals);
-  const [title, titleAr] = kind === "quotation" && d.is_proforma ? ["Pro-forma invoice", "فاتورة مبدئية"] : TITLE[kind];
+  const currency = d.currency ?? company.currency;
+  const decimals = decimalsOf(currency);
+  const money = (value: string | number | undefined) => formatAmount(String(value ?? 0), decimals);
   const lines: Line[] = kind === "delivery" ? [] : (d.lines as Line[]);
-  const showPhotos = kind === "quotation" && lines.some((line) => line.product_image && line.product_type !== "service");
-  const anyDiscount = lines.some((line) => Number(line.discount_percent) > 0);
-  const anyTax = Number(d.tax_total ?? 0) > 0;
-  const c = customer.data;
-
-  return (
+  const page = receipt ? "@page { size: 80mm auto; margin: 3mm; }" : "@page { size: A4; margin: 10mm; }";
+  const toolbar = (
     <>
-      <style>{`@page { size: A4; margin: 14mm; } @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
+      <style>{`${page} @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end gap-2 px-4">
         <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
       </div>
-      <article className="mx-auto max-w-[210mm] bg-white px-[14mm] py-[12mm] text-[12.5px] leading-relaxed text-black shadow-sm print:max-w-none print:p-0 print:shadow-none" dir="ltr">
-        {/* Letterhead */}
-        <header className="flex items-start justify-between gap-6 border-b-2 border-black pb-4">
-          <div className="flex items-start gap-4">
-            {firm.data.logo_url ? (
-              // eslint-disable-next-line @next/next/no-img-element -- signed S3 link
-              <img src={firm.data.logo_url} alt="" className="h-16 w-16 object-contain" />
-            ) : null}
-            <div>
-              <p className="text-lg font-bold">{firm.data.legal_name || firm.data.name}</p>
-              {firm.data.name_ar ? <p dir="rtl" className="text-right">{firm.data.name_ar}</p> : null}
-              <p className="text-[11px] whitespace-pre-line text-neutral-600">{[firm.data.address, firm.data.phone].filter(Boolean).join("\n")}</p>
-              {firm.data.tax_registration_number ? <p className="text-[11px] text-neutral-600">Tax no. {firm.data.tax_registration_number}</p> : null}
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-2xl font-bold tracking-tight uppercase">{title}</p>
-            <p dir="rtl" className="text-base">{titleAr}</p>
-            <p className="mt-1 font-mono text-sm">{d.number}</p>
-          </div>
-        </header>
+    </>
+  );
 
-        {/* Parties and dates */}
-        <section className="mt-5 grid grid-cols-2 gap-6">
+  // --- 80 mm receipt (sales invoice or sale return) -----------------------------------------
+  if (receipt && (kind === "invoice" || kind === "credit")) {
+    const { gross, discount } = sums(lines, decimals);
+    const paid = kind === "invoice" && Number(d.amount_paid) > 0;
+    return (
+      <>
+        {toolbar}
+        <ReceiptPaper
+          number={d.number}
+          date={d.date}
+          customer={d.customer_name}
+          currency={currency}
+          lines={lines.map((line, index) => ({ key: line.id ?? index, name: line.product_name ?? line.description, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom ?? "", category: line.category_name, total: line.total_amount ?? "0" }))}
+          total={String(gross)}
+          discount={String(discount)}
+          tax={d.tax_total}
+          grandTotal={d.total}
+          payments={paid ? [{ label: "Paid", amount: d.amount_paid }, ...(Number(d.amount_due) > 0 ? [{ label: "Balance due", amount: d.amount_due }] : [])] : undefined}
+          paymentNote={kind === "credit" ? `Return of: ${d.invoice_number}` : undefined}
+          saleNote={d.notes}
+          address={d.branch_address}
+          phone={d.branch_phone}
+        />
+      </>
+    );
+  }
+
+  // --- Delivery note --------------------------------------------------------------------------
+  if (kind === "delivery") {
+    const cell = "border border-black px-1.5 py-1 align-top";
+    const label = `${cell} w-[20%] font-bold uppercase`;
+    const items = d.lines as unknown as (DeliveryLine & { category_name?: string | null })[];
+    return (
+      <>
+        {toolbar}
+        <article className="mx-auto max-w-[210mm] bg-white px-[8mm] py-[6mm] text-[12px] text-black shadow-sm print:max-w-none print:p-0 print:shadow-none" dir="ltr">
+          <Letterhead firm={firm.data} />
+          <h1 className="mt-2 text-center font-serif text-lg font-bold">Delivery Note</h1>
+          <table className="mt-4 w-full border-collapse">
+            <tbody>
+              <tr><td className={label}>Delivery ref. no.:</td><td className={cell}>{d.number || "DRAFT"}</td><td className={label}>Date of delivery:</td><td className={cell}>{stamp(d.date, d.posted_at ?? undefined)}</td></tr>
+              <tr><td className={label}>Client:</td><td className={cell}>{d.customer_name}</td><td className={label}>Attention to:</td><td className={cell}>{d.delivered_to}</td></tr>
+              <tr><td className={label}>Phone:</td><td className={cell}>{d.customer_phone}</td><td className={label}>Project:</td><td className={cell}>{d.project_name ?? ""}</td></tr>
+              <tr><td className={label}>Warehouse:</td><td className={cell}>{d.warehouse_name}</td><td className={label}>Date of order:</td><td className={cell}>{d.invoice_date} <span className="text-neutral-500">({d.invoice_number})</span></td></tr>
+              <tr><td className={label}>Delivery address:</td><td className={cell} colSpan={3}>{d.address}</td></tr>
+            </tbody>
+          </table>
+          <table className="mt-5 w-full border-collapse">
+            <thead>
+              <tr className="font-bold uppercase">
+                <th className={`${cell} w-12 text-center`}>Sl.No</th>
+                <th className={`${cell} text-start`}>Item name</th>
+                <th className={`${cell} text-start`}>Product description</th>
+                <th className={`${cell} w-28 text-center`}>Qty</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((line, index) => (
+                <tr key={line.id ?? index} className="break-inside-avoid">
+                  <td className={`${cell} text-center`}>{index + 1}</td>
+                  <td className={cell}>{line.sku}</td>
+                  <td className={cell}>{line.product_name && line.product_name !== line.sku ? line.product_name : ""}</td>
+                  <td className={`${cell} text-center tabular-nums`}>{qty(line.quantity)} {line.uom}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {d.notes ? <p className="mt-3 whitespace-pre-line">{d.notes}</p> : null}
+          <div className="mt-12 flex items-end justify-between text-[12px]">
+            <p>PREPARED BY: {d.prepared_by_name ?? ""}</p>
+            <p>RECEIVED BY</p>
+          </div>
+          <PrintFooter firm={firm.data} serif />
+        </article>
+      </>
+    );
+  }
+
+  // --- A4 invoice / quotation / sale return ----------------------------------------------------
+  const isProject = kind === "invoice" && Boolean(d.project);
+  const title = kind === "quotation" ? (d.is_proforma ? "Pro-forma Invoice" : "Quotation") : kind === "credit" ? "Sale Return" : isProject ? "Cash/Credit - Invoice" : "Invoice";
+  const numberLabel = kind === "quotation" ? "Quotation Number" : kind === "credit" ? "Return Number" : "Invoice Number";
+  const { gross, discount } = sums(lines, decimals);
+  const anyTax = Number(d.tax_total ?? 0) > 0;
+  const showPhotos = kind === "quotation" && lines.some((line) => line.product_image && line.product_type !== "service");
+  const th = "border border-neutral-500 px-1.5 py-1 font-normal";
+  const td = "border border-neutral-500 px-1.5 py-0.5";
+  const totals: [string, string][] = [
+    ["Total", money(gross)],
+    ["Discount", money(discount)],
+    ...(anyTax ? ([["VAT", money(d.tax_total)]] as [string, string][]) : []),
+    ["Grand Total", money(d.total)],
+    ...(kind === "invoice" ? ([["Paid", money(d.amount_paid)], ["Due", money(d.amount_due)]] as [string, string][]) : []),
+  ];
+  // The note sits beside the first rows, "in words" beside the last two (as on the old invoice).
+  const wordsFrom = Math.max(1, totals.length - 2);
+  const chequeName = (firm.data?.legal_name || "Al Burhan Regional Co. for Electrical Contracting & Electronics").toUpperCase();
+  return (
+    <>
+      {toolbar}
+      <article className="mx-auto max-w-[210mm] bg-white px-[6mm] py-[6mm] text-[13px] leading-snug text-black shadow-sm print:max-w-none print:p-0 print:shadow-none" dir="ltr">
+        <div className="border-b border-neutral-300 pb-1"><Letterhead firm={firm.data} /></div>
+        <h1 className="mt-2 text-center text-lg font-bold tracking-wide" style={{ color: MAROON }}>{title}</h1>
+        <section className="mt-2 grid grid-cols-2 gap-6">
           <div>
-            <p className="text-[10.5px] font-semibold tracking-wider text-neutral-500 uppercase">{kind === "delivery" ? "Deliver to" : "Bill to"}</p>
-            <p className="mt-1 text-sm font-semibold">{kind === "delivery" ? d.customer_name : d.customer_name}</p>
-            {c ? (
-              <p className="text-[11.5px] whitespace-pre-line text-neutral-700">
-                {[c.code, [c.address, c.area].filter(Boolean).join(", "), c.mobile || c.phone, c.tax_number ? `Tax no. ${c.tax_number}` : ""].filter(Boolean).join("\n")}
-              </p>
-            ) : null}
-            {kind === "delivery" && (d.delivered_to || d.address) ? (
-              <p className="mt-1 text-[11.5px] whitespace-pre-line text-neutral-700">{[d.delivered_to, d.address].filter(Boolean).join("\n")}</p>
-            ) : null}
+            <p><b>Date:</b> {stamp(d.date, d.created_at)}</p>
+            <p><b>{numberLabel}:</b> {d.number}</p>
+            {kind === "invoice" && d.due_date && d.due_date !== d.date ? <p><b>Due Date:</b> {d.due_date}</p> : null}
+            {kind === "quotation" && d.valid_until ? <p><b>Valid Until:</b> {d.valid_until}</p> : null}
+            {kind === "credit" ? <p><b>Against Invoice:</b> {d.invoice_number}</p> : null}
+            {d.reference ? <p><b>Reference:</b> {d.reference}</p> : null}
           </div>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 self-start text-[12px]">
-            <dt className="text-neutral-500">Date</dt><dd className="text-right">{formatDate(d.date, locale)}</dd>
-            {kind === "quotation" && d.valid_until ? (<><dt className="text-neutral-500">Valid until</dt><dd className="text-right">{formatDate(d.valid_until, locale)}</dd></>) : null}
-            {kind === "invoice" && d.due_date ? (<><dt className="text-neutral-500">Due date</dt><dd className="text-right">{formatDate(d.due_date, locale)}</dd></>) : null}
-            {kind === "invoice" && d.quotation_number ? (<><dt className="text-neutral-500">Quotation</dt><dd className="text-right font-mono">{d.quotation_number}</dd></>) : null}
-            {kind === "delivery" ? (<><dt className="text-neutral-500">Invoice</dt><dd className="text-right font-mono">{d.invoice_number}</dd><dt className="text-neutral-500">From</dt><dd className="text-right">{d.warehouse_name}</dd></>) : (<><dt className="text-neutral-500">Branch</dt><dd className="text-right">{d.branch_name}</dd></>)}
-            {kind !== "delivery" && d.salesperson_name ? (<><dt className="text-neutral-500">Salesperson</dt><dd className="text-right">{d.salesperson_name}</dd></>) : null}
-            {d.reference ? (<><dt className="text-neutral-500">Reference</dt><dd className="text-right">{d.reference}</dd></>) : null}
-            {kind === "delivery" && d.driver ? (<><dt className="text-neutral-500">Driver</dt><dd className="text-right">{d.driver}</dd></>) : null}
-          </dl>
+          <div>
+            <p className="font-bold">{isProject ? "Client" : "Bill To"}</p>
+            <p>{d.customer_name}</p>
+            {d.customer_phone ? <p>{d.customer_phone}</p> : null}
+            {isProject && d.project_name ? <p>{d.project_name}</p> : null}
+          </div>
         </section>
-
-        {/* Lines */}
-        {kind === "delivery" ? (
-          <table className="mt-6 w-full border-collapse text-[12px]">
-            <thead>
-              <tr className="border-y border-black text-left text-[10.5px] tracking-wider uppercase">
-                <th className="py-2 pr-2 font-semibold">#</th>
-                <th className="py-2 pr-2 font-semibold">Code</th>
-                <th className="py-2 pr-2 font-semibold">Item</th>
-                <th className="py-2 pr-2 text-right font-semibold">Ordered</th>
-                <th className="py-2 text-right font-semibold">Delivered now</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(d.lines as unknown as DeliveryLine[]).map((line, index) => (
-                <tr key={line.id ?? index} className="border-b border-neutral-300 align-top">
-                  <td className="py-2 pr-2 text-neutral-500">{index + 1}</td>
-                  <td className="py-2 pr-2 font-mono text-[11px]">{line.sku}</td>
-                  <td className="py-2 pr-2">{line.product_name}</td>
-                  <td className="py-2 pr-2 text-right tabular-nums">{trim(line.ordered_quantity)} {line.uom}</td>
-                  <td className="py-2 text-right font-semibold tabular-nums">{trim(line.quantity)} {line.uom}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <table className="mt-6 w-full border-collapse text-[12px]">
-            <thead>
-              <tr className="border-y border-black text-left text-[10.5px] tracking-wider uppercase">
-                <th className="py-2 pr-2 font-semibold">#</th>
-                {showPhotos ? <th className="py-2 pr-2 font-semibold">Photo</th> : null}
-                <th className="py-2 pr-2 font-semibold">Item</th>
-                <th className="py-2 pr-2 text-right font-semibold">Qty</th>
-                <th className="py-2 pr-2 text-right font-semibold">Unit price</th>
-                {anyDiscount ? <th className="py-2 pr-2 text-right font-semibold">Disc.</th> : null}
-                {anyTax ? <th className="py-2 pr-2 text-right font-semibold">VAT</th> : null}
-                <th className="py-2 text-right font-semibold">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((line, index) => (
-                <tr key={line.id ?? index} className="break-inside-avoid border-b border-neutral-300 align-top">
-                  <td className="py-2 pr-2 text-neutral-500">{index + 1}</td>
-                  {showPhotos ? (
-                    <td className="py-2 pr-2">
-                      {line.product_image && line.product_type !== "service" ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- signed S3 link
-                        <img src={line.product_image} alt="" className="h-14 w-14 rounded border border-neutral-200 object-cover" />
-                      ) : <span className="inline-block h-14 w-14" />}
-                    </td>
-                  ) : null}
-                  <td className="py-2 pr-2">
-                    <span className="font-mono text-[10.5px] text-neutral-500">{line.sku}</span>
-                    <span className="block font-medium">{line.product_name}</span>
-                    {line.description ? <span className="block text-[11px] text-neutral-600">{line.description}</span> : null}
+        <table className="mt-2 w-full border-collapse text-[13px]">
+          <thead>
+            <tr className="text-white" style={{ background: NAVY }}>
+              <th className={`${th} w-8`}>#</th>
+              {showPhotos ? <th className={`${th} w-16`}>Photo</th> : null}
+              <th className={th}>Description</th>
+              <th className={`${th} w-24`}>Qty</th>
+              <th className={`${th} w-24`}>Unit Price</th>
+              <th className={`${th} w-24`}>Total</th>
+              <th className={`${th} w-24`}>SubTotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line, index) => (
+              <tr key={line.id ?? index} className="break-inside-avoid">
+                <td className={`${td} text-center`}>{index + 1}</td>
+                {showPhotos ? (
+                  <td className={td}>
+                    {line.product_image && line.product_type !== "service" ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- signed S3 link
+                      <img src={line.product_image} alt="" className="h-12 w-12 object-cover" />
+                    ) : null}
                   </td>
-                  <td className="py-2 pr-2 text-right tabular-nums">{trim(line.quantity)} {line.uom}</td>
-                  <td className="py-2 pr-2 text-right tabular-nums">{money(line.unit_price)}</td>
-                  {anyDiscount ? <td className="py-2 pr-2 text-right tabular-nums">{Number(line.discount_percent) ? `${trim(line.discount_percent)}%` : "—"}</td> : null}
-                  {anyTax ? <td className="py-2 pr-2 text-right tabular-nums">{trim(line.tax_rate)}%</td> : null}
-                  <td className="py-2 text-right font-medium tabular-nums">{money(line.total_amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        {/* Totals */}
-        {kind !== "delivery" ? (
-          <section className="mt-4 flex justify-end">
-            <dl className="grid w-72 grid-cols-[1fr_auto] gap-y-1 text-[12.5px] tabular-nums">
-              <dt className="text-neutral-600">Subtotal</dt><dd className="text-right">{money(d.subtotal)}</dd>
-              {anyTax ? (<><dt className="text-neutral-600">VAT</dt><dd className="text-right">{money(d.tax_total)}</dd></>) : null}
-              <dt className="border-t border-black pt-1.5 text-sm font-bold">Total {d.currency}</dt>
-              <dd className="border-t border-black pt-1.5 text-right text-sm font-bold">{money(d.total)}</dd>
-              {kind === "invoice" && Number(d.amount_paid) > 0 ? (<><dt className="text-neutral-600">Paid</dt><dd className="text-right">{money(d.amount_paid)}</dd><dt className="font-semibold">Balance due</dt><dd className="text-right font-semibold">{money(d.amount_due)}</dd></>) : null}
-            </dl>
-          </section>
+                ) : null}
+                <td className={td}>
+                  {line.product_name ?? line.description}
+                  {line.description && line.description !== line.product_name ? <span className="block text-[11px] text-neutral-600">{line.description}</span> : null}
+                </td>
+                <td className={`${td} text-center tabular-nums`}>{qty(line.quantity)} {line.uom}</td>
+                <td className={`${td} text-center tabular-nums`}>{money(line.unit_price)}</td>
+                <td className={`${td} text-center tabular-nums`}>{money(Number(line.quantity) * Number(line.unit_price))}</td>
+                <td className={`${td} text-center tabular-nums`}>{money(line.total_amount)}{Number(line.discount_percent) > 0 ? <span className="block text-[10px] text-neutral-600">−{qty(line.discount_percent)}%</span> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table className="w-full border-collapse text-[13px]">
+          <tbody>
+            {totals.map(([label, value], index) => (
+              <tr key={label}>
+                {index === 0 ? <td className={`${td} w-[64%] text-center align-top`} rowSpan={wordsFrom}><p>Note</p>{d.notes ? <p className="mt-1 text-start text-[12px] whitespace-pre-line">{d.notes}</p> : null}</td> : null}
+                {index === wordsFrom ? (
+                  <td className={`${td} text-center align-middle`} rowSpan={totals.length - wordsFrom} style={{ background: PALE }}>
+                    In Words
+                    <br />
+                    {amountInWords(d.total, currency)} only
+                  </td>
+                ) : null}
+                <td className={td} style={{ background: PALE }}>{label}</td>
+                <td className={`${td} w-[19%] text-center tabular-nums ${label === "Grand Total" ? "font-semibold" : ""}`} style={{ background: PALE }}>{value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {isProject ? (
+          <div className="mt-4 text-[11px]">
+            <p className="font-bold">Note:</p>
+            <ol className="ms-5 list-decimal">
+              <li>Replacement and Return within 15 Days.</li>
+              <li>The Cheques should be made under the name of <b>&quot;{chequeName}&quot;</b></li>
+            </ol>
+          </div>
         ) : null}
-
-        {d.notes ? <p className="mt-6 text-[11.5px] whitespace-pre-line text-neutral-700">{d.notes}</p> : null}
-
-        {/* Signatures */}
-        <footer className="mt-14 grid grid-cols-2 gap-10 text-[11px] text-neutral-600">
-          <div className="border-t border-neutral-400 pt-1.5">{kind === "delivery" ? "Received by (name, signature, date)" : "Customer signature"}</div>
-          <div className="border-t border-neutral-400 pt-1.5 text-right">For {firm.data.name}</div>
-        </footer>
-        <p className="mt-8 text-center text-[10px] text-neutral-400">{d.number} · printed {new Date().toLocaleString("en-GB")}</p>
+        <div className="mt-6"><DocBarcode value={d.number} /></div>
+        <PrintFooter firm={firm.data} />
       </article>
     </>
   );

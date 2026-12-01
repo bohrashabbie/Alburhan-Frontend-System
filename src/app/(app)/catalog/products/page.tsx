@@ -137,6 +137,7 @@ export default function ProductsPage() {
         { name: "dimensions", label: "Dimensions", hint: "e.g. Ø90 × 55 mm" },
         { name: "cutout", label: "Cut-out", hint: "e.g. Ø75 mm" },
         { name: "weight_kg", label: "Weight (kg)", type: "number", nullable: true },
+        { name: "standard_cost", label: "Standard cost (KWD)", type: "number", hint: "Usual purchase cost. Offered as the cost when stock is added in Kuwait." },
         { name: "lifetime_hours", label: "Lifetime (hours)", type: "number", nullable: true },
         { name: "warranty_months", label: "Warranty (months)", type: "number", nullable: true },
         { name: "mounting", label: "Mounting" },
@@ -178,6 +179,7 @@ export default function ProductsPage() {
         dimensions: row?.dimensions ?? "",
         cutout: row?.cutout ?? "",
         weight_kg: text(row?.weight_kg),
+        standard_cost: row ? String(Number(row.standard_cost)) : "0",
         lifetime_hours: text(row?.lifetime_hours),
         warranty_months: text(row?.warranty_months),
         mounting: row?.mounting ?? "",
@@ -193,6 +195,12 @@ export default function ProductsPage() {
       keepOpenAfterCreate
       drawerExtra={(row) => (
         <>
+        {can("inventory.adjustment.create") && row.product_type !== "service" ? (
+          <Link href={`/inventory/add-stock?product=${row.id}`} className="mb-3 flex items-center justify-between rounded-xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm hover:bg-accent/10">
+            <span><span className="font-medium">{t("Add stock")}</span><span className="block text-ink-soft">{t("Quantities for every store in every country, for this product and its other colours.")}</span></span>
+            <span aria-hidden className="text-ink-soft">→</span>
+          </Link>
+        ) : null}
         {can("inventory.stock.view") && row.product_type === "stock" ? (
           <Link href={`/inventory/items/${row.id}`} className="mb-4 flex items-center justify-between rounded-xl border border-line px-4 py-3 text-sm hover:bg-surface-muted">
             <span><span className="font-medium">{t("Stock, reservations and history")}</span><span className="block text-ink-soft">{t("Every location, what's on order and every movement.")}</span></span>

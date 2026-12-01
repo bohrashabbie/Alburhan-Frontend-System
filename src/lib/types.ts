@@ -214,6 +214,7 @@ export type Product = Audited &
     lifetime_hours: number | null;
     warranty_months: number | null;
     weight_kg: string | null;
+    standard_cost: string;
     image_url: string | null;
     income_account: number | null;
     expense_account: number | null;
@@ -599,6 +600,7 @@ export type SalesLine = {
   product_name?: string;
   uom?: string;
   product_type?: "stock" | "non_stock" | "service";
+  category_name?: string | null;
   description: string;
   quantity: string;
   unit_price: string;
@@ -616,8 +618,13 @@ type SalesHeader = Audited & {
   date: string;
   branch: number;
   branch_name: string;
+  branch_address?: string;
+  branch_phone?: string;
   customer: number;
   customer_name: string;
+  customer_phone?: string;
+  project?: number | null;
+  project_name?: string | null;
   salesperson: number | null;
   salesperson_name: string | null;
   currency: string;
@@ -682,7 +689,11 @@ export type DeliveryNote = Audited & {
   schedule_status: ScheduleStatus;
   schedule_note: string;
   invoice_number: string;
+  invoice_date?: string;
   customer_name: string;
+  customer_phone?: string;
+  project_name?: string | null;
+  prepared_by_name?: string | null;
   warehouse: number;
   warehouse_name: string;
   delivered_to: string;
@@ -830,6 +841,7 @@ export type PosSaleLine = {
   name: string;
   name_ar: string;
   uom: string;
+  category_name?: string | null;
   quantity: string;
   unit_price: string;
   discount_percent: string;
@@ -849,6 +861,8 @@ export type PosSale = {
   register_name: string;
   branch: number;
   branch_name: string;
+  branch_address?: string;
+  branch_phone?: string;
   number: string;
   date: string;
   customer: number;

@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
 import { InvoicePicker } from "@/components/invoice-picker";
+import { PrintLink } from "@/components/print-link";
 import { SalesLinesView } from "@/components/sales-lines";
 import { Button, Drawer, ErrorBanner, Loading, SelectField, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -137,7 +138,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
 function Viewer({ doc, onDone }: { doc: CreditNote; onDone: () => void }) {
   const { locale, t } = useWorkspace();
   return (
-    <Drawer open large wide onClose={onDone} title={doc.number} action={<SalesStatus status={doc.status} posted="Posted" />}>
+    <Drawer open large wide onClose={onDone} title={doc.number} action={<span className="flex items-center gap-2">{doc.status === "posted" ? <PrintLink kind="credit" id={doc.id} /> : null}<SalesStatus status={doc.status} posted="Posted" /></span>}>
       <div className="profile-section flex flex-col gap-6 pb-6">
         <Facts items={[[t("Invoice"), doc.invoice_number], [t("Customer"), doc.customer_name], [t("Date"), formatDate(doc.date, locale)], [t("Journal entry"), doc.journal_number ?? "—"]]} />
         {doc.reason ? <p className="text-[15px]">{doc.reason}</p> : null}
