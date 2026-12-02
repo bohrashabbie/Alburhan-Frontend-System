@@ -1335,6 +1335,8 @@ const AR: Record<string, string> = {
   "Weight (kg)": "الوزن (كغ)",
   "Groups variants of one model, e.g. MS-DL-R01.": "يجمع أصناف الموديل الواحد، مثل MS-DL-R01.",
   "Unique code, e.g. MS-DL-R01-10W.": "رمز فريد، مثل MS-DL-R01-10W.",
+  // Login
+  "Email or username": "البريد الإلكتروني أو اسم المستخدم",
 };
 
 export function translate(locale: Locale, text: string) {
