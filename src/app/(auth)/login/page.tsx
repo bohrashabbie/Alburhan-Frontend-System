@@ -61,7 +61,9 @@ export default function LoginPage() {
   const submit = () =>
     action.run(async () => {
       await session.login(email.trim(), password);
-      await freshStart("/overview");
+      // Back to the page the person was on when the session ended (same site only).
+      const next = new URLSearchParams(window.location.search).get("next") ?? "";
+      await freshStart(next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/overview");
     });
 
   return (

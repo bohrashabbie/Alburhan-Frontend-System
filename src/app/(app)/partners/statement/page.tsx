@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
+import { RemountOnQuery } from "@/components/remount-on-query";
 import { Button, EmptyState, ErrorBanner, Loading, PageHeader, TextField } from "@/components/ui";
 import { withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -98,7 +99,9 @@ function Statement() {
 export default function CustomerStatementPage() {
   return (
     <Suspense fallback={<Loading />}>
-      <Statement />
+      <RemountOnQuery keys={["customer"]}>
+        <Statement />
+      </RemountOnQuery>
     </Suspense>
   );
 }

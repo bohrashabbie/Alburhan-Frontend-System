@@ -321,9 +321,35 @@ export function AppShell({ locale, children }: { locale: Locale; children: React
     if (error?.status === 401) router.replace("/login");
   }, [error, router]);
 
+  useEffect(() => {
+    // A screen's code file that can't be fetched (usually an old tab after a server update):
+    // reload the page once, rather than leaving a blank screen until someone presses refresh.
+    const stale = (text: string) => /ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(text);
+    const reloadOnce = (text: string) => {
+      if (!stale(text)) return;
+      try {
+        const last = Number(sessionStorage.getItem("ab_stale_reload") || 0);
+        if (Date.now() - last < 30_000) return;
+        sessionStorage.setItem("ab_stale_reload", String(Date.now()));
+      } catch {
+        return;
+      }
+      window.location.reload();
+    };
+    const onError = (event: ErrorEvent) => reloadOnce(`${event.message} ${event.error?.name ?? ""}`);
+    const onRejection = (event: PromiseRejectionEvent) => reloadOnce(`${event.reason?.name ?? ""} ${event.reason?.message ?? event.reason ?? ""}`);
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+
   if (isLoading || !me) {
     if (error && error.status !== 401) {
-      return <Loading label="Can't load your account. Refresh to try again." />;
+      // Retried by itself (useMe); this shows only while the server is unreachable.
+      return <Loading label="Can't reach the server. Trying again…" />;
     }
     return <Loading />;
   }

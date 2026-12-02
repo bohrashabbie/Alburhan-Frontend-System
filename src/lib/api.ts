@@ -31,6 +31,7 @@ async function send<T>(url: string, method: string, body?: unknown): Promise<T> 
     throw new ApiError(0, "network_error", "Can't reach the server. Check your connection.");
   }
 
+  if (response.status === 401) toSignIn();
   if (response.status === 204) return null as T;
   const data = await response.json().catch(() => null);
   if (!response.ok) {
@@ -42,6 +43,17 @@ async function send<T>(url: string, method: string, body?: unknown): Promise<T> 
     );
   }
   return data as T;
+}
+
+/** The session ended (signed out elsewhere, or a week idle): go to sign-in and come back here
+ * afterwards, instead of every screen showing an error until someone refreshes. */
+function toSignIn() {
+  if (typeof window === "undefined") return;
+  const here = `${window.location.pathname}${window.location.search}`;
+  if (window.location.pathname.startsWith("/login")) return;
+  // A full page load on purpose: nothing from the ended session should stay in memory.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`/login?next=${encodeURIComponent(here)}`);
 }
 
 const v1 = (path: string) => `/api/v1${path}`;

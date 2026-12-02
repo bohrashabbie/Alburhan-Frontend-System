@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { ProductPicker } from "@/components/product-picker";
+import { RemountOnQuery } from "@/components/remount-on-query";
 import { Button, EmptyState, ErrorBanner, Loading, PageHeader, SelectField, TextField } from "@/components/ui";
 import { api, withQuery } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
@@ -207,7 +208,9 @@ function AddStock() {
 export default function AddStockPage() {
   return (
     <Suspense fallback={<Loading />}>
-      <AddStock />
+      <RemountOnQuery keys={["product"]}>
+        <AddStock />
+      </RemountOnQuery>
     </Suspense>
   );
 }

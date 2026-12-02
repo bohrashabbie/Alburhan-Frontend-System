@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { EmptyState, ErrorBanner, Loading, PageHeader, SelectField, TextField } from "@/components/ui";
+import { RemountOnQuery } from "@/components/remount-on-query";
 import { useAccounts } from "@/lib/accounting";
 import { withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -115,7 +116,9 @@ export default function LedgerPage() {
   // useSearchParams needs a Suspense boundary.
   return (
     <Suspense fallback={<Loading />}>
-      <LedgerReport />
+      <RemountOnQuery keys={["account", "from", "to"]}>
+        <LedgerReport />
+      </RemountOnQuery>
     </Suspense>
   );
 }

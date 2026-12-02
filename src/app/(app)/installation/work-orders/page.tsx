@@ -6,6 +6,7 @@ import { Suspense, useState } from "react";
 import { DocumentList } from "@/components/document-list";
 import { Loading, SelectField } from "@/components/ui";
 import { WorkOrderEditor, WorkOrderViewer, whenText } from "@/components/work-order";
+import { RemountOnQuery } from "@/components/remount-on-query";
 import { formatDate } from "@/lib/format";
 import { useResource } from "@/lib/hooks";
 import { JOB_STATUSES, JobStatusBadge } from "@/lib/projects";
@@ -63,7 +64,9 @@ function RequestsList() {
 export default function InstallationRequestsPage() {
   return (
     <Suspense fallback={<Loading />}>
-      <RequestsList />
+      <RemountOnQuery keys={["view", "project"]}>
+        <RequestsList />
+      </RemountOnQuery>
     </Suspense>
   );
 }
