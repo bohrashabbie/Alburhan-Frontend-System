@@ -21,7 +21,7 @@ async function fresh(invoice: Invoice): Promise<Invoice> {
   }
 }
 
-/** Search posted invoices by number or customer and pick one (for deliveries and credit notes). */
+/** Search posted invoices (paid or not) by number or customer and pick one (for deliveries and credit notes). */
 export function InvoicePicker({
   label,
   value,
@@ -44,7 +44,7 @@ export function InvoicePicker({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const results = useResource<Page<Invoice>>(
-    open ? withQuery("/sales/invoices", { company: company.id, search: query.trim(), open: "true", customer: customer ?? "", page_size: 8 }) : null,
+    open ? withQuery("/sales/invoices", { company: company.id, search: query.trim(), issued: "true", customer: customer ?? "", page_size: 8 }) : null,
   );
 
   useEffect(() => {

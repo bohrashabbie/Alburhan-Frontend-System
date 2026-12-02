@@ -127,7 +127,8 @@ function Viewer({ doc, onDone }: { doc: Invoice; onDone: () => void }) {
   const [cancelDate, setCancelDate] = useState(today());
   const action = useAction();
   const decimals = decimalsOf(doc.currency);
-  const open = doc.status === "posted" || doc.status === "partially_paid";
+  // Paid invoices still get delivered and can still be returned; only drafts and cancelled ones have no actions.
+  const open = doc.status === "posted" || doc.status === "partially_paid" || doc.status === "paid";
   const money = (value: string) => `${formatAmount(value, decimals)} ${doc.currency}`;
 
   const cancel = () =>
