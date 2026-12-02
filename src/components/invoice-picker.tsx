@@ -3,12 +3,23 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { withQuery } from "@/lib/api";
+import { api, withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount } from "@/lib/money";
 import type { Invoice, Page } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
+
+/** The invoice as it is now. The search list can be a remembered copy, and an invoice edited
+ * since (a draft saved again gets new line ids, posting gives it a number) would then send line
+ * ids that no longer exist. Falls back to the copy if the fetch fails. */
+async function fresh(invoice: Invoice): Promise<Invoice> {
+  try {
+    return await api.get<Invoice>(`/sales/invoices/${invoice.id}`);
+  } catch {
+    return invoice;
+  }
+}
 
 /** Search posted invoices by number or customer and pick one (for deliveries and credit notes). */
 export function InvoicePicker({
@@ -97,10 +108,10 @@ export function InvoicePicker({
                   type="button"
                   role="option"
                   aria-selected={false}
-                  onClick={() => {
-                    onChange(invoice);
+                  onClick={async () => {
                     setQuery("");
                     setOpen(false);
+                    onChange(await fresh(invoice));
                   }}
                   className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-muted"
                 >
