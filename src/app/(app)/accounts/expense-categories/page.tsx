@@ -24,13 +24,12 @@ export default function ExpenseCategoriesPage() {
         { label: "Status", render: (row) => <ActiveBadge active={row.is_active} /> },
       ]}
       fields={[
-        { name: "code", label: "Code", required: true },
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
         { name: "account", label: "Account", type: "select", required: true, options: (accounts.data?.results ?? []).map((item) => [String(item.id), `${item.code} · ${name(item)}`]), hint: "The expense account this spending is booked to." },
         { name: "is_active", label: "Active", type: "checkbox" },
       ]}
-      initial={(row) => ({ code: row?.code ?? "", name: row?.name ?? "", name_ar: row?.name_ar ?? "", account: row ? String(row.account) : "", is_active: row?.is_active ?? true })}
+      initial={(row) => ({ name: row?.name ?? "", name_ar: row?.name_ar ?? "", account: row ? String(row.account) : "", is_active: row?.is_active ?? true })}
       toPayload={() => ({ company: company.id })}
     />
   );

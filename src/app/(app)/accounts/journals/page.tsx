@@ -42,7 +42,6 @@ export default function JournalsPage() {
         { label: "Status", render: (row) => <ActiveBadge active={row.is_active} /> },
       ]}
       fields={[
-        { name: "code", label: "Code", required: true, hint: "2–4 letters, e.g. BK2." },
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
         { name: "journal_type", label: "Type", type: "select", required: true, options: TYPES },
@@ -50,7 +49,6 @@ export default function JournalsPage() {
         { name: "is_active", label: "Active", type: "checkbox" },
       ]}
       initial={(row) => ({
-        code: row?.code ?? "",
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
         journal_type: row?.journal_type ?? "general",

@@ -13,7 +13,7 @@ import type { PosSale } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 function SaleDrawer({ sale: initial, onDone }: { sale: PosSale; onDone: () => void }) {
-  const { company, locale, can, t } = useWorkspace();
+  const { company, locale, can, isAdmin, t } = useWorkspace();
   const live = useResource<PosSale>(`/pos/sales/${initial.id}`);
   const sale = live.data ?? initial;
   const [voiding, setVoiding] = useState(false);
@@ -45,6 +45,19 @@ function SaleDrawer({ sale: initial, onDone }: { sale: PosSale; onDone: () => vo
               <Row label={t("Paid")} value={money(sale.tendered)} />
               <Row label={t("Change")} value={money(sale.change_given)} />
             </dl>
+            {isAdmin && sale.stock_sources?.some((source) => source.delivery !== sale.stock_sources?.[0]?.delivery) ? (
+              <section className="rounded-xl border border-line text-sm">
+                <h3 className="border-b border-line px-4 py-2.5 font-semibold">{t("Taken from stores")}</h3>
+                <ul className="divide-y divide-line">
+                  {sale.stock_sources.map((source, index) => (
+                    <li key={`${source.product}-${source.warehouse}-${index}`} className="flex items-center justify-between gap-3 px-4 py-2">
+                      <span className="min-w-0"><span className="font-mono text-xs">{source.sku}</span> · {source.warehouse_name}</span>
+                      <span className="shrink-0 tabular-nums">{Number(source.quantity)} <span className="ms-2 font-mono text-xs text-ink-soft">{source.delivery}</span></span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {sale.status === "voided" ? (
               <section className="rounded-xl border border-danger/30 bg-danger-soft/40 px-4 py-3 text-sm">
                 <div className="font-semibold text-danger">{t("Voided")} · {sale.credit_note_number}</div>

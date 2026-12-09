@@ -50,7 +50,6 @@ export default function SuppliersPage() {
       fields={[
         { name: "name", label: "Name", required: true, section: "General" },
         { name: "name_ar", label: "Name (Arabic)" },
-        { name: "code", label: "Code", lockOnEdit: true, hint: "Leave empty to number automatically." },
         { name: "country", label: "Country", type: "country", nullable: true },
         { name: "currency", label: "Invoice currency", type: "select", required: true, options: currencyOptions },
         { name: "intercompany", label: "Group company", type: "select", nullable: true, options: groupCompanies, hint: "Set when this supplier is another Al-Burhan company." },
@@ -68,7 +67,6 @@ export default function SuppliersPage() {
       initial={(row) => ({
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
-        code: row?.code ?? "",
         country: row?.country ?? "",
         currency: row?.currency ?? company.currency,
         intercompany: row?.intercompany ? String(row.intercompany) : "",

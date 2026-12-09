@@ -59,7 +59,6 @@ export default function RegistersPage() {
       ]}
       fields={[
         { name: "branch", label: "Branch", type: "select", required: true, options: (showrooms.length ? showrooms : branches).map((item) => [String(item.id), name(item)]) },
-        { name: "code", label: "Code", required: true, lockOnEdit: true, hint: "e.g. SR1-T1" },
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
         { name: "warehouse", label: "Sells from", type: "select", required: true, section: "Selling", options: warehouses.map((item) => [String(item.id), name(item)]), hint: "Goods sold here leave this warehouse." },
@@ -80,13 +79,10 @@ export default function RegistersPage() {
         { name: "cash_journal", label: "Cash journal", type: "select", required: true, section: "Money", options: journals.filter((item) => item.journal_type === "cash").map((item) => [String(item.id), `${item.code} · ${name(item)}`]), hint: "The drawer." },
         { name: "card_journal", label: "Card journal", type: "select", required: true, options: journals.filter((item) => item.journal_type === "bank").map((item) => [String(item.id), `${item.code} · ${name(item)}`]), hint: "KNET and card settlements." },
         { name: "cash_difference_account", label: "Cash over / short account", type: "select", nullable: true, wide: true, options: [["", t("Record only")], ...accounts.map((item): [string, string] => [String(item.id), `${item.code} ${name(item)}`])], hint: "Booked when the counted cash differs from the expected cash at shift close." },
-        { name: "receipt_header", label: "Receipt header", type: "textarea", section: "Receipt", wide: true, hint: "Address, phone, tax number." },
-        { name: "receipt_footer", label: "Receipt footer", type: "textarea", wide: true, hint: "e.g. the return policy." },
         { name: "is_active", label: "Active", type: "checkbox", wide: true },
       ]}
       initial={(row) => ({
         branch: row ? String(row.branch) : showrooms[0] ? String(showrooms[0].id) : branches[0] ? String(branches[0].id) : "",
-        code: row?.code ?? "",
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
         warehouse: row ? String(row.warehouse) : warehouses[0] ? String(warehouses[0].id) : "",
@@ -95,8 +91,6 @@ export default function RegistersPage() {
         cash_journal: row ? String(row.cash_journal) : String(journals.find((item) => item.journal_type === "cash")?.id ?? ""),
         card_journal: row ? String(row.card_journal) : String(journals.find((item) => item.journal_type === "bank")?.id ?? ""),
         cash_difference_account: row?.cash_difference_account ? String(row.cash_difference_account) : "",
-        receipt_header: row?.receipt_header ?? "",
-        receipt_footer: row?.receipt_footer ?? "",
         is_active: row?.is_active ?? true,
       })}
       toPayload={() => ({ company: company.id })}

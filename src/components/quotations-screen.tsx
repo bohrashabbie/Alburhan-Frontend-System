@@ -1,6 +1,6 @@
 "use client";
 
-import { FileCheck, Send, Snowflake, XCircle } from "lucide-react";
+import { FileCheck, FileSpreadsheet, Send, Snowflake, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
 
@@ -9,13 +9,29 @@ import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
 import { PrintLink } from "@/components/print-link";
 import { Badge, Button, Drawer, ErrorBanner, SelectField, TextAreaField, TextField } from "@/components/ui";
-import { api, idOrNull, withQuery } from "@/lib/api";
+import { api, downloadFile, idOrNull, withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount } from "@/lib/money";
 import { SalesStatus, today } from "@/lib/sales";
 import type { Currency, Customer, Page, Quotation, Warehouse } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
+
+/** The quotation as an Excel file in Al-Burhan's own quotation layout (photos, specs, terms). */
+function DownloadQuotation({ doc }: { doc: Quotation }) {
+  const { t } = useWorkspace();
+  const action = useAction();
+  const file = `${(doc.number || `draft-quotation-${doc.id}`).replaceAll("/", "-")}.xlsx`;
+  return (
+    <span className="inline-flex flex-col items-end">
+      <button type="button" disabled={action.pending} onClick={() => action.run(() => downloadFile(`/sales/quotations/${doc.id}/xlsx`, file))} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium text-ink hover:bg-surface-muted disabled:opacity-60">
+        <FileSpreadsheet aria-hidden className="size-4" />
+        {action.pending ? t("Preparing…") : t("Download Excel")}
+      </button>
+      {action.error ? <span className="mt-1 text-xs text-danger">{action.error.message}</span> : null}
+    </span>
+  );
+}
 
 /** True on the pro-forma ("dummy invoice") list: new documents are saved as pro-forma. */
 const Proforma = createContext(false);
@@ -70,6 +86,7 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
       footer={
         <div className="flex items-center gap-2">
           {doc && can("sales.quotation.delete") ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
+          {doc ? <DownloadQuotation doc={doc} /> : null}
           <span className="flex-1" />
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
           <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>
@@ -150,7 +167,7 @@ function Viewer({ doc, onDone }: { doc: Quotation; onDone: () => void }) {
     });
 
   return (
-    <Drawer open large wide onClose={onDone} title={doc.number} action={<span className="flex items-center gap-2"><PrintLink kind="quotation" id={doc.id} /><SalesStatus status={doc.status} /></span>}>
+    <Drawer open large wide onClose={onDone} title={doc.number} action={<span className="flex items-center gap-2"><PrintLink kind="quotation" id={doc.id} /><DownloadQuotation doc={doc} /><SalesStatus status={doc.status} /></span>}>
       <div className="profile-section flex flex-col gap-6 pb-6">
         <Facts items={[[t("Customer"), doc.customer_name], [t("Date"), formatDate(doc.date, locale)], [t("Valid until"), formatDate(doc.valid_until, locale)], [t("Branch"), doc.branch_name]]} />
         {doc.invoice_number ? (

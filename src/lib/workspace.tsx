@@ -22,6 +22,8 @@ type Workspace = {
   branches: BranchRef[];
   /** True if a company-wide role exists in the current company. */
   companyWide: boolean;
+  /** The main administrator, or an Administrator of the whole company (not one store). */
+  isAdmin: boolean;
   setCompany: (id: number) => void;
   setBranch: (id: number | null) => void;
   setLocale: (locale: Locale) => void;
@@ -105,6 +107,7 @@ export function WorkspaceProvider({
       companies,
       branches,
       companyWide,
+      isAdmin: me.is_superuser || grants.some((grant) => grant.role === "administrator" && grant.branch === null),
       setCompany: (id) => remember({ company: id, branch: null }),
       setBranch: (id) => remember({ company: company.id, branch: id }),
       setLocale: (next) => {

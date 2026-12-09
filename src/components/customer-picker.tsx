@@ -1,14 +1,19 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Search, UserPlus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { withQuery } from "@/lib/api";
-import { useResource } from "@/lib/hooks";
+import { PhoneField } from "@/components/phone-field";
+import { Button, TextField } from "@/components/ui";
+import { api, withQuery } from "@/lib/api";
+import { useAction, useResource } from "@/lib/hooks";
 import type { Customer, Page } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
-/** Search the current company's customers by name, code, mobile or contact and pick one. */
+const phoneOf = (customer: Customer) => customer.mobile || customer.phone || "";
+
+/** Search the current company's customers by name or phone and pick one, or add a new one
+ * (name and phone) without leaving the form. */
 export function CustomerPicker({
   label,
   value,
@@ -22,15 +27,17 @@ export function CustomerPicker({
   error?: string;
   disabled?: boolean;
 }) {
-  const { company, name, t } = useWorkspace();
+  const { company, can, name, t } = useWorkspace();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const term = query.trim();
   const results = useResource<Page<Customer>>(
     open ? withQuery("/partners/customers", { company: company.id, search: term, is_active: "true", page_size: 8 }) : null,
   );
+  const canAdd = can("partners.customer.create");
 
   useEffect(() => {
     if (!open) return;
@@ -41,6 +48,27 @@ export function CustomerPicker({
     return () => document.removeEventListener("mousedown", outside);
   }, [open]);
 
+  const pick = (customer: Customer) => {
+    onChange(customer);
+    setQuery("");
+    setOpen(false);
+    setAdding(false);
+  };
+
+  if (adding) {
+    // What was typed in the search box starts the new customer: digits are the phone, words the name.
+    const typedPhone = /^[+\d\s-]{5,}$/.test(term);
+    return (
+      <NewCustomer
+        label={label}
+        initialName={typedPhone ? "" : term}
+        initialPhone={typedPhone ? term.replace(/\s+/g, "") : ""}
+        onCancel={() => setAdding(false)}
+        onCreated={pick}
+      />
+    );
+  }
+
   return (
     <div ref={box} className="relative flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium text-ink">
@@ -50,7 +78,7 @@ export function CustomerPicker({
         <div className="flex h-10 items-center justify-between gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm">
           <span className="min-w-0 truncate">
             <span className="font-medium">{name(value)}</span>
-            <span className="ms-2 font-mono text-xs text-ink-soft">{value.code}</span>
+            {phoneOf(value) ? <span className="ms-2 text-xs text-ink-soft tabular-nums" dir="ltr">{phoneOf(value)}</span> : null}
           </span>
           {!disabled ? (
             <button type="button" aria-label={t("Clear")} onClick={() => onChange(null)} className="rounded-md p-0.5 text-ink-soft hover:bg-surface-muted">
@@ -66,7 +94,7 @@ export function CustomerPicker({
             type="search"
             autoComplete="off"
             disabled={disabled}
-            placeholder={t("Choose a customer")}
+            placeholder={t("Name or phone number")}
             value={query}
             aria-invalid={Boolean(error)}
             onFocus={() => setOpen(true)}
@@ -80,7 +108,7 @@ export function CustomerPicker({
       )}
       {error ? <p className="text-sm text-danger">{error}</p> : null}
       {open && !value ? (
-        <ul role="listbox" className="absolute top-[4.25rem] z-30 max-h-72 w-full overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-lg">
+        <ul role="listbox" className="absolute top-[4.25rem] z-30 max-h-80 w-full overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-lg">
           {!results.data ? (
             <li className="px-3 py-2 text-sm text-ink-soft">{t("Loading…")}</li>
           ) : results.data.results.length === 0 ? (
@@ -92,22 +120,60 @@ export function CustomerPicker({
                   type="button"
                   role="option"
                   aria-selected={false}
-                  onClick={() => {
-                    onChange(customer);
-                    setQuery("");
-                    setOpen(false);
-                  }}
-                  className="block w-full rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-muted"
+                  onClick={() => pick(customer)}
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-muted"
                 >
-                  <span className="font-medium">{name(customer)}</span>
-                  <span className="ms-2 font-mono text-xs text-ink-soft">{customer.code}</span>
-                  <span className="block text-xs text-ink-soft">{customer.mobile || customer.phone || customer.email || "—"}</span>
+                  <span className="min-w-0 truncate font-medium">{name(customer)}</span>
+                  <span className="shrink-0 text-xs text-ink-soft tabular-nums" dir="ltr">{phoneOf(customer) || "—"}</span>
                 </button>
               </li>
             ))
           )}
+          {canAdd ? (
+            <li className="mt-1 border-t border-line pt-1">
+              <button type="button" onClick={() => { setAdding(true); setOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-medium text-link hover:bg-surface-muted">
+                <UserPlus aria-hidden className="size-4" />
+                {t("New customer")}
+                {term ? <span className="truncate text-ink-soft">“{term}”</span> : null}
+              </button>
+            </li>
+          ) : null}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+/** Name and phone are enough to sell or quote; the rest can be filled in under Customers. */
+function NewCustomer({ label, initialName, initialPhone, onCancel, onCreated }: { label: string; initialName: string; initialPhone: string; onCancel: () => void; onCreated: (customer: Customer) => void }) {
+  const { company, t } = useWorkspace();
+  const [customerName, setCustomerName] = useState(initialName);
+  const [phone, setPhone] = useState(initialPhone);
+  const action = useAction();
+  const save = () =>
+    action.run(async () => {
+      const created = await api.post<Customer>("/partners/customers", { company: company.id, name: customerName.trim(), mobile: phone, customer_type: "individual" });
+      onCreated(created);
+    });
+  return (
+    <div
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface-muted/40 p-3"
+      onKeyDown={(event) => {
+        // Enter adds the customer instead of submitting the quotation or invoice around it.
+        if (event.key !== "Enter" || (event.target as HTMLElement).tagName === "BUTTON") return;
+        event.preventDefault();
+        if (customerName.trim()) void save();
+      }}
+    >
+      <p className="text-sm font-medium">{label} · {t("New customer")}</p>
+      <TextField label={t("Name")} autoFocus required value={customerName} onChange={(e) => setCustomerName(e.target.value)} error={action.field("name")} />
+      <PhoneField label={t("Phone")} value={phone} onChange={setPhone} error={action.field("mobile")} />
+      {action.error && !action.field("name") && !action.field("mobile") ? <p className="text-sm text-danger">{action.error.message}</p> : null}
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onCancel}>{t("Cancel")}</Button>
+        {/* Not a submit button: the picker often sits inside another form. */}
+        <Button pending={action.pending} disabled={!customerName.trim()} onClick={save}>{t("Add customer")}</Button>
+      </div>
     </div>
   );
 }

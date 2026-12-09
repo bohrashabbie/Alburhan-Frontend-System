@@ -601,6 +601,10 @@ export type SalesLine = {
   uom?: string;
   product_type?: "stock" | "non_stock" | "service";
   category_name?: string | null;
+  product_name_ar?: string;
+  category_name_ar?: string;
+  /** Quotations only: the full specification text. */
+  product_spec?: string;
   description: string;
   quantity: string;
   unit_price: string;
@@ -646,6 +650,8 @@ export type Quotation = SalesHeader & {
   sent_at: string | null;
   invoice: number | null;
   invoice_number: string | null;
+  prepared_by_name?: string | null;
+  attention?: string;
   lines: SalesLine[];
 };
 
@@ -842,6 +848,7 @@ export type PosSaleLine = {
   name_ar: string;
   uom: string;
   category_name?: string | null;
+  category_name_ar?: string;
   quantity: string;
   unit_price: string;
   discount_percent: string;
@@ -887,8 +894,15 @@ export type PosSale = {
   receipt_footer: string;
   lines: PosSaleLine[];
   payments: PosPayment[];
+  /** Which store each item came from; shown in the back office, never on the receipt. */
+  stock_sources?: PosStockSource[];
   created_at: string;
 };
+
+export type PosStockSource = { product: number; sku: string; warehouse: number; warehouse_name: string; quantity: string; delivery: string };
+
+/** Free stock of one product in one store, for taking a big order from several stores. */
+export type StoreStock = { warehouse: number; code: string; name: string; name_ar: string; branch_name: string | null; is_register_store: boolean; free: string };
 
 export type PosProduct = {
   id: number;

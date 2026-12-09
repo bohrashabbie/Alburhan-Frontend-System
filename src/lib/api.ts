@@ -114,3 +114,19 @@ export function withQuery(path: string, query: Record<string, string | number | 
  * with a cryptic "invalid pk" instead of "this field is required"). */
 export const idOrNull = (value: string | number | null | undefined) =>
   value === "" || value === null || value === undefined ? null : Number(value);
+
+/** Downloads a file the API sends (Excel, XML…) under `filename`. */
+export async function downloadFile(path: string, filename: string) {
+  const response = await fetch(v1(path), { headers: { "x-app-request": "1" } });
+  if (response.status === 401) toSignIn();
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new ApiError(response.status, data?.code ?? "error", data?.message ?? "Download failed.", data?.fields ?? {});
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

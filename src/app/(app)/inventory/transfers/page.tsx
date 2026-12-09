@@ -1,16 +1,17 @@
 "use client";
 
-import { ArrowRight, PackageCheck, Plus, Send, Trash2 } from "lucide-react";
+import { ArrowRight, PackagePlus, PackageCheck, Plus, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
+import { FamilyPicker } from "@/components/family-picker";
 import { ProductPicker } from "@/components/product-picker";
-import { Button, Drawer, ErrorBanner, IconButton, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Button, Drawer, ErrorBanner, IconButton, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { onSubmit, useAction } from "@/lib/hooks";
+import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { DocStatus, LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
-import type { Product, Transfer } from "@/lib/types";
+import type { Page, Product, Transfer, Unit } from "@/lib/types";
 import { ImportTransfer } from "@/components/import-transfer";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -32,6 +33,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
   );
   const save = useAction();
   const remove = useAction();
+  const [addingProduct, setAddingProduct] = useState(false);
   const sourceValue = source || (warehouses[0] ? String(warehouses[0].id) : "");
   const setLine = (index: number, patch: Partial<LineDraft>) => setLines(lines.map((line, i) => (i === index ? { ...line, ...patch } : line)));
 
@@ -103,10 +105,18 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
               <h3 className="text-base font-bold">{t("Lines")}</h3>
               <p className="text-sm text-ink-soft">Only free stock (available minus reserved) can be sent.</p>
             </div>
-            <Button variant="secondary" onClick={() => setLines([...lines, newLine()])}>
-              <Plus aria-hidden className="size-4" />
-              {t("Add line")}
-            </Button>
+            <span className="flex flex-wrap gap-2">
+              {can("inventory.transfer.create") ? (
+                <Button variant="secondary" disabled={!sourceValue} onClick={() => setAddingProduct(true)}>
+                  <PackagePlus aria-hidden className="size-4" />
+                  {t("Product not in the catalogue")}
+                </Button>
+              ) : null}
+              <Button variant="secondary" onClick={() => setLines([...lines, newLine()])}>
+                <Plus aria-hidden className="size-4" />
+                {t("Add line")}
+              </Button>
+            </span>
           </div>
           <div className="overflow-visible rounded-xl border border-line">
             <table className="w-full table-fixed text-sm">
@@ -147,7 +157,69 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
       </form>
+      {addingProduct ? (
+        <ManualProduct
+          warehouseId={sourceValue}
+          warehouseName={name(warehouses.find((item) => String(item.id) === sourceValue) ?? { name: "", name_ar: "" })}
+          onClose={() => setAddingProduct(false)}
+          onAdded={(line) => {
+            // Fill the first empty line, otherwise add one.
+            const empty = lines.findIndex((item) => !item.productId);
+            setLines(empty >= 0 ? lines.map((item, i) => (i === empty ? line : item)) : [...lines, line]);
+            setAddingProduct(false);
+          }}
+        />
+      ) : null}
     </Drawer>
+  );
+}
+
+/** A product that isn't in the catalogue yet: it is added to the catalogue, and the quantity in
+ * hand is booked into the sending store so the transfer can go. */
+function ManualProduct({ warehouseId, warehouseName, onClose, onAdded }: { warehouseId: string; warehouseName: string; onClose: () => void; onAdded: (line: LineDraft) => void }) {
+  const { name, t } = useWorkspace();
+  const units = useResource<Page<Unit>>("/catalog/units?page_size=200&is_active=true");
+  const [values, setValues] = useState({ sku: "", name: "", name_ar: "", category: "", uom: "", quantity: "", unit_cost: "" });
+  const set = (field: keyof typeof values) => (value: string) => setValues((current) => ({ ...current, [field]: value }));
+  const unitList = units.data?.results ?? [];
+  const uom = values.uom || String(unitList.find((unit) => unit.code === "PCS")?.id ?? unitList[0]?.id ?? "");
+  const action = useAction();
+  const save = () =>
+    action.run(async () => {
+      const added = await api.post<{ product: { id: number; sku: string; name: string } }>("/inventory/transfers/manual-product", {
+        warehouse: Number(warehouseId),
+        sku: values.sku.trim(),
+        name: values.name.trim(),
+        name_ar: values.name_ar.trim(),
+        category: idOrNull(values.category),
+        uom: idOrNull(uom),
+        quantity: values.quantity || "0",
+        unit_cost: values.unit_cost || null,
+      });
+      onAdded({ product: null, productId: added.product.id, label: `${added.product.sku} · ${added.product.name}`, quantity: values.quantity });
+    });
+  return (
+    <Modal open onClose={onClose} title={t("Product not in the catalogue")}>
+      <form onSubmit={onSubmit(save)} className="flex flex-col gap-4">
+        <p className="text-sm text-ink-soft">{t("It is added to the product catalogue, and the quantity is booked into")} <span className="font-medium text-ink">{warehouseName}</span> {t("so it can be sent.")}</p>
+        <ErrorBanner error={action.error} />
+        <TextField label={t("Name")} autoFocus required value={values.name} onChange={(e) => set("name")(e.target.value)} error={action.field("name")} />
+        <TextField label={t("Name (Arabic)")} dir="rtl" value={values.name_ar} onChange={(e) => set("name_ar")(e.target.value)} />
+        <TextField label={t("Product code")} value={values.sku} onChange={(e) => set("sku")(e.target.value)} hint={t("The model number. Leave empty to make one from the name.")} error={action.field("sku")} />
+        <FamilyPicker label={t("Product family")} value={values.category} onChange={set("category")} error={action.field("category")} />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <SelectField label={t("Unit")} value={uom} onChange={(e) => set("uom")(e.target.value)} error={action.field("uom")}>
+            {unitList.map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {name(unit)}</option>)}
+          </SelectField>
+          <TextField label={t("Quantity")} inputMode="decimal" required value={values.quantity} onChange={(e) => set("quantity")(e.target.value)} error={action.field("quantity")} />
+          <TextField label={t("Cost each")} inputMode="decimal" value={values.unit_cost} onChange={(e) => set("unit_cost")(e.target.value)} hint={t("Optional")} />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>{t("Cancel")}</Button>
+          <Button type="submit" pending={action.pending} disabled={!values.name.trim() || !values.category || !(Number(values.quantity) > 0)}>{t("Add to transfer")}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

@@ -35,7 +35,6 @@ export default function WarehousesPage() {
         { label: "Status", render: (row) => <ActiveBadge active={row.is_active} /> },
       ]}
       fields={[
-        { name: "code", label: "Code", required: true, lockOnEdit: true },
         { name: "warehouse_type", label: "Type", type: "select", required: true, options: WAREHOUSE_TYPES },
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
@@ -51,7 +50,6 @@ export default function WarehousesPage() {
         { name: "is_active", label: "Active", type: "checkbox" },
       ]}
       initial={(row) => ({
-        code: row?.code ?? "",
         warehouse_type: row?.warehouse_type ?? "main",
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",

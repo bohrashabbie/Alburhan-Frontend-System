@@ -25,7 +25,6 @@ export default function LeaveTypesPage() {
       fields={[
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
-        { name: "code", label: "Code", required: true, lockOnEdit: true, hint: "Short, e.g. hajj" },
         { name: "is_paid", label: "Paid", type: "checkbox", hint: "Unpaid leave is deducted from pay." },
         { name: "uses_annual_balance", label: "Uses the annual leave balance", type: "checkbox" },
         { name: "days_per_year", label: "Days a year", type: "number", hint: "Limit for this type; 0 = no limit." },
@@ -34,7 +33,6 @@ export default function LeaveTypesPage() {
       initial={(row) => ({
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
-        code: row?.code ?? "",
         is_paid: row?.is_paid ?? true,
         uses_annual_balance: row?.uses_annual_balance ?? false,
         days_per_year: row ? String(Number(row.days_per_year)) : "0",

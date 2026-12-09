@@ -54,7 +54,6 @@ export default function CategoriesPage() {
       fields={[
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
-        { name: "code", label: "Code", required: true, lockOnEdit: true, hint: "Lowercase with dashes, e.g. flood-light." },
         { name: "group", label: "Group", type: "select", required: true, options: GROUPS },
         { name: "parent", label: "Inside family", type: "select", nullable: true, options: parents, hint: "Optional, for sub-families." },
         { name: "is_active", label: "Active", type: "checkbox" },
@@ -62,7 +61,6 @@ export default function CategoriesPage() {
       initial={(row) => ({
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
-        code: row?.code ?? "",
         group: row?.group ?? "indoor",
         parent: row?.parent ? String(row.parent) : "",
         is_active: row?.is_active ?? true,

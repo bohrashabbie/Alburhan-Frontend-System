@@ -19,7 +19,7 @@ import type { Currency, Customer, CustomerBalance, Invoice, Page } from "@/lib/t
 import { useWorkspace } from "@/lib/workspace";
 
 function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
-  const { company, branch, branches, can, name, t } = useWorkspace();
+  const { company, branch, branches, can, isAdmin, name, t } = useWorkspace();
   const warehouses = useWarehouses();
   const currencies = useResource<Page<Currency>>("/organization/currencies?page_size=500&is_active=true");
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -69,7 +69,7 @@ function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
       title={doc ? t("Draft invoice") : t("New invoice")}
       footer={
         <div className="flex items-center gap-2">
-          {doc && can("sales.invoice.delete") ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
+          {doc && isAdmin ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
           <span className="flex-1" />
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
           <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>

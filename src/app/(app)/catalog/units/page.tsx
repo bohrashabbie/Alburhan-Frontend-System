@@ -27,7 +27,6 @@ export default function UnitsPage() {
         { label: "Status", render: (row) => <ActiveBadge active={row.is_active} /> },
       ]}
       fields={[
-        { name: "code", label: "Code", required: true, lockOnEdit: true, hint: "Short, e.g. PCS or M." },
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
         { name: "allow_decimal", label: "Can be sold in fractions (e.g. 2.5 m)", type: "checkbox" },
@@ -36,7 +35,6 @@ export default function UnitsPage() {
         { name: "is_active", label: "Active", type: "checkbox" },
       ]}
       initial={(row) => ({
-        code: row?.code ?? "",
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
         allow_decimal: row?.allow_decimal ?? false,

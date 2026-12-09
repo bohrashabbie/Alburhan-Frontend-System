@@ -199,7 +199,6 @@ export default function PriceListsPage() {
       fields={[
         { name: "name", label: "Name", required: true, hint: "e.g. Retail, Contractors" },
         { name: "name_ar", label: "Name (Arabic)" },
-        { name: "code", label: "Code", required: true, lockOnEdit: true },
         { name: "currency", label: "Currency", type: "select", required: true, options: currencyOptions },
         { name: "valid_from", label: "Valid from", type: "date", nullable: true },
         { name: "valid_to", label: "Valid to", type: "date", nullable: true },
@@ -209,7 +208,6 @@ export default function PriceListsPage() {
       initial={(row) => ({
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
-        code: row?.code ?? "",
         currency: row?.currency ?? (company as { currency: string }).currency,
         valid_from: row?.valid_from ?? "",
         valid_to: row?.valid_to ?? "",

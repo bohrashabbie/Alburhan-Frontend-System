@@ -268,14 +268,12 @@ export default function RolesPage() {
         },
       ]}
       fields={[
-        { name: "code", label: "Code", required: true, lockOnEdit: true, hint: "Lowercase, e.g. salesperson." },
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
         { name: "is_active", label: "Active", type: "checkbox" },
         { name: "description", label: "Description", type: "textarea" },
       ]}
       initial={(row) => ({
-        code: row?.code ?? "",
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
         is_active: row?.is_active ?? true,

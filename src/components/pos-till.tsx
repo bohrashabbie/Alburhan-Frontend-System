@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, CreditCard, Gift, Lightbulb, Minus, PauseCircle, Plus, Search, TicketPercent, Trash2, UserRound, X } from "lucide-react";
+import { Banknote, CreditCard, Gift, Lightbulb, Minus, PauseCircle, Plus, Search, Store, Trash2, UserRound, X } from "lucide-react";
 import { type KeyboardEvent, useDeferredValue, useRef, useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
@@ -10,16 +10,19 @@ import { formatMoney } from "@/lib/format";
 import { useAction, useResource } from "@/lib/hooks";
 import { decimalsOf, fromMinor, toMinor } from "@/lib/money";
 import { CloseShiftForm, formatTime, lineTotals, OpenShiftForm, POS_METHODS, PrintButton, ReceiptSlip, roundUpTo, trimQty, useRegisters } from "@/lib/pos";
-import type { Customer, PosCatalog, PosMethod, PosProduct, PosSale, Register, Shift } from "@/lib/types";
+import type { Customer, GiftCard, PosCatalog, PosMethod, PosProduct, PosSale, Register, Shift, StoreStock } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
-type CartLine = { product: PosProduct; quantity: string; discount: string };
+/** Quantities taken from other stores for one line (only when the till's own store is short). */
+type SourcePick = { warehouse: number; name: string; quantity: string };
+/** `discount` is a percent, or money off the whole line when `discountMode` is "amount". */
+type CartLine = { product: PosProduct; quantity: string; discount: string; discountMode?: "percent" | "amount"; sources?: SourcePick[] | null };
 type Payment = { method: PosMethod; amount: string; reference: string };
 
 const METHOD_ICONS: Record<PosMethod, typeof Banknote> = { cash: Banknote, knet: CreditCard, card: CreditCard, gift_card: Gift };
 
 /** A sale put aside to serve the next customer, kept on this computer until it is taken up again. */
-type HeldSale = { at: string; cart: CartLine[]; customer: Customer | null; coupon: string };
+type HeldSale = { at: string; cart: CartLine[]; customer: Customer | null };
 const heldKey = (register: number) => `ab_held_sales_${register}`;
 function readHeld(register: number): HeldSale[] {
   try {
@@ -124,7 +127,7 @@ function ShiftBar({ registers, register, shift, onPick, onOpen, onClose }: { reg
 // --- The till: catalogue on the start side, cart on the end side -------------------------------
 
 function Till({ register, shiftId, onSold }: { register: Register; shiftId: number; onSold: () => void }) {
-  const { company, locale, name, t } = useWorkspace();
+  const { company, can, locale, name, t } = useWorkspace();
   const decimals = decimalsOf(company.currency);
   const [search, setSearch] = useState("");
   const deferred = useDeferredValue(search);
@@ -139,9 +142,8 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
   // Read once when the till opens (it only ever renders in the browser, after the register loads).
   const [held, setHeld] = useState<HeldSale[]>(() => (typeof window === "undefined" ? [] : readHeld(register.id)));
   const [showHeld, setShowHeld] = useState(false);
-  const [coupon, setCoupon] = useState<{ code: string; percent: string } | null>(null);
-  const [couponCode, setCouponCode] = useState("");
-  const couponCheck = useAction();
+  const [storesFor, setStoresFor] = useState<number | null>(null);
+  const [sellingCard, setSellingCard] = useState(false);
   const saveHeld = (next: HeldSale[]) => {
     setHeld(next);
     try {
@@ -151,29 +153,18 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
     }
   };
   const hold = () => {
-    saveHeld([{ at: new Date().toISOString(), cart, customer, coupon: coupon?.code ?? "" }, ...held]);
+    saveHeld([{ at: new Date().toISOString(), cart, customer }, ...held]);
     setCart([]);
     setCustomer(null);
-    setCoupon(null);
   };
   const resume = (index: number) => {
     const sale = held[index];
-    if (cart.length) saveHeld([{ at: new Date().toISOString(), cart, customer, coupon: coupon?.code ?? "" }, ...held.filter((_, i) => i !== index)]);
+    if (cart.length) saveHeld([{ at: new Date().toISOString(), cart, customer }, ...held.filter((_, i) => i !== index)]);
     else saveHeld(held.filter((_, i) => i !== index));
     setCart(sale.cart);
     setCustomer(sale.customer);
-    setCoupon(null);
-    setCouponCode(sale.coupon);
     setShowHeld(false);
   };
-  const applyCoupon = () =>
-    couponCheck.run(async () => {
-      const found = await api.get<{ code: string; discount_percent: string }>(withQuery("/pos/coupons/check", { company: company.id, code: couponCode.trim() }));
-      const percent = String(Number(found.discount_percent));
-      setCoupon({ code: found.code, percent });
-      // Every line gets at least the coupon's discount.
-      setCart((lines) => lines.map((line) => (Number(line.discount || "0") < Number(percent) ? { ...line, discount: percent } : line)));
-    });
   const searchBox = useRef<HTMLInputElement>(null);
   const money = (minor: bigint) => formatMoney(fromMinor(minor, decimals), company.currency, locale);
 
@@ -181,13 +172,16 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
   const categories = catalog.data?.categories ?? [];
   const inCart = (product: PosProduct) => cart.find((line) => line.product.id === product.id);
   const soldOut = (product: PosProduct) => product.stock !== null && Number(product.stock) <= 0;
+  /** More is wanted than this till's store has, and no other stores were chosen yet. */
+  const short = (line: CartLine) => line.product.stock !== null && !line.sources?.length && Number(line.quantity || "0") > Number(line.product.stock);
 
   const add = (product: PosProduct) => {
-    if (soldOut(product)) return;
+    // Nothing here: the cashier picks the stores it comes from straight away.
+    if (soldOut(product) && !inCart(product)) setStoresFor(product.id);
     setCart((lines) => {
       const existing = lines.find((line) => line.product.id === product.id);
-      if (!existing) return [...lines, { product, quantity: "1", discount: coupon?.percent ?? "" }];
-      return lines.map((line) => (line === existing ? { ...line, quantity: String(Number(line.quantity) + 1) } : line));
+      if (!existing) return [...lines, { product, quantity: "1", discount: "" }];
+      return lines.map((line) => (line === existing ? { ...line, quantity: String(Number(line.quantity) + 1), sources: null } : line));
     });
   };
   const update = (product: PosProduct, patch: Partial<CartLine>) => setCart((lines) => lines.map((line) => (line.product.id === product.id ? { ...line, ...patch } : line)));
@@ -195,8 +189,9 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
   const step = (line: CartLine, delta: number) => {
     const next = Number(line.quantity || "0") + delta;
     if (next <= 0) remove(line.product);
-    else update(line.product, { quantity: String(next) });
+    else update(line.product, { quantity: String(next), sources: null });
   };
+  const amounts = (line: CartLine) => lineTotals(line.product.price, line.quantity, line.discount, taxRate, decimals, line.discountMode === "amount");
 
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
@@ -212,8 +207,8 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
 
   const totals = cart.reduce(
     (sum, line) => {
-      const amounts = lineTotals(line.product.price, line.quantity, line.discount, taxRate, decimals);
-      return { net: sum.net + amounts.net, tax: sum.tax + amounts.tax, total: sum.total + amounts.total };
+      const figures = amounts(line);
+      return { net: sum.net + figures.net, tax: sum.tax + figures.tax, total: sum.total + figures.total };
     },
     { net: 0n, tax: 0n, total: 0n },
   );
@@ -222,8 +217,6 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
   const finished = (sale: PosSale) => {
     setDone(sale);
     setCart([]);
-    setCoupon(null);
-    setCouponCode("");
     setCustomer(null);
     setPickingCustomer(false);
     setPaying(false);
@@ -280,13 +273,12 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
                   key={product.id}
                   type="button"
                   onClick={() => add(product)}
-                  disabled={out}
-                  className={`pos-tile group relative flex flex-col overflow-hidden rounded-xl border bg-surface p-2 text-start hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60 ${line ? "border-link ring-2 ring-link/20" : "border-line hover:border-line-strong"}`}
+                  className={`pos-tile group relative flex flex-col overflow-hidden rounded-xl border bg-surface p-2 text-start hover:shadow-md ${out && !line ? "opacity-70" : ""} ${line ? "border-link ring-2 ring-link/20" : "border-line hover:border-line-strong"}`}
                 >
                   {line ? <span className="absolute top-3 end-3 z-10 inline-flex min-w-7 items-center justify-center rounded-full bg-link px-2 py-0.5 text-xs font-bold text-white tabular-nums">{trimQty(line.quantity)}</span> : null}
                   {product.stock !== null ? (
                     <span className={`absolute top-3 start-3 z-10 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap tabular-nums shadow-sm ${out ? "bg-danger-soft text-danger" : low ? "bg-warning-soft text-warning" : "bg-surface/90 text-ink-soft"}`}>
-                      {out ? t("Out of stock") : `${product.stock} ${t("in stock")}`}
+                      {out ? t("Other stores") : `${product.stock} ${t("in stock")}`}
                     </span>
                   ) : null}
                   {product.image ? (
@@ -312,7 +304,7 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
         <div className="border-b border-line px-4 py-3">
           {pickingCustomer ? (
             <div className="flex items-end gap-2">
-              <div className="flex-1"><CustomerPicker label={t("Customer")} value={customer} onChange={(picked) => { setCustomer(picked); if (picked) setPickingCustomer(false); }} /></div>
+              <div className="min-w-0 flex-1"><CustomerPicker label={t("Customer")} value={customer} onChange={(picked) => { setCustomer(picked); if (picked) setPickingCustomer(false); }} /></div>
               <Button variant="secondary" onClick={() => setPickingCustomer(false)}>{t("Cancel")}</Button>
             </div>
           ) : (
@@ -320,7 +312,11 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink-soft"><UserRound aria-hidden className="size-5" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{customer ? name(customer) : name({ name: register.walk_in_customer_name, name_ar: register.walk_in_customer_name_ar })}</span>
-                <span className="block text-xs text-ink-soft">{customer ? customer.code : t("Default customer for this till")}</span>
+                {customer ? (
+                  <span className="block text-xs text-ink-soft tabular-nums" dir="ltr">{customer.mobile || customer.phone || "—"}</span>
+                ) : (
+                  <span className="block text-xs text-ink-soft">{t("Default customer for this till")}</span>
+                )}
               </span>
               {customer ? (
                 <IconButton label={t("Clear")} onClick={() => setCustomer(null)}><X aria-hidden className="size-4" /></IconButton>
@@ -340,7 +336,7 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
           ) : (
             <ul className="divide-y divide-line">
               {cart.map((line) => {
-                const amounts = lineTotals(line.product.price, line.quantity, line.discount, taxRate, decimals);
+                const figures = amounts(line);
                 return (
                   <li key={line.product.id} className="flex flex-col gap-2 px-4 py-3">
                     <div className="flex items-start justify-between gap-3">
@@ -348,27 +344,46 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
                         <span className="block truncate text-sm font-medium">{name(line.product)}</span>
                         <span className="block text-xs text-ink-soft tabular-nums">{formatMoney(line.product.price, company.currency, locale)} / {line.product.uom}</span>
                       </span>
-                      <span className="text-sm font-semibold tabular-nums">{money(amounts.total)}</span>
+                      <span className="flex shrink-0 items-center gap-1">
+                        <span className="text-sm font-semibold tabular-nums">{money(figures.total)}</span>
+                        <IconButton label={t("Remove")} className="-me-2 -mt-1.5" onClick={() => remove(line.product)}><Trash2 aria-hidden className="size-4" /></IconButton>
+                      </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center rounded-lg border border-line-strong">
                         <button type="button" aria-label={t("Less")} onClick={() => step(line, -1)} className="flex size-9 items-center justify-center rounded-s-lg hover:bg-surface-muted"><Minus aria-hidden className="size-4" /></button>
                         <input
                           aria-label={t("Quantity")}
                           inputMode={line.product.allow_decimal ? "decimal" : "numeric"}
                           value={line.quantity}
-                          onChange={(e) => update(line.product, { quantity: e.target.value })}
+                          onChange={(e) => update(line.product, { quantity: e.target.value, sources: null })}
                           className="h-9 w-14 border-x border-line-strong bg-surface text-center text-sm tabular-nums"
                         />
                         <button type="button" aria-label={t("More")} onClick={() => step(line, 1)} className="flex size-9 items-center justify-center rounded-e-lg hover:bg-surface-muted"><Plus aria-hidden className="size-4" /></button>
                       </span>
-                      <label className="ms-auto flex items-center gap-1 text-xs text-ink-soft">
-                        {t("Disc.")}
-                        <input inputMode="decimal" value={line.discount} onChange={(e) => update(line.product, { discount: e.target.value })} placeholder="0" className="h-9 w-14 rounded-lg border border-line-strong bg-surface px-2 text-end text-sm tabular-nums" />
-                        %
-                      </label>
-                      <IconButton label={t("Remove")} onClick={() => remove(line.product)}><Trash2 aria-hidden className="size-4" /></IconButton>
+                      {line.product.stock !== null ? (
+                        <IconButton label={t("Take from other stores")} className={short(line) || line.sources?.length ? "text-link" : ""} onClick={() => setStoresFor(line.product.id)}><Store aria-hidden className="size-4" /></IconButton>
+                      ) : null}
+                      <input aria-label={t("Discount")} inputMode="decimal" value={line.discount} onChange={(e) => update(line.product, { discount: e.target.value })} placeholder={t("Disc.")} className="ms-auto h-9 w-16 rounded-lg border border-line-strong bg-surface px-2 text-end text-sm tabular-nums" />
+                      <span className="inline-flex rounded-lg border border-line-strong p-0.5 text-xs" role="group" aria-label={t("Discount as")}>
+                        {(["percent", "amount"] as const).map((mode) => (
+                          <button key={mode} type="button" aria-pressed={(line.discountMode ?? "percent") === mode} onClick={() => update(line.product, { discountMode: mode, discount: "" })} className={`h-8 min-w-8 rounded-md px-1.5 font-medium ${(line.discountMode ?? "percent") === mode ? "bg-accent text-white" : "text-ink-soft hover:bg-surface-muted"}`}>
+                            {mode === "percent" ? "%" : company.currency}
+                          </button>
+                        ))}
+                      </span>
                     </div>
+                    {short(line) ? (
+                      <button type="button" onClick={() => setStoresFor(line.product.id)} className="self-start rounded-md bg-warning-soft px-2 py-1 text-xs font-medium text-warning">
+                        {t("Only")} {trimQty(line.product.stock ?? "0")} {t("here")} · {t("Take the rest from other stores")}
+                      </button>
+                    ) : null}
+                    {line.sources?.length ? (
+                      <p className="text-xs text-ink-soft">
+                        <Store aria-hidden className="me-1 inline size-3.5 align-[-2px]" />
+                        {line.sources.map((source) => `${source.name} ${trimQty(source.quantity)}`).join(" · ")}
+                      </p>
+                    ) : null}
                   </li>
                 );
               })}
@@ -382,26 +397,17 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
             {totals.tax > 0n ? <div className="flex justify-between text-ink-soft"><dt>{t("VAT")} {trimQty(taxRate)}%</dt><dd>{money(totals.tax)}</dd></div> : null}
             <div className="flex justify-between text-lg font-bold"><dt>{t("Total")}</dt><dd>{money(totals.total)}</dd></div>
           </dl>
-          <div className="mt-3 flex items-center gap-2">
-            {coupon ? (
-              <p className="flex h-10 flex-1 items-center justify-between rounded-lg bg-[#f0ecff] px-3 text-sm">
-                <span><TicketPercent aria-hidden className="me-1.5 inline size-4 align-[-3px] text-link" />{t("Coupon")} <span className="font-semibold">{coupon.code}</span> · {coupon.percent}%</span>
-                <button type="button" aria-label={t("Remove coupon")} onClick={() => { setCoupon(null); setCouponCode(""); }}><X aria-hidden className="size-4" /></button>
-              </p>
-            ) : (
-              <>
-                <input aria-label={t("Coupon code")} placeholder={t("Coupon code")} value={couponCode} onChange={(e) => setCouponCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && couponCode.trim()) void applyCoupon(); }} className="h-10 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm uppercase" />
-                <Button variant="secondary" className="h-10" disabled={!couponCode.trim() || cart.length === 0} pending={couponCheck.pending} onClick={applyCoupon}>{t("Apply")}</Button>
-              </>
-            )}
-          </div>
-          {couponCheck.error ? <p className="mt-1 text-xs text-danger">{couponCheck.error.fields.coupon ?? couponCheck.error.message}</p> : null}
           <div className="mt-3 flex gap-2">
             <Button variant="secondary" className="h-14 px-4" disabled={cart.length === 0} onClick={() => setCart([])} aria-label={t("Clear cart")}><Trash2 aria-hidden className="size-5" /></Button>
             <Button variant="secondary" className="relative h-14 px-4" disabled={cart.length === 0 && held.length === 0} onClick={() => (cart.length ? hold() : setShowHeld(true))} aria-label={cart.length ? t("Hold this sale") : t("Held sales")} title={cart.length ? t("Hold this sale") : t("Held sales")}>
               <PauseCircle aria-hidden className="size-5" />
               {held.length ? <span className="absolute -end-1 -top-1 flex size-5 items-center justify-center rounded-full bg-link text-[11px] font-semibold text-white">{held.length}</span> : null}
             </Button>
+            {can("pos.gift_card.create") ? (
+              <Button variant="secondary" className="h-14 px-4" onClick={() => setSellingCard(true)} aria-label={t("Sell a gift card")} title={t("Sell a gift card")}>
+                <Gift aria-hidden className="size-5" />
+              </Button>
+            ) : null}
             <Button className="h-14 flex-1 text-base" disabled={cart.length === 0 || totals.total <= 0n} onClick={() => setPaying(true)}>
               {t("Charge")} {money(totals.total)}
             </Button>
@@ -418,14 +424,31 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
             const sale = await api.post<PosSale>("/pos/sales/checkout", {
               shift: shiftId,
               customer: customer?.id ?? null,
-              lines: cart.map((line) => ({ product: line.product.id, quantity: line.quantity || "1", discount_percent: line.discount || "0" })),
+              lines: cart.map((line) => ({
+                product: line.product.id,
+                quantity: line.quantity || "1",
+                ...(line.discountMode === "amount" ? { discount_amount: line.discount || "0" } : { discount_percent: line.discount || "0" }),
+                sources: (line.sources ?? []).map((source) => ({ warehouse: source.warehouse, quantity: source.quantity })),
+              })),
               payments: payments.map((payment) => ({ method: payment.method, amount: payment.amount, reference: payment.reference })),
-              coupon: coupon?.code ?? "",
             });
             finished(sale);
           }}
         />
       ) : null}
+      {storesFor !== null && cart.find((line) => line.product.id === storesFor) ? (
+        <StoresModal
+          register={register}
+          line={cart.find((line) => line.product.id === storesFor)!}
+          onClose={() => setStoresFor(null)}
+          onApply={(quantity, sources) => {
+            const line = cart.find((item) => item.product.id === storesFor)!;
+            update(line.product, { quantity, sources });
+            setStoresFor(null);
+          }}
+        />
+      ) : null}
+      {sellingCard ? <SellGiftCard register={register} customer={customer} onClose={() => setSellingCard(false)} /> : null}
       <Modal open={showHeld} onClose={() => setShowHeld(false)} title={t("Held sales")}>
         {held.length === 0 ? <p className="text-sm text-ink-soft">{t("No sales are on hold.")}</p> : (
           <ul className="divide-y divide-line">
@@ -528,8 +551,9 @@ function PayModal({ total, decimals, onCancel, onPay }: { total: bigint; decimal
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <TextField label={payment.method === "cash" ? t("Amount tendered") : t("Amount")} inputMode="decimal" autoFocus={index === payments.length - 1} value={payment.amount} onChange={(e) => set(index, { amount: e.target.value })} onFocus={(e) => e.target.select()} />
-                {payment.method !== "cash" ? <TextField label={t("Reference")} value={payment.reference} onChange={(e) => set(index, { reference: e.target.value })} placeholder={payment.method === "knet" ? "KNET ref." : payment.method === "gift_card" ? t("Gift card number") : "Auth. code"} /> : null}
+                {payment.method !== "cash" ? <TextField label={payment.method === "gift_card" ? t("Gift card number") : t("Reference")} value={payment.reference} onChange={(e) => set(index, { reference: e.target.value })} placeholder={payment.method === "knet" ? "KNET ref." : payment.method === "gift_card" ? "" : "Auth. code"} /> : null}
               </div>
+              {payment.method === "gift_card" ? <GiftCardBalance code={payment.reference} /> : null}
               {payment.method === "cash" ? (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" className="h-9" onClick={() => set(index, { amount: fromMinor(total - (paid - amountOf(payment)) > 0n ? total - (paid - amountOf(payment)) : 0n, decimals) })}>{t("Exact")}</Button>
@@ -559,4 +583,134 @@ function PayModal({ total, decimals, onCancel, onPay }: { total: bigint; decimal
       </form>
     </Modal>
   );
+}
+
+// --- Taking a big order from several stores ------------------------------------------------------
+
+/** Free stock of the line's product in every store of the company. The cashier says how many
+ * come from each; the receipt doesn't show it, the back office does. */
+function StoresModal({ register, line, onClose, onApply }: { register: Register; line: CartLine; onClose: () => void; onApply: (quantity: string, sources: SourcePick[] | null) => void }) {
+  const { locale, name, t } = useWorkspace();
+  const stores = useResource<StoreStock[]>(withQuery(`/pos/registers/${register.id}/stock`, { product: line.product.id }));
+  const [picked, setPicked] = useState<Record<number, string> | null>(null);
+  const rows = stores.data ?? [];
+  // Start from what was chosen before, else fill the till's own store first, then the others.
+  const initial = (): Record<number, string> => {
+    if (line.sources?.length) return Object.fromEntries(line.sources.map((source) => [source.warehouse, source.quantity]));
+    let left = Number(line.quantity || "0");
+    const fill: Record<number, string> = {};
+    for (const row of rows) {
+      const take = Math.min(left, Number(row.free));
+      if (take > 0) fill[row.warehouse] = String(take);
+      left -= take;
+    }
+    return fill;
+  };
+  const values = picked ?? (stores.data ? initial() : {});
+  const total = rows.reduce((sum, row) => sum + Number(values[row.warehouse] || "0"), 0);
+  const over = rows.filter((row) => Number(values[row.warehouse] || "0") > Number(row.free));
+  const apply = () => {
+    const chosen = rows.filter((row) => Number(values[row.warehouse] || "0") > 0);
+    const onlyHere = chosen.length === 1 && chosen[0].is_register_store;
+    onApply(String(total), onlyHere ? null : chosen.map((row) => ({ warehouse: row.warehouse, name: name(row), quantity: values[row.warehouse] })));
+  };
+  return (
+    <Modal open onClose={onClose} title={`${t("Take from other stores")} · ${line.product.sku}`}>
+      <div className="flex flex-col gap-4">
+        <ErrorBanner error={stores.error} />
+        {!stores.data ? <Loading label={t("Loading…")} /> : (
+          <table className="w-full text-sm">
+            <thead className="border-b border-line text-xs tracking-wide text-ink-soft uppercase">
+              <tr><th scope="col" className="py-2 text-start font-medium">{t("Store")}</th><th scope="col" className="py-2 text-end font-medium">{t("Free")}</th><th scope="col" className="py-2 text-end font-medium">{t("Take")}</th></tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((row) => (
+                <tr key={row.warehouse}>
+                  <td className="py-2">
+                    <span className="block font-medium">{name(row)}{row.is_register_store ? <span className="ms-2 rounded-full bg-surface-muted px-2 py-0.5 text-[11px] text-ink-soft">{t("This till")}</span> : null}</span>
+                    {row.branch_name ? <span className="block text-xs text-ink-soft">{row.branch_name}</span> : null}
+                  </td>
+                  <td className="py-2 text-end tabular-nums">{trimQty(row.free)}</td>
+                  <td className="py-2 text-end">
+                    <input
+                      aria-label={`${t("Take")} ${name(row)}`}
+                      inputMode={line.product.allow_decimal ? "decimal" : "numeric"}
+                      value={values[row.warehouse] ?? ""}
+                      disabled={Number(row.free) <= 0 && !values[row.warehouse]}
+                      onChange={(e) => setPicked({ ...values, [row.warehouse]: e.target.value })}
+                      placeholder="0"
+                      className={`h-9 w-20 rounded-lg border bg-surface px-2 text-end tabular-nums disabled:bg-surface-muted ${Number(values[row.warehouse] || "0") > Number(row.free) ? "border-danger" : "border-line-strong"}`}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <div className="flex items-center justify-between rounded-xl bg-surface-muted/60 px-4 py-3 text-sm">
+          <span className="text-ink-soft">{t("Quantity")}</span>
+          <span className="text-lg font-bold tabular-nums">{new Intl.NumberFormat(locale === "ar" ? "ar-KW-u-nu-latn" : "en-GB").format(total)} {line.product.uom}</span>
+        </div>
+        {over.length ? <p className="text-sm text-danger">{t("More than the free stock in")} {over.map((row) => name(row)).join(", ")}.</p> : null}
+        <p className="text-xs text-ink-soft">{t("Not printed on the receipt. The back office sees which store each item came from.")}</p>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>{t("Cancel")}</Button>
+          <Button disabled={!stores.data || total <= 0 || over.length > 0} onClick={apply}>{t("Use these quantities")}</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// --- Gift cards ---------------------------------------------------------------------------------
+
+/** Sell a gift card over the counter: the money goes into this till's cash drawer. */
+function SellGiftCard({ register, customer, onClose }: { register: Register; customer: Customer | null; onClose: () => void }) {
+  const { company, locale, t } = useWorkspace();
+  const [amount, setAmount] = useState("");
+  const [code, setCode] = useState("");
+  const [sold, setSold] = useState<GiftCard | null>(null);
+  const action = useAction();
+  const sell = () =>
+    action.run(async () => {
+      const card = await api.post<GiftCard>("/pos/gift-cards", { company: company.id, code: code.trim(), amount, paid_into: register.cash_journal, customer: customer?.id ?? null });
+      setSold(card);
+    });
+  return (
+    <Modal open onClose={onClose} title={t("Sell a gift card")}>
+      {sold ? (
+        <div className="flex flex-col gap-4">
+          <div className="rounded-xl bg-panel px-4 py-5 text-center text-panel-ink">
+            <p className="text-sm text-panel-ink-soft">{t("Card number")}</p>
+            <p className="mt-1 font-mono text-3xl font-bold tracking-widest">{sold.code}</p>
+            <p className="mt-2 text-lg font-semibold tabular-nums">{formatMoney(sold.balance, company.currency, locale)}</p>
+          </div>
+          <p className="text-sm text-ink-soft">{t("Take the money in cash. Write the number on the card; the customer pays with it by choosing Gift card at the till.")}</p>
+          <Button onClick={onClose}>{t("Done")}</Button>
+        </div>
+      ) : (
+        <form onSubmit={(event) => { event.preventDefault(); void sell(); }} className="flex flex-col gap-4">
+          <ErrorBanner error={action.error} />
+          <TextField label={`${t("Amount")} (${company.currency})`} inputMode="decimal" autoFocus required value={amount} onChange={(e) => setAmount(e.target.value)} error={action.field("amount")} />
+          <TextField label={t("Card number")} value={code} onChange={(e) => setCode(e.target.value)} hint={t("Leave empty for a new 8-digit number.")} error={action.field("code")} />
+          {customer ? <p className="text-sm text-ink-soft">{t("For")} <span className="font-medium text-ink">{customer.name}</span></p> : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>{t("Cancel")}</Button>
+            <Button type="submit" pending={action.pending} disabled={!(Number(amount) > 0)}>{t("Sell card")}</Button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+/** Shows what is left on a gift card as soon as its number is typed. */
+function GiftCardBalance({ code }: { code: string }) {
+  const { company, locale, t } = useWorkspace();
+  const term = code.trim();
+  const card = useResource<{ code: string; balance: string }>(term.length >= 4 ? withQuery("/pos/gift-cards/check", { company: company.id, code: term }) : null);
+  if (term.length < 4) return null;
+  if (card.error) return <p className="text-xs text-danger">{card.error.fields.payments ?? card.error.message}</p>;
+  if (!card.data) return <p className="text-xs text-ink-soft">{t("Checking the card…")}</p>;
+  return <p className="text-xs text-ink-soft">{t("Balance on the card")}: <span className="font-semibold text-ink tabular-nums">{formatMoney(card.data.balance, company.currency, locale)}</span></p>;
 }

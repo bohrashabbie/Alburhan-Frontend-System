@@ -33,7 +33,6 @@ export default function BrandsPage() {
       fields={[
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
-        { name: "code", label: "Code", required: true, lockOnEdit: true },
         { name: "country", label: "Country", type: "country", nullable: true },
         { name: "is_own_brand", label: "Made in our own factory", type: "checkbox" },
         { name: "is_active", label: "Active", type: "checkbox" },
@@ -41,7 +40,6 @@ export default function BrandsPage() {
       initial={(row) => ({
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
-        code: row?.code ?? "",
         country: row?.country ?? "",
         is_own_brand: row?.is_own_brand ?? false,
         is_active: row?.is_active ?? true,

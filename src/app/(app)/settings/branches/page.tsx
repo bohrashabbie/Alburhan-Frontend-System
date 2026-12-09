@@ -33,7 +33,6 @@ export default function BranchesPage() {
         { label: "Status", render: (row) => <ActiveBadge active={row.is_active} /> },
       ]}
       fields={[
-        { name: "code", label: "Code", required: true, lockOnEdit: true },
         { name: "branch_type", label: "Type", type: "select", required: true, options: BRANCH_TYPES },
         { name: "name", label: "Name", required: true },
         { name: "name_ar", label: "Name (Arabic)" },
@@ -43,7 +42,6 @@ export default function BranchesPage() {
         { name: "is_active", label: "Active", type: "checkbox" },
       ]}
       initial={(row) => ({
-        code: row?.code ?? "",
         branch_type: row?.branch_type ?? "showroom",
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",

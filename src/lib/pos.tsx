@@ -57,13 +57,21 @@ function divRound(n: bigint, d: bigint) {
   return (n * 2n + d) / (d * 2n);
 }
 
-/** Net, VAT and total of one line in minor units. qty has 4 decimals, percents have 2. */
-export function lineTotals(price: string, quantity: string, discount: string, taxRate: string, decimals: number) {
+/** Net, VAT and total of one line in minor units. qty has 4 decimals, percents have 2.
+ * With `asAmount`, `discount` is money off the whole line instead of a percent. */
+export function lineTotals(price: string, quantity: string, discount: string, taxRate: string, decimals: number, asAmount = false) {
   const priceMinor = toMinor(price || "0", decimals);
   const qty = toMinor(quantity || "0", 4);
-  const disc = toMinor(discount || "0", 2);
   const rate = toMinor(taxRate || "0", 2);
-  const net = divRound(priceMinor * qty * (10000n - disc), 10000n * 10000n);
+  let net: bigint;
+  if (asAmount) {
+    const gross = divRound(priceMinor * qty, 10000n);
+    const off = toMinor(discount || "0", decimals);
+    net = off >= gross ? 0n : gross - (off > 0n ? off : 0n);
+  } else {
+    const disc = toMinor(discount || "0", 2);
+    net = divRound(priceMinor * qty * (10000n - disc), 10000n * 10000n);
+  }
   const tax = divRound(net * rate, 10000n);
   return { net, tax, total: net + tax };
 }
@@ -98,17 +106,15 @@ export function ReceiptSlip({ sale }: { sale: PosSale }) {
       date={`${sale.date} ${formatTime(sale.created_at, locale)}`}
       customer={sale.customer_name}
       currency={sale.currency}
-      lines={sale.lines.map((line, index) => ({ key: `${line.product}-${index}`, name: locale === "ar" && line.name_ar ? line.name_ar : line.name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom, category: line.category_name, total: line.total_amount }))}
+      lines={sale.lines.map((line, index) => ({ key: `${line.product}-${index}`, code: line.sku, nameAr: line.name_ar || line.category_name_ar || line.name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom, total: line.total_amount }))}
       total={fromMinor(gross, decimals)}
       discount={fromMinor(gross > net ? gross - net : BigInt(0), decimals)}
       tax={sale.tax_total}
       grandTotal={sale.total}
-      payments={paid.map((payment) => ({ label: `${t(payment.method_label)}${payment.reference ? ` ${payment.reference}` : ""}`, amount: shown(payment) }))}
+      payments={paid.map((payment) => ({ label: `${payment.method_label}${payment.reference && payment.method !== "cash" ? ` ${payment.reference}` : ""}`, amount: shown(payment) }))}
       change={sale.change_given}
       saleNote=""
       staffNote={sale.cashier ?? ""}
-      header={sale.receipt_header}
-      footer={sale.receipt_footer}
       address={sale.branch_address}
       phone={sale.branch_phone}
       banner={sale.status === "voided" ? <div className="mt-3 border border-black py-1 text-center text-xs font-bold tracking-widest uppercase">{t("Voided")}</div> : null}

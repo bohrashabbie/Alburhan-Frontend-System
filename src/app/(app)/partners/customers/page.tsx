@@ -31,7 +31,7 @@ export default function CustomersPage() {
     <ResourcePage<Customer>
       headerActions={can("partners.customer.create") ? <ImportCsv endpoint={`/partners/customers/import/?company=${company.id}`} refresh="/partners/customers" columns={["name", "name_ar", "type", "mobile", "phone", "email", "area", "address", "group"]} sample={["Al-Khaleej Contracting Co.", "", "contractor", "+96550001234", "", "", "Hawally", "", "Contractors"]} note="Customers are matched by mobile number (by name when there is none): new ones are added, existing ones updated. Type is individual, business, contractor or government." /> : undefined}
       title="Customers"
-      description={`Customers of ${name(company)}. Codes are given automatically, e.g. ${company.code}-CUS-00001.`}
+      description={`Customers of ${name(company)}. Search by name or phone number.`}
       endpoint="/partners/customers"
       permission="partners.customer"
       noun="customer"
@@ -39,7 +39,6 @@ export default function CustomersPage() {
       query={{ company: company.id }}
       filters={[{ name: "customer_type", label: "Type", options: TYPES }]}
       columns={[
-        { label: "Code", render: (row) => <span className="font-mono text-xs">{row.code}</span> },
         {
           label: "Name",
           render: (row) => (
@@ -51,8 +50,8 @@ export default function CustomersPage() {
             </span>
           ),
         },
+        { label: "Phone", render: (row) => <span className="tabular-nums" dir="ltr">{row.mobile || row.phone || "—"}</span> },
         { label: "Type", render: (row) => typeName[row.customer_type] },
-        { label: "Mobile", render: (row) => <span className="tabular-nums">{row.mobile || row.phone || "—"}</span> },
         {
           label: "Credit limit",
           render: (row) => (
@@ -67,7 +66,6 @@ export default function CustomersPage() {
         { name: "name", label: "Name", required: true, section: "General" },
         { name: "name_ar", label: "Name (Arabic)" },
         { name: "customer_type", label: "Type", type: "select", required: true, options: TYPES },
-        { name: "code", label: "Code", lockOnEdit: true, hint: "Leave empty to number automatically." },
         { name: "mobile", label: "Mobile", type: "phone" },
         { name: "phone", label: "Phone", type: "phone" },
         { name: "email", label: "Email", type: "email" },
@@ -89,7 +87,6 @@ export default function CustomersPage() {
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
         customer_type: row?.customer_type ?? "individual",
-        code: row?.code ?? "",
         mobile: row?.mobile ?? "",
         phone: row?.phone ?? "",
         email: row?.email ?? "",

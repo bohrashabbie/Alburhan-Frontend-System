@@ -2,7 +2,7 @@
 
 import { Printer } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 
 import { DocBarcode, type Firm, Letterhead, MAROON, NAVY, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
 import { Button, ErrorBanner, Loading } from "@/components/ui";
@@ -16,7 +16,7 @@ type Kind = "quotation" | "invoice" | "delivery" | "credit";
 const ENDPOINT: Record<Kind, string> = { quotation: "/sales/quotations", invoice: "/sales/invoices", delivery: "/sales/deliveries", credit: "/sales/credit-notes" };
 
 type Line = SalesLine & { product_image?: string | null; category_name?: string | null };
-type Doc = Quotation & Invoice & CreditNote & DeliveryNote & { customer_phone?: string; branch_address?: string; branch_phone?: string; project?: number | null; project_name?: string | null };
+type Doc = Quotation & Invoice & CreditNote & DeliveryNote & { prepared_by_name?: string | null; attention?: string; customer_phone?: string; branch_address?: string; branch_phone?: string; project?: number | null; project_name?: string | null };
 
 const qty = (value: string | undefined) => String(Number(value ?? 0));
 const stamp = (date: string, created?: string) => {
@@ -87,7 +87,7 @@ export default function PrintDocument() {
           date={d.date}
           customer={d.customer_name}
           currency={currency}
-          lines={lines.map((line, index) => ({ key: line.id ?? index, name: line.product_name ?? line.description, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom ?? "", category: line.category_name, total: line.total_amount ?? "0" }))}
+          lines={lines.map((line, index) => ({ key: line.id ?? index, code: line.sku ?? line.description, nameAr: line.product_name_ar || line.category_name_ar || line.product_name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom ?? "", total: line.total_amount ?? "0" }))}
           total={String(gross)}
           discount={String(discount)}
           tax={d.tax_total}
@@ -149,6 +149,16 @@ export default function PrintDocument() {
           </div>
           <PrintFooter firm={firm.data} serif />
         </article>
+      </>
+    );
+  }
+
+  // --- A4 quotation, in the layout of the sales team's own quotation sheets -------------------
+  if (kind === "quotation" && !d.is_proforma) {
+    return (
+      <>
+        {toolbar}
+        <QuotationSheet doc={d} lines={lines} firm={firm.data ?? null} currency={currency} />
       </>
     );
   }
@@ -261,5 +271,124 @@ export default function PrintDocument() {
         <PrintFooter firm={firm.data} />
       </article>
     </>
+  );
+}
+
+/**
+ * The quotation as Al-Burhan's sales team lay it out by hand (QUT/ALBR/MB00455): reference block,
+ * items grouped by product family with photo, code and full specification, total, discount and
+ * grand total, the amount in words, notes and terms, and the salesperson's regards.
+ */
+function QuotationSheet({ doc, lines, firm, currency }: { doc: Doc; lines: Line[]; firm: Firm | null; currency: string }) {
+  const decimals = decimalsOf(currency);
+  const money = (value: string | number | undefined) => formatAmount(String(value ?? 0), decimals);
+  const unit = currency === "KWD" ? "KD" : currency;
+  const { gross, discount } = sums(lines, decimals);
+  const percents = new Set(lines.map((line) => Number(line.discount_percent)));
+  const percent = percents.size === 1 && discount > 0 ? ` ${[...percents][0]}%` : "";
+  const groups: { family: string; lines: Line[] }[] = [];
+  for (const line of lines) {
+    const family = (line.category_name ?? "").toUpperCase();
+    const last = groups[groups.length - 1];
+    if (last && last.family === family) last.lines.push(line);
+    else groups.push({ family, lines: [line] });
+  }
+  const validity = doc.valid_until ? `${Math.round((new Date(doc.valid_until).getTime() - new Date(doc.date).getTime()) / 86_400_000)} Days` : "";
+  const cell = "border border-neutral-500 px-1.5 py-1";
+  const label = "py-0.5 pe-3 font-bold whitespace-nowrap";
+  const dayMonthYear = doc.date.split("-").reverse().join("/");
+  const regards = doc.salesperson_name || doc.prepared_by_name || "";
+  return (
+    <article className="mx-auto max-w-[210mm] bg-white px-[6mm] py-[6mm] text-[12px] leading-snug text-black shadow-sm print:max-w-none print:p-0 print:shadow-none" dir="ltr">
+      <div className="border-b border-neutral-300 pb-1"><Letterhead firm={firm} /></div>
+      <h1 className="mt-2 text-center text-xl font-bold tracking-wide">QUOTATION</h1>
+      <section className="mt-3 grid grid-cols-2 gap-6 text-[12.5px]">
+        <table><tbody>
+          <tr><td className={label}>QUT. REF. No.</td><td className="font-bold">{doc.number || "DRAFT"}</td></tr>
+          <tr><td className={label}>Client</td><td className="font-bold">{doc.customer_name}</td></tr>
+          <tr><td className={label}>Attention To</td><td className="font-bold">{doc.attention || doc.customer_phone}</td></tr>
+          <tr><td className={label}>Date</td><td className="font-bold">{dayMonthYear}</td></tr>
+          <tr><td className={label}>Project</td><td className="font-bold">{doc.project_name || doc.reference}</td></tr>
+        </tbody></table>
+        <table><tbody>
+          <tr><td className={label} colSpan={2}>SALES CONTACT</td></tr>
+          <tr><td className={label}>NAME</td><td className="font-bold">{doc.salesperson_name ?? ""}</td></tr>
+          <tr><td className={label}>PREPARED BY</td><td className="font-bold">{doc.prepared_by_name ?? ""}</td></tr>
+          <tr><td className={label}>E-mail</td><td>{firm?.email ?? ""}</td></tr>
+        </tbody></table>
+      </section>
+      <table className="mt-3 w-full border-collapse">
+        <thead>
+          <tr className="text-[11px] font-bold" style={{ background: PALE }}>
+            <th className={`${cell} w-8`}>S.N.</th>
+            <th className={`${cell} w-24`}>Product Image</th>
+            <th className={`${cell} w-28`}>Product Code/No.</th>
+            <th className={cell}>Product Description</th>
+            <th className={`${cell} w-12`}>Unit</th>
+            <th className={`${cell} w-12`}>Qty</th>
+            <th className={`${cell} w-20`}>Unit Price {unit}</th>
+            <th className={`${cell} w-20`}>Total {unit}</th>
+            <th className={`${cell} w-20`}>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((group, groupIndex) => (
+            <Fragment key={`${group.family}-${groupIndex}`}>
+              <tr className="break-inside-avoid bg-neutral-100">
+                <td className={`${cell} text-center text-base font-bold`}>{groupIndex + 1}</td>
+                <td className={`${cell} text-[13px] font-bold`} colSpan={8}>{group.family}</td>
+              </tr>
+              {group.lines.map((line, index) => (
+                <tr key={line.id ?? `${groupIndex}-${index}`} className="break-inside-avoid align-middle">
+                  <td className={`${cell} text-center`}>{index + 1}</td>
+                  <td className={`${cell} text-center`}>
+                    {line.product_image && line.product_type !== "service" ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- signed S3 link
+                      <img src={line.product_image} alt="" className="mx-auto h-20 w-20 object-contain" />
+                    ) : null}
+                  </td>
+                  <td className={`${cell} text-center font-bold break-words`}>{line.sku}</td>
+                  <td className={`${cell} text-[11px] whitespace-pre-line`}>{line.product_spec || line.product_name}</td>
+                  <td className={`${cell} text-center`}>{line.uom === "PCS" ? "Nos." : line.uom}</td>
+                  <td className={`${cell} text-center tabular-nums`}>{qty(line.quantity)}</td>
+                  <td className={`${cell} text-center tabular-nums`}>{money(line.unit_price)}</td>
+                  <td className={`${cell} text-center tabular-nums`}>{money(Number(line.quantity) * Number(line.unit_price))}</td>
+                  <td className={`${cell} text-center text-[11px] text-red-700`}>{line.description && line.description !== line.product_name ? line.description : ""}</td>
+                </tr>
+              ))}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+      <table className="w-full border-collapse text-[13px] font-bold">
+        <tbody>
+          <tr><td className={`${cell} text-end`}>TOTAL ({unit})</td><td className={`${cell} w-40 text-center tabular-nums`}>{money(gross)}</td></tr>
+          <tr><td className={`${cell} text-end`}>DISCOUNT GIVEN{percent} ({unit})</td><td className={`${cell} text-center tabular-nums`}>{money(discount)}</td></tr>
+          {Number(doc.tax_total ?? 0) > 0 ? <tr><td className={`${cell} text-end`}>VAT ({unit})</td><td className={`${cell} text-center tabular-nums`}>{money(doc.tax_total)}</td></tr> : null}
+          <tr><td className={`${cell} text-end`}>GRAND TOTAL AFTER DISCOUNT({unit})</td><td className={`${cell} text-center tabular-nums`}>{money(doc.total)}</td></tr>
+          <tr><td className={cell} colSpan={2}><span className="me-3 text-[10px]">TOTAL IN WORDS</span>{amountInWords(doc.total, currency).toUpperCase().replace(" AND ", " & ")} ONLY</td></tr>
+        </tbody>
+      </table>
+      <div className="mt-4 break-inside-avoid text-[13px]">
+        <p className="font-bold text-red-700">NOTE:-</p>
+        <ol className="ms-1">
+          <li>1, Any Changes in Above mentioned Qty, Price shall be made accordingly.</li>
+          <li>2, Issue the payment against {firm?.legal_name || "Al-Burhan Regional Co."}</li>
+          {(doc.notes ?? "").split("\n").filter((text) => text.trim()).map((text, index) => <li key={index}>{index + 3}, {text.trim()}</li>)}
+        </ol>
+        <p className="mt-3 font-bold text-red-700">Terms &amp; Condition</p>
+        <table><tbody>
+          <tr><td className={label}>Delivery</td><td>7-14 Working days after confirmation of order.</td></tr>
+          <tr><td className={label}>Payment</td><td>100% Advance</td></tr>
+          <tr><td className={label}>Offer Validity</td><td>{validity}</td></tr>
+          <tr><td className={label}>Return</td><td>15 Days</td></tr>
+        </tbody></table>
+        <div className="mt-8 text-end font-bold">
+          <p>Thanks &amp; Regards</p>
+          <p className="mt-10">{regards}</p>
+        </div>
+      </div>
+      <PrintFooter firm={firm} />
+    </article>
   );
 }

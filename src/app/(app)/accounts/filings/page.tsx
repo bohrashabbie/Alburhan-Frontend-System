@@ -5,27 +5,14 @@ import { useState } from "react";
 
 import { InvoicePicker } from "@/components/invoice-picker";
 import { Button, ErrorBanner, PageHeader, TextField } from "@/components/ui";
-import { api, ApiError, withQuery } from "@/lib/api";
+import { api, ApiError, downloadFile, withQuery } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import type { Invoice } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 const year = new Date().getFullYear();
 
-async function download(path: string, filename: string) {
-  const response = await fetch(`/api/v1${path}`, { headers: { "x-app-request": "1" } });
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw new ApiError(response.status, data?.code ?? "error", data?.message ?? "Download failed.", data?.fields ?? {});
-  }
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+const download = downloadFile;
 
 type XbrlCheck = {
   checks: { name: string; ok: boolean; level: "ok" | "warning" | "error"; detail: string }[];

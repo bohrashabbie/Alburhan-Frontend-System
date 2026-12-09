@@ -28,7 +28,7 @@ export default function GiftCardsPage() {
         { label: "Status", render: (row) => <ActiveBadge active={row.is_active} /> },
       ]}
       fields={[
-        { name: "code", label: "Card number", required: true },
+        { name: "code", label: "Card number", hint: "Leave empty for a new 8-digit number." },
         { name: "amount", label: "Amount", type: "number", required: true },
         { name: "paid_into", label: "Paid into", type: "select", required: true, options: (accounts.data ?? []).filter((item) => item.is_active && item.account).map((item) => [String(item.journal), name(item)]), hint: "The cash or bank the customer's money went into." },
         { name: "expires_on", label: "Expires on", type: "date", nullable: true },
