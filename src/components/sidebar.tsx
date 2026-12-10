@@ -34,11 +34,19 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
       {groups.map((group) => {
         const Icon = group.icon;
         const active = group.key === current;
-        const row = `group/row flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[15px] transition-colors duration-200 ${
-          active ? "bg-white/10 font-medium text-white" : "text-panel-ink-soft hover:bg-white/5 hover:text-white"
+        const row = `group/row relative flex h-11 w-full items-center gap-3 rounded-2xl px-2 text-[15px] transition-colors duration-200 ${
+          active ? "bg-surface font-semibold text-ink shadow-[0_1px_2px_rgb(22_26_38/0.06),0_4px_12px_rgb(22_26_38/0.05)]" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
         }`;
         const icon = (
-          <Icon aria-hidden className={`size-5 shrink-0 ${active ? "text-white" : ""}`} strokeWidth={1.6} />
+          <>
+            <span
+              aria-hidden
+              className="flex size-8 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover/row:scale-105"
+              style={{ background: active ? "var(--accent)" : "transparent", color: active ? "#fff" : "currentColor" }}
+            >
+              <Icon className="size-[18px]" strokeWidth={1.9} />
+            </span>
+          </>
         );
         if (group.href) {
           return (
@@ -70,7 +78,7 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
               }`}
             >
               <div inert={!unfolded ? true : undefined} className="overflow-hidden">
-                <div className="ms-[1.35rem] my-1 flex flex-col gap-0.5 border-s border-white/10 ps-3">
+                <div className="ms-[1.45rem] my-1 flex flex-col gap-0.5 border-s ps-3" style={{ borderColor: "var(--line-strong)" }}>
                   {group.links.map((link) => {
                     const here = isActiveLink(link, pathname);
                     return (
@@ -79,8 +87,8 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
                         href={link.href}
                         aria-current={here ? "page" : undefined}
                         onClick={onNavigate}
-                        className={`rounded-lg px-3 py-2 text-sm transition-colors duration-200 ${
-                          here ? "bg-link font-medium text-white" : "text-panel-ink-soft hover:bg-white/5 hover:text-white"
+                                                className={`rounded-xl px-3 py-2 text-sm transition-colors duration-200 ${
+                          here ? "bg-accent-soft font-semibold text-accent" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
                         }`}
                       >
                         {t(link.label)}

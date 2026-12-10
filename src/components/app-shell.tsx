@@ -235,7 +235,7 @@ export function WorkspaceChip() {
 
 function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { t } = useWorkspace();
+  const { can, t } = useWorkspace();
   const [palette, setPalette] = useState(false);
   // null = the screen decides: shown on wide screens, tucked away on small ones.
   const [menu, setMenu] = useState<boolean | null>(null);
@@ -267,13 +267,13 @@ function Shell({ children }: { children: ReactNode }) {
     <div className={`min-h-dvh transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${menu === false ? "" : "lg:ps-60"}`}>
       <aside
         inert={menu === false ? true : undefined}
-        className={`fixed top-16 bottom-0 start-0 z-40 w-60 bg-panel text-panel-ink transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shown}`}
+        className={`fixed top-16 bottom-0 start-0 z-40 w-60 bg-canvas text-ink lg:bg-transparent transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shown}`}
       >
         <Sidebar pathname={pathname} onNavigate={afterPick} />
       </aside>
       {menu ? <button type="button" aria-label={t("Close menu")} onClick={() => setMenu(null)} className="fixed inset-0 top-16 z-[39] bg-black/30 lg:hidden" /> : null}
 
-      <header className={`sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface ps-3 pe-4 shadow-[inset_0_3px_0_var(--accent),0_1px_3px_rgba(28,25,23,0.05)] transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pe-6 ${menu === false ? "" : "lg:-ms-60"}`}>
+      <header className={`sticky top-0 z-40 flex h-16 items-center justify-between gap-3 bg-canvas/80 ps-3 pe-4 backdrop-blur-md transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pe-6 ${menu === false ? "" : "lg:-ms-60"}`}>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -292,13 +292,19 @@ function Shell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setPalette(true)}
-          className="mx-auto flex h-10 w-full max-w-md min-w-0 items-center gap-2.5 rounded-full border border-line-strong bg-surface-muted/50 px-4 text-sm text-ink-faint transition-colors hover:border-ink-faint hover:bg-surface"
+          className="mx-auto flex h-11 w-full max-w-md min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-surface px-4 shadow-[0_1px_2px_rgb(22_26_38/0.04)] text-sm text-ink-faint transition-colors hover:border-ink-faint hover:bg-surface"
         >
           <Search aria-hidden className="size-4 shrink-0" />
           <span className="truncate">{t("Search or jump to…")}</span>
           <kbd className="ms-auto hidden shrink-0 rounded-md border border-line bg-surface px-1.5 py-0.5 text-xs text-ink-soft sm:block">Ctrl K</kbd>
         </button>
         <div className="flex shrink-0 items-center gap-2">
+          {can("pos.sale.create") ? (
+            <Link href="/till" title={t("Open the till")} className="inline-flex h-11 items-center gap-2 rounded-2xl bg-accent px-4 text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgb(140_28_34/0.55)] transition-[background-color,transform] hover:bg-accent-strong active:scale-[0.98]">
+              <ShoppingCart aria-hidden className="size-[18px]" />
+              <span className="hidden sm:inline">POS</span>
+            </Link>
+          ) : null}
           <WorkspaceChip />
           <Reminders />
           <AccountMenu />
@@ -306,8 +312,8 @@ function Shell({ children }: { children: ReactNode }) {
       </header>
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
 
-      <main key={inSection ? "area" : pathname} className={inSection ? "px-4 py-5 sm:px-6" : "page-in mx-auto max-w-[100rem] px-4 py-5 sm:px-6"}>
-        {children}
+      <main key={inSection ? "area" : pathname} className={inSection ? "px-3 pt-1 pb-5 sm:px-5" : "page-in mx-auto max-w-[100rem] px-3 pt-1 pb-5 sm:px-5"}>
+        <div className="page-sheet">{children}</div>
       </main>
     </div>
   );

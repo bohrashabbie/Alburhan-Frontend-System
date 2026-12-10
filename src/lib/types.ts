@@ -1603,6 +1603,15 @@ export type TradeCalendar = {
 
 export type BestSellers = { currency: string; date_from: string; date_to: string; rows: { product: number; sku: string; name: string; brand: string | null; quantity: string; amount: string }[] };
 
+type MovementRow = { product: number; sku: string; name: string; brand: string; stock: string; places: { warehouse: number; name: string; showroom: boolean; quantity: string }[]; asked: boolean };
+export type FastSeller = MovementRow & { sold: string; amount: string; sold_before: string; trend: "up" | "down" | "same"; days_left: number | null; status: "ok" | "low" | "out"; suggested: string };
+export type SlowSeller = MovementRow & { value: string; last_sold: string | null; days_idle: number | null; sold?: undefined };
+export type ProductMovement = {
+  currency: string; days: number; date_from: string; date_to: string; low_cover_days: number;
+  summary: { selling: number; to_reorder: number; not_selling: number; not_selling_value: string };
+  fast: FastSeller[]; alerts: FastSeller[]; slow: SlowSeller[];
+};
+
 export type WarehouseStock = { currency: string; total_value: string; rows: { warehouse: number; name: string; quantity: string; products: number; value: string }[] };
 
 export type SalesTargets = { currency: string; year: number; month: number; unassigned: string; rows: { user: number; name: string; target: string; sold: string; invoices: number; percent: string | null }[] };

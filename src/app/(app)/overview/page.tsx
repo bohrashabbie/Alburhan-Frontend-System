@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { BusinessOverview, Panel } from "@/components/business-overview";
 import { BarList, StatTile } from "@/components/charts";
+import { MovementCards } from "@/components/product-movement";
 import { ErrorBanner, Loading, PageHeader } from "@/components/ui";
 import { YourAreas } from "@/components/your-areas";
 import { withQuery } from "@/lib/api";
@@ -42,6 +43,7 @@ export default function OverviewPage() {
     <>
       {header}
       <BusinessOverview data={d} />
+      <MovementCards />
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label={t("Sales today")} value={money(d.sales.today)} hint={`${d.sales.today_count} ${t(d.sales.today_count === 1 ? "invoice" : "invoices")}`} />
         <StatTile label={t("Receivables")} value={money(d.receivables.total)} hint={Number(d.receivables.overdue) > 0 ? `${money(d.receivables.overdue)} ${t("overdue")}` : `${d.receivables.count} ${t("open invoices")}`} tone={Number(d.receivables.overdue) > 0 ? "warning" : undefined} />

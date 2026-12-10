@@ -1,8 +1,10 @@
 "use client";
 
-import { Bell, Check, Megaphone } from "lucide-react";
+import { Bell, Check, Flame, Megaphone } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
+import { useProductMovement } from "@/components/product-movement";
 import { Button, ErrorBanner, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks";
@@ -16,7 +18,9 @@ type Reminder = { id: number; sender_name: string; recipient_name: string; messa
  * form to send one, optionally to show from a later day.
  */
 export function Reminders() {
-  const { locale, t } = useWorkspace();
+  const { locale, can, t } = useWorkspace();
+  const movement = useProductMovement(30, 5, can("reports.dashboard.view"));
+  const running = (movement.data?.alerts ?? []).filter((row) => !row.asked);
   const inbox = useResource<Reminder[]>("/reminders");
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -26,7 +30,7 @@ export function Reminders() {
   const [day, setDay] = useState("");
   const action = useAction();
   const notices = useResource<Announcement[]>("/hr/announcements/inbox");
-  const count = (inbox.data?.length ?? 0) + (notices.data?.length ?? 0);
+  const count = (inbox.data?.length ?? 0) + (notices.data?.length ?? 0) + running.length;
   const when = new Intl.DateTimeFormat(locale === "ar" ? "ar-KW-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 
   const done = (id: number) => action.run(async () => { await api.post(`/reminders/${id}/done/`); await inbox.mutate(); });
@@ -66,6 +70,20 @@ export function Reminders() {
           </div>
         ) : (
           <div className="flex flex-col gap-4">
+            {running.length ? (
+              <div className="rounded-xl border border-warning/30 bg-warning-soft p-3">
+                <p className="flex items-center gap-2 font-semibold text-warning"><Flame aria-hidden className="size-4" />{t("Selling fast and running out")}</p>
+                <ul className="mt-2 flex flex-col gap-1.5 text-sm">
+                  {running.map((row) => (
+                    <li key={row.product} className="flex items-center justify-between gap-3">
+                      <span className="min-w-0 truncate font-medium">{row.name}</span>
+                      <span className="shrink-0 text-xs text-ink-soft">{t("Sold")} {row.sold} · {t("In stock")} {row.stock}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/reports/product-movement" onClick={() => setOpen(false)} className="mt-2 inline-block text-sm font-semibold text-link hover:underline">{t("Open and reorder")}</Link>
+              </div>
+            ) : null}
             {notices.data?.length ? (
               <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
                 {notices.data.map((item) => (

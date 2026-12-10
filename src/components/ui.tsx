@@ -18,10 +18,10 @@ import {
 import { ApiError } from "@/lib/api";
 
 const BUTTON_BASE =
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-[background-color,box-shadow,transform] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
 
 const BUTTON_VARIANTS = {
-  primary: "bg-accent text-white hover:bg-accent-strong",
+  primary: "bg-accent text-white shadow-[0_6px_16px_-6px_rgb(140_28_34/0.55)] hover:bg-accent-strong",
   secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-muted",
   ghost: "text-ink-soft hover:bg-surface-muted hover:text-ink",
   danger: "border border-danger/30 bg-surface text-danger hover:bg-danger-soft",
@@ -235,10 +235,10 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
 }
 
 const BADGE_TONES = {
-  neutral: "bg-surface-muted text-ink-soft",
-  success: "bg-success-soft text-success",
-  warning: "bg-warning-soft text-warning",
-  danger: "bg-danger-soft text-danger",
+  neutral: "bg-surface-muted text-ink-soft [--dot:var(--ink-faint)]",
+  success: "bg-success-soft text-success [--dot:var(--success)]",
+  warning: "bg-warning-soft text-warning [--dot:#e08a1e]",
+  danger: "bg-danger-soft text-danger [--dot:var(--danger)]",
 };
 
 export function Badge({
@@ -250,8 +250,9 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${BADGE_TONES[tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${BADGE_TONES[tone]}`}
     >
+      <span aria-hidden className="size-1.5 rounded-full bg-[var(--dot)]" />
       {children}
     </span>
   );
@@ -269,7 +270,7 @@ export function PageHeader({
   return (
     <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-ink">{title}</h1>
         {description ? <p className="mt-1 text-sm text-ink-soft">{description}</p> : null}
       </div>
       {actions ? <div className="page-actions">{actions}</div> : null}
@@ -715,7 +716,7 @@ export function MenuDivider() {
 
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+    <div className="soft-table overflow-x-auto rounded-2xl border border-line bg-surface">
       <table className="w-full min-w-[32rem] text-start text-sm">
         <thead className="border-b border-line bg-surface-muted text-xs font-semibold tracking-wide text-ink-soft uppercase">
           <tr>

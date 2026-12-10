@@ -11,7 +11,7 @@ import { useWorkspace } from "@/lib/workspace";
  */
 
 const SERIES = "#8c1c22";
-const MUTED = "#e3bfc1";
+const MUTED = "#e3c3c5";
 
 export type Point = { label: string; value: number; hint?: string };
 
@@ -111,7 +111,7 @@ function compact(value: number) {
   return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
 }
 
-const SECOND = "#e8590c";
+const SECOND = "#ad7f22";
 
 export type PairPoint = { label: string; hint?: string; first: number; second: number };
 
@@ -170,6 +170,156 @@ export function PairedColumns({ points, names, title, format, height = 220, widt
           <span className="block tabular-nums">{names[1]}: <b className="font-semibold">{format(points[active].second)}</b></span>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function smooth(points: [number, number][]) {
+  return points.reduce((path, [x, y], index) => {
+    if (index === 0) return `M${x},${y}`;
+    const [px, py] = points[index - 1];
+    const mid = (px + x) / 2;
+    return `${path} C${mid},${py} ${mid},${y} ${x},${y}`;
+  }, "");
+}
+
+/** A small filled line with no axes: the shape of a figure over time, inside a card. */
+export function Spark({ values, colour = "#d9a441", height = 64 }: { values: number[]; colour?: string; height?: number }) {
+  const id = useId();
+  if (values.length < 2) return null;
+  const width = 300;
+  const max = Math.max(...values, 0) || 1;
+  const coords = values.map((value, index): [number, number] => [(index / (values.length - 1)) * width, 4 + (height - 8) * (1 - value / max)]);
+  const line = smooth(coords);
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="h-full w-full" aria-hidden>
+      <defs>
+        <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor={colour} stopOpacity={0.45} />
+          <stop offset="100%" stopColor={colour} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L${width},${height} L0,${height} Z`} fill={`url(#${id}-fill)`} />
+      <path d={line} fill="none" stroke={colour} strokeWidth={2.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/**
+ * Two smooth lines over time with a soft fill, a dot on every month and the figures of the month
+ * under the pointer. Easier to read than bars when the question is "is it going up or down".
+ */
+export function TrendLines({ points, names, title, format, height = 260, width = 900 }: { points: PairPoint[]; names: [string, string]; title: string; format: (value: number) => string; height?: number; width?: number }) {
+  const id = useId();
+  const [active, setActive] = useState<number | null>(null);
+  const max = Math.max(...points.flatMap((p) => [p.first, p.second]), 0);
+  const ticks = niceTicks(max);
+  const top = ticks[ticks.length - 1] || 1;
+  const padStart = 48;
+  const padBottom = 26;
+  const plotW = width - padStart - 16;
+  const plotH = height - padBottom - 12;
+  const step = points.length > 1 ? plotW / (points.length - 1) : 0;
+  const x = (index: number) => padStart + (points.length > 1 ? index * step : plotW / 2);
+  const y = (value: number) => 12 + plotH - (value / top) * plotH;
+  const series: [string, (p: PairPoint) => number][] = [[SERIES, (p) => p.first], [SECOND, (p) => p.second]];
+  const totals = [points.reduce((sum, p) => sum + p.first, 0), points.reduce((sum, p) => sum + p.second, 0)];
+  return (
+    <div className="relative">
+      <ul className="mb-3 flex flex-wrap gap-x-6 gap-y-2">
+        {names.map((name, index) => (
+          <li key={name} className="flex items-center gap-2.5">
+            <span aria-hidden className="h-8 w-1.5 rounded-full" style={{ backgroundColor: series[index][0] }} />
+            <span>
+              <span className="block text-xs text-ink-soft">{name}</span>
+              <span className="block text-base font-bold tabular-nums">{format(totals[index])}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-labelledby={`${id}-title`} onMouseLeave={() => setActive(null)}>
+        <title id={`${id}-title`}>{title}</title>
+        <defs>
+          {series.map(([colour], index) => (
+            <linearGradient key={colour} id={`${id}-g${index}`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor={colour} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={colour} stopOpacity={0} />
+            </linearGradient>
+          ))}
+        </defs>
+        {ticks.map((tick) => (
+          <g key={tick}>
+            <line x1={padStart} x2={width - 16} y1={y(tick)} y2={y(tick)} stroke="var(--color-line)" strokeWidth={1} strokeDasharray={tick === 0 ? undefined : "3 5"} />
+            <text x={padStart - 8} y={y(tick) + 4} textAnchor="end" className="fill-ink-soft" fontSize={12}>{compact(tick)}</text>
+          </g>
+        ))}
+        {active !== null ? <line x1={x(active)} x2={x(active)} y1={12} y2={12 + plotH} stroke="var(--color-line-strong)" strokeWidth={1} /> : null}
+        {series.map(([colour, pick], index) => {
+          const coords = points.map((p, i): [number, number] => [x(i), y(pick(p))]);
+          const line = smooth(coords);
+          return (
+            <g key={colour}>
+              {coords.length > 1 ? <path d={`${line} L${coords[coords.length - 1][0]},${12 + plotH} L${coords[0][0]},${12 + plotH} Z`} fill={`url(#${id}-g${index})`} /> : null}
+              <path d={line} fill="none" stroke={colour} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+              {coords.map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={active === i ? 5.5 : 3.5} fill="#fff" stroke={colour} strokeWidth={2.5} />)}
+            </g>
+          );
+        })}
+        {points.map((point, index) => (
+          <g key={point.label} onMouseEnter={() => setActive(index)}>
+            <rect x={x(index) - (step || plotW) / 2} y={0} width={step || plotW} height={height} fill="transparent" />
+            <text x={x(index)} y={height - 6} textAnchor="middle" className={active === index ? "fill-ink font-semibold" : "fill-ink-soft"} fontSize={12}>{point.label}</text>
+          </g>
+        ))}
+      </svg>
+      {active !== null ? (
+        <div className="pointer-events-none absolute top-14 rounded-xl bg-panel px-3 py-2 text-xs text-panel-ink shadow-xl" style={{ insetInlineStart: `${Math.min(Math.max((x(active) / width) * 100 - 8, 2), 72)}%` }}>
+          <span className="block font-semibold">{points[active].hint ?? points[active].label}</span>
+          {names.map((name, index) => (
+            <span key={name} className="mt-0.5 flex items-center gap-1.5 tabular-nums">
+              <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: series[index][0] }} />
+              {name}: <b className="font-semibold">{format(series[index][1](points[active]))}</b>
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A ring split into parts, with the answer that matters written in the middle. */
+export function Donut({ parts, centre, caption, format }: { parts: { label: string; value: number; colour: string }[]; centre: string; caption: string; format: (value: number) => string }) {
+  const total = parts.reduce((sum, part) => sum + Math.max(part.value, 0), 0);
+  const radius = 54;
+  const around = 2 * Math.PI * radius;
+  let offset = 0;
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <div className="relative size-52">
+        <svg viewBox="0 0 140 140" className="size-full -rotate-90" aria-hidden>
+          <circle cx={70} cy={70} r={radius} fill="none" stroke="var(--color-surface-muted)" strokeWidth={13} />
+          {total > 0 ? parts.map((part) => {
+            const length = (Math.max(part.value, 0) / total) * around;
+            const ring = <circle key={part.label} cx={70} cy={70} r={radius} fill="none" stroke={part.colour} strokeWidth={13} strokeDasharray={`${Math.max(length - 2, 0)} ${around}`} strokeDashoffset={-offset} strokeLinecap="butt" />;
+            offset += length;
+            return ring;
+          }) : null}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="text-xs text-ink-soft">{caption}</span>
+          <span className="max-w-[7.5rem] text-[15px] leading-tight font-bold tabular-nums">{centre}</span>
+        </div>
+      </div>
+      <ul className="w-full space-y-2 text-sm">
+        {parts.map((part) => (
+          <li key={part.label} className="flex items-center gap-2.5">
+            <span aria-hidden className="size-3 rounded-full" style={{ backgroundColor: part.colour }} />
+            <span className="flex-1 text-ink-soft">{part.label}</span>
+            <span className="font-semibold tabular-nums">{format(part.value)}</span>
+            <span className="w-10 text-end text-xs text-ink-faint tabular-nums">{total > 0 ? `${Math.round((Math.max(part.value, 0) / total) * 100)}%` : "—"}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -197,6 +197,7 @@ export const MENU: MenuGroup[] = [
     label: "Reports",
     icon: BarChart3,
     links: [
+      { href: "/reports/product-movement", label: "Fast and slow sellers", permission: "reports.dashboard.view" },
       { href: "/reports/best-sellers", label: "Best seller", permission: "reports.dashboard.view" },
       { href: "/reports/daily-sale", label: "Daily sale", permission: "reports.dashboard.view" },
       { href: "/reports/monthly-sale", label: "Monthly sale", permission: "reports.dashboard.view" },

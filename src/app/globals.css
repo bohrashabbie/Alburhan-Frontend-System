@@ -1,31 +1,35 @@
 @import "tailwindcss";
 
 :root {
-  /* Al-Burhan: the maroon of the company logo as the working colour, on warm neutral pages with
-     a charcoal sidebar. Green / amber / red mean done, waiting and wrong. */
-  --canvas: #f6f5f3;
+  /* Three colours, the way the well-known tills do it: midnight for the frame, Al-Burhan maroon for
+     the main action, gold for money. Green shows only as the "done" status. Everything else is a quiet grey. Amber and the
+     alert red appear only as a status. */
+  --canvas: #efedea;
   --surface: #ffffff;
-  --surface-muted: #f1efec;
-  --ink: #1c1917;
-  --ink-soft: #57534e;
-  --ink-faint: #8c8681;
-  --line: #e7e4e0;
-  --line-strong: #d3cec8;
+  --surface-muted: #f0ede9;
+  --ink: #161a26;
+  --ink-soft: #545763;
+  --ink-faint: #8d8f99;
+  --line: #e6e1db;
+  --line-strong: #d3ccc3;
   --accent: #8c1c22;
-  --accent-strong: #71151a;
-  --accent-soft: #f7e9e9;
-  --panel: #221d1e;
-  --panel-soft: #3a3234;
+  --accent-strong: #6f141a;
+  --accent-soft: #f8e9ea;
+  --panel: #161a26;
+  --panel-soft: #262c3d;
   --panel-ink: #ffffff;
-  --panel-ink-soft: #b8afac;
+  --panel-ink-soft: #b7bccb;
   --danger: #d92d20;
   --danger-soft: #fee9e7;
-  --warning: #9a5b00;
-  --warning-soft: #fff1d6;
-  --success: #0b7f56;
-  --success-strong: #086a47;
-  --success-soft: #dff5ea;
-  --focus: #8c1c22;
+  --warning: #b45309;
+  --warning-soft: #fff4dc;
+  --success: #0b7a5a;
+  --success-strong: #086148;
+  --success-soft: #e0f5ee;
+  --gold: #ad7f22;
+  --gold-strong: #8f6818;
+  --gold-soft: #f7eeda;
+  --focus: #161a26;
   /* Text links, the active rail item and the focused-field ring. */
   --link: #8c1c22;
   /* Light blue for appointments and team headings on the calendar. */
@@ -56,6 +60,9 @@
   --color-danger-soft: var(--danger-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-gold: var(--gold);
+  --color-gold-strong: var(--gold-strong);
+  --color-gold-soft: var(--gold-soft);
   --color-success: var(--success);
   --color-success-strong: var(--success-strong);
   --color-success-soft: var(--success-soft);
@@ -70,11 +77,57 @@ body {
 }
 
 /*
- * Keyboard focus shows as a soft purple ring rather than a hard black box. Text fields show it
+ * Behind every page: two very soft washes of the brand colours that drift slowly, over a fine dot
+ * grid. It is there to give the screen depth, not to be watched: nothing moves fast, and it stands
+ * still for people who ask for less motion and on paper.
+ */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+body::before {
+  background-image: radial-gradient(rgb(22 26 38 / 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, #000 0%, transparent 70%);
+}
+body::after {
+  inset: -20%;
+  background:
+    radial-gradient(38rem 26rem at 82% 12%, rgb(140 28 34 / 0.07), transparent 65%),
+    radial-gradient(42rem 30rem at 12% 88%, rgb(22 26 38 / 0.09), transparent 65%),
+    radial-gradient(30rem 22rem at 55% 45%, rgb(173 127 34 / 0.07), transparent 65%);
+  animation: backdrop-drift 48s ease-in-out infinite alternate;
+}
+@keyframes backdrop-drift {
+  from {
+    transform: translate3d(-2%, -1.5%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2.5%, 2%, 0) scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    animation: none;
+  }
+}
+@media print {
+  body::before,
+  body::after {
+    display: none;
+  }
+}
+
+/*
+ * Keyboard focus shows as a soft midnight ring rather than a hard black box. Text fields show it
  * through their border instead, so typing never draws a box around the text.
  */
 :focus-visible {
-  outline: 2px solid rgb(105 80 243 / 0.45);
+  outline: 2px solid rgb(22 26 38 / 0.4);
   outline-offset: 2px;
 }
 /* Panels and pop-ups take focus when they open; that should never draw a line round them. */
@@ -94,12 +147,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
 select:focus,
 textarea:focus {
   border-color: var(--link);
-  box-shadow: 0 0 0 3px rgb(105 80 243 / 0.15);
+  box-shadow: 0 0 0 3px rgb(140 28 34 / 0.14);
 }
 /* A search box drawn as a pill puts the ring on the pill, not on the bare input inside it. */
 label:has(> input:focus) {
   border-color: var(--link);
-  box-shadow: 0 0 0 3px rgb(105 80 243 / 0.15);
+  box-shadow: 0 0 0 3px rgb(140 28 34 / 0.14);
 }
 label:has(> input:focus) > input:focus {
   border-color: transparent;
@@ -531,5 +584,77 @@ input.input-bare:focus {
     padding: 8mm;
     background: #fff;
     color: #000;
+  }
+}
+
+/* Solid brand surfaces used by the shell, buttons and the till. */
+.sidebar-aurora {
+  background: var(--panel);
+}
+.brand-stripe {
+  background: var(--accent);
+}
+.brand-gradient {
+  background: var(--accent);
+}
+.grand-total {
+  background: var(--panel);
+}
+
+/*
+ * Every page sits on one white sheet with round corners that floats over the tinted background;
+ * the menu beside it has no box of its own. Tables inside are roomy, with a soft header and every
+ * second row lightly shaded.
+ */
+.page-sheet {
+  min-height: calc(100dvh - 5.5rem);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 1px 2px rgb(22 26 38 / 0.04), 0 18px 40px -24px rgb(22 26 38 / 0.18);
+  padding: 1.75rem;
+}
+@media (max-width: 640px) {
+  .page-sheet {
+    border-radius: 20px;
+    padding: 1rem;
+  }
+}
+.page-sheet table thead {
+  background: var(--surface-muted);
+  border-bottom-color: transparent;
+}
+.page-sheet table thead th {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+.page-sheet table tbody td {
+  padding-top: 0.85rem;
+  padding-bottom: 0.85rem;
+}
+.page-sheet table tbody tr:nth-child(even) {
+  background: rgb(240 237 233 / 0.45);
+}
+.page-sheet table tbody tr {
+  transition: background-color 0.15s;
+}
+.page-sheet table tbody tr:hover {
+  background: var(--accent-soft);
+}
+/* Cards inside the sheet lift a little under the pointer. */
+.page-sheet section.rounded-2xl {
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.page-sheet section.rounded-2xl:hover {
+  box-shadow: 0 10px 28px -18px rgb(22 26 38 / 0.28);
+}
+@media print {
+  .page-sheet {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    background: #fff;
   }
 }
