@@ -18,10 +18,10 @@ function Bar() {
   const { canSee, t } = useWorkspace();
   const backOffice = BACK_OFFICE.some((code) => canSee(code));
   return (
-    <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line bg-surface px-4 sm:px-6">
+    <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line bg-surface px-4 shadow-[inset_0_3px_0_var(--accent)] sm:px-6">
       <span className="flex shrink-0 items-center gap-2.5 text-ink">
         <Brand large />
-        <span className="hidden rounded-full bg-panel px-2.5 py-0.5 text-xs font-semibold tracking-wide text-panel-ink uppercase sm:inline">POS</span>
+        <span className="hidden rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold tracking-wide text-white uppercase sm:inline">POS</span>
       </span>
       <span className="flex-1" />
       {backOffice ? (

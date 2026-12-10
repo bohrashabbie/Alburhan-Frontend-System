@@ -273,7 +273,7 @@ function Shell({ children }: { children: ReactNode }) {
       </aside>
       {menu ? <button type="button" aria-label={t("Close menu")} onClick={() => setMenu(null)} className="fixed inset-0 top-16 z-[39] bg-black/30 lg:hidden" /> : null}
 
-      <header className={`sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface ps-3 pe-4 transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pe-6 ${menu === false ? "" : "lg:-ms-60"}`}>
+      <header className={`sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface ps-3 pe-4 shadow-[inset_0_3px_0_var(--accent),0_1px_3px_rgba(28,25,23,0.05)] transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pe-6 ${menu === false ? "" : "lg:-ms-60"}`}>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -285,7 +285,7 @@ function Shell({ children }: { children: ReactNode }) {
           >
             <PanelLeft aria-hidden className="size-5 rtl:-scale-x-100" strokeWidth={1.75} />
           </button>
-          <Link href="/overview" aria-label="Al-Burhan home" className="shrink-0 text-ink">
+          <Link href="/overview" aria-label="Al-Burhan home" className="ms-1 flex shrink-0 items-center rounded-lg px-1.5 py-1 transition-opacity hover:opacity-85">
             <Brand large />
           </Link>
         </div>
