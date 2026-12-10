@@ -4,6 +4,7 @@ import { Printer } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
+import { Letterhead } from "@/components/print-parts";
 import { stampText, whenText } from "@/components/work-order";
 import { Button, EmptyState, ErrorBanner, Loading, PageHeader } from "@/components/ui";
 import { useResource } from "@/lib/hooks";
@@ -26,10 +27,11 @@ function CompletionForm() {
       <ErrorBanner error={job.error} />
       {!doc ? (job.error ? null : <Loading label={t("Loading…")} />) : (
         <div className="print-sheet mx-auto w-full max-w-3xl rounded-xl border border-line bg-white p-8 text-gray-900 print:max-w-none print:rounded-none print:border-0">
-          <header className="flex items-start justify-between gap-4 border-b-2 border-gray-900 pb-4">
+          <Letterhead />
+          <header className="mt-3 flex items-start justify-between gap-4 pb-2">
             <div>
-              <p className="text-lg font-bold">{name(company)}</p>
-              <p className="text-sm text-gray-600">{t("Installation completion form")}</p>
+              <p className="text-lg font-bold">{t("Installation completion form")}</p>
+              <p className="text-sm text-gray-600">{name(company)}</p>
             </div>
             <div className="text-end text-sm">
               <p className="font-mono font-semibold">{doc.number}</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import { ContactsEditor, contactsPayload } from "@/components/contacts-editor";
+import { CustomerPhone } from "@/components/customer-picker";
 import { ActiveBadge, ResourcePage } from "@/components/resource-page";
 import { formatMoney } from "@/lib/format";
 import { useResource } from "@/lib/hooks";
@@ -50,7 +51,7 @@ export default function CustomersPage() {
             </span>
           ),
         },
-        { label: "Phone", render: (row) => <span className="tabular-nums" dir="ltr">{row.mobile || row.phone || "—"}</span> },
+        { label: "Phone", render: (row) => <CustomerPhone customer={row} /> },
         { label: "Type", render: (row) => typeName[row.customer_type] },
         {
           label: "Credit limit",
@@ -66,7 +67,7 @@ export default function CustomersPage() {
         { name: "name", label: "Name", required: true, section: "General" },
         { name: "name_ar", label: "Name (Arabic)" },
         { name: "customer_type", label: "Type", type: "select", required: true, options: TYPES },
-        { name: "mobile", label: "Mobile", type: "phone" },
+        { name: "mobile", label: "Mobile", type: "phone", required: true, hint: "Every customer needs a phone number: the till and quotations find customers by it.", warn: (values, editing) => (editing && !values.mobile && !values.phone ? "Phone number missing: add one before saving." : undefined) },
         { name: "phone", label: "Phone", type: "phone" },
         { name: "email", label: "Email", type: "email" },
         { name: "area", label: "Area / city" },

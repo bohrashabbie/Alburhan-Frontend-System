@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, UserPlus, X } from "lucide-react";
+import { PhoneOff, Search, UserPlus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { PhoneField } from "@/components/phone-field";
@@ -10,7 +10,24 @@ import { useAction, useResource } from "@/lib/hooks";
 import type { Customer, Page } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
-const phoneOf = (customer: Customer) => customer.mobile || customer.phone || "";
+export const phoneOf = (customer: Pick<Customer, "mobile" | "phone">) => customer.mobile || customer.phone || "";
+
+/** Shown wherever a customer has no phone number yet: every customer needs one. */
+export function NoPhone({ className = "" }: { className?: string }) {
+  const { t } = useWorkspace();
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-danger-soft px-1.5 py-0.5 text-xs font-medium text-danger ${className}`}>
+      <PhoneOff aria-hidden className="size-3" />
+      {t("No phone")}
+    </span>
+  );
+}
+
+/** The customer's phone number, or the "No phone" warning. */
+export function CustomerPhone({ customer }: { customer: Pick<Customer, "mobile" | "phone"> }) {
+  const phone = phoneOf(customer);
+  return phone ? <span className="tabular-nums" dir="ltr">{phone}</span> : <NoPhone />;
+}
 
 /** Search the current company's customers by name or phone and pick one, or add a new one
  * (name and phone) without leaving the form. */
@@ -78,7 +95,7 @@ export function CustomerPicker({
         <div className="flex h-10 items-center justify-between gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm">
           <span className="min-w-0 truncate">
             <span className="font-medium">{name(value)}</span>
-            {phoneOf(value) ? <span className="ms-2 text-xs text-ink-soft tabular-nums" dir="ltr">{phoneOf(value)}</span> : null}
+            {phoneOf(value) ? <span className="ms-2 text-xs text-ink-soft tabular-nums" dir="ltr">{phoneOf(value)}</span> : <NoPhone className="ms-2" />}
           </span>
           {!disabled ? (
             <button type="button" aria-label={t("Clear")} onClick={() => onChange(null)} className="rounded-md p-0.5 text-ink-soft hover:bg-surface-muted">
@@ -124,7 +141,7 @@ export function CustomerPicker({
                   className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-muted"
                 >
                   <span className="min-w-0 truncate font-medium">{name(customer)}</span>
-                  <span className="shrink-0 text-xs text-ink-soft tabular-nums" dir="ltr">{phoneOf(customer) || "—"}</span>
+                  {phoneOf(customer) ? <span className="shrink-0 text-xs text-ink-soft tabular-nums" dir="ltr">{phoneOf(customer)}</span> : <NoPhone />}
                 </button>
               </li>
             ))
@@ -162,17 +179,17 @@ function NewCustomer({ label, initialName, initialPhone, onCancel, onCreated }: 
         // Enter adds the customer instead of submitting the quotation or invoice around it.
         if (event.key !== "Enter" || (event.target as HTMLElement).tagName === "BUTTON") return;
         event.preventDefault();
-        if (customerName.trim()) void save();
+        if (customerName.trim() && phone) void save();
       }}
     >
       <p className="text-sm font-medium">{label} · {t("New customer")}</p>
       <TextField label={t("Name")} autoFocus required value={customerName} onChange={(e) => setCustomerName(e.target.value)} error={action.field("name")} />
-      <PhoneField label={t("Phone")} value={phone} onChange={setPhone} error={action.field("mobile")} />
+      <PhoneField label={t("Phone")} required value={phone} onChange={setPhone} error={action.field("mobile")} />
       {action.error && !action.field("name") && !action.field("mobile") ? <p className="text-sm text-danger">{action.error.message}</p> : null}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancel}>{t("Cancel")}</Button>
         {/* Not a submit button: the picker often sits inside another form. */}
-        <Button pending={action.pending} disabled={!customerName.trim()} onClick={save}>{t("Add customer")}</Button>
+        <Button pending={action.pending} disabled={!customerName.trim() || !phone} onClick={save}>{t("Add customer")}</Button>
       </div>
     </div>
   );

@@ -57,6 +57,9 @@ export type Field = {
   options?: [string, string][] | ((values: Values) => [string, string][]);
   required?: boolean;
   hint?: string;
+  /** A warning shown in red under the field until the form is fixed, e.g. a customer saved
+   * before a phone number was compulsory. Return nothing when all is well. */
+  warn?: (values: Values, editing: boolean) => string | undefined;
   /** Sent as null when empty (nullable foreign keys and dates). */
   nullable?: boolean;
   /** Can be set when creating but not changed afterwards (e.g. codes used in document numbers). */
@@ -456,7 +459,7 @@ function EditDrawer<T extends { id: number }>({
                 <FieldInput
                   field={typeof field.options === "function" ? { ...field, options: field.options(values) } : field}
                   value={values[field.name]}
-                  error={save.field(field.name)}
+                  error={save.field(field.name) ?? (field.warn ? t(field.warn(values, Boolean(row)) ?? "") || undefined : undefined)}
                   disabled={Boolean(locked) || Boolean(row && field.lockOnEdit)}
                   onChange={(value) => set(field.name, value)}
                 />

@@ -2,9 +2,9 @@
 
 import { Printer } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
 
-import { DocBarcode, type Firm, Letterhead, MAROON, NAVY, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
+import { A4Sheet, DocBarcode, DocTitle, type Firm, Letterhead, NAVY, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
 import { Button, ErrorBanner, Loading } from "@/components/ui";
 import { useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount } from "@/lib/money";
@@ -110,9 +110,9 @@ export default function PrintDocument() {
     return (
       <>
         {toolbar}
-        <article className="mx-auto max-w-[210mm] bg-white px-[8mm] py-[6mm] text-[12px] text-black shadow-sm print:max-w-none print:p-0 print:shadow-none" dir="ltr">
+        <A4Sheet className="text-[12px]">
           <Letterhead firm={firm.data} />
-          <h1 className="mt-2 text-center font-serif text-lg font-bold">Delivery Note</h1>
+          <DocTitle>Delivery Note</DocTitle>
           <table className="mt-4 w-full border-collapse">
             <tbody>
               <tr><td className={label}>Delivery ref. no.:</td><td className={cell}>{d.number || "DRAFT"}</td><td className={label}>Date of delivery:</td><td className={cell}>{stamp(d.date, d.posted_at ?? undefined)}</td></tr>
@@ -148,7 +148,7 @@ export default function PrintDocument() {
             <p>RECEIVED BY</p>
           </div>
           <PrintFooter firm={firm.data} serif />
-        </article>
+        </A4Sheet>
       </>
     );
   }
@@ -170,8 +170,8 @@ export default function PrintDocument() {
   const { gross, discount } = sums(lines, decimals);
   const anyTax = Number(d.tax_total ?? 0) > 0;
   const showPhotos = kind === "quotation" && lines.some((line) => line.product_image && line.product_type !== "service");
-  const th = "border border-neutral-500 px-1.5 py-1 font-normal";
-  const td = "border border-neutral-500 px-1.5 py-0.5";
+  const th = "border border-neutral-400 px-2 py-1.5 text-[11px] font-semibold tracking-wide uppercase";
+  const td = "border border-neutral-300 px-2 py-1.5 align-top";
   const totals: [string, string][] = [
     ["Total", money(gross)],
     ["Discount", money(discount)],
@@ -179,46 +179,59 @@ export default function PrintDocument() {
     ["Grand Total", money(d.total)],
     ...(kind === "invoice" ? ([["Paid", money(d.amount_paid)], ["Due", money(d.amount_due)]] as [string, string][]) : []),
   ];
-  // The note sits beside the first rows, "in words" beside the last two (as on the old invoice).
-  const wordsFrom = Math.max(1, totals.length - 2);
   const chequeName = (firm.data?.legal_name || "Al Burhan Regional Co. for Electrical Contracting & Electronics").toUpperCase();
+  const box = "border border-neutral-400";
+  const boxTitle = "px-3 py-1 text-[11px] font-bold tracking-wide text-white uppercase";
+  const facts: [string, ReactNode][] = [
+    ["Date", stamp(d.date, d.created_at)],
+    [numberLabel, d.number],
+    ...(kind === "invoice" && d.due_date && d.due_date !== d.date ? ([["Due Date", d.due_date]] as [string, ReactNode][]) : []),
+    ...(kind === "quotation" && d.valid_until ? ([["Valid Until", d.valid_until]] as [string, ReactNode][]) : []),
+    ...(kind === "credit" ? ([["Against Invoice", d.invoice_number]] as [string, ReactNode][]) : []),
+    ...(d.reference ? ([["Reference", d.reference]] as [string, ReactNode][]) : []),
+  ];
   return (
     <>
       {toolbar}
-      <article className="mx-auto max-w-[210mm] bg-white px-[6mm] py-[6mm] text-[13px] leading-snug text-black shadow-sm print:max-w-none print:p-0 print:shadow-none" dir="ltr">
-        <div className="border-b border-neutral-300 pb-1"><Letterhead firm={firm.data} /></div>
-        <h1 className="mt-2 text-center text-lg font-bold tracking-wide" style={{ color: MAROON }}>{title}</h1>
-        <section className="mt-2 grid grid-cols-2 gap-6">
-          <div>
-            <p><b>Date:</b> {stamp(d.date, d.created_at)}</p>
-            <p><b>{numberLabel}:</b> {d.number}</p>
-            {kind === "invoice" && d.due_date && d.due_date !== d.date ? <p><b>Due Date:</b> {d.due_date}</p> : null}
-            {kind === "quotation" && d.valid_until ? <p><b>Valid Until:</b> {d.valid_until}</p> : null}
-            {kind === "credit" ? <p><b>Against Invoice:</b> {d.invoice_number}</p> : null}
-            {d.reference ? <p><b>Reference:</b> {d.reference}</p> : null}
+      <A4Sheet className="text-[12.5px] leading-snug">
+        <Letterhead firm={firm.data} />
+        <DocTitle>{title}</DocTitle>
+        <section className="mt-4 grid grid-cols-2 gap-4">
+          <div className={box}>
+            <p className={boxTitle} style={{ background: NAVY }}>{kind === "quotation" ? "Quotation" : kind === "credit" ? "Return" : "Invoice"}</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 px-3 py-2">
+              {facts.map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt className="font-semibold text-neutral-600">{label}</dt>
+                  <dd className="font-medium">{value}</dd>
+                </Fragment>
+              ))}
+            </dl>
           </div>
-          <div>
-            <p className="font-bold">{isProject ? "Client" : "Bill To"}</p>
-            <p>{d.customer_name}</p>
-            {d.customer_phone ? <p>{d.customer_phone}</p> : null}
-            {isProject && d.project_name ? <p>{d.project_name}</p> : null}
+          <div className={box}>
+            <p className={boxTitle} style={{ background: NAVY }}>{isProject ? "Client" : "Bill To"}</p>
+            <div className="px-3 py-2">
+              <p className="text-[14px] font-bold">{d.customer_name}</p>
+              {d.customer_phone ? <p dir="ltr">{d.customer_phone}</p> : null}
+              {isProject && d.project_name ? <p>{d.project_name}</p> : null}
+            </div>
           </div>
         </section>
-        <table className="mt-2 w-full border-collapse text-[13px]">
+        <table className="mt-4 w-full border-collapse">
           <thead>
             <tr className="text-white" style={{ background: NAVY }}>
-              <th className={`${th} w-8`}>#</th>
+              <th className={`${th} w-9 text-center`}>#</th>
               {showPhotos ? <th className={`${th} w-16`}>Photo</th> : null}
-              <th className={th}>Description</th>
-              <th className={`${th} w-24`}>Qty</th>
-              <th className={`${th} w-24`}>Unit Price</th>
-              <th className={`${th} w-24`}>Total</th>
-              <th className={`${th} w-24`}>SubTotal</th>
+              <th className={`${th} text-start`}>Description</th>
+              <th className={`${th} w-20 text-center`}>Qty</th>
+              <th className={`${th} w-24 text-end`}>Unit Price</th>
+              <th className={`${th} w-24 text-end`}>Total</th>
+              <th className={`${th} w-24 text-end`}>SubTotal</th>
             </tr>
           </thead>
           <tbody>
             {lines.map((line, index) => (
-              <tr key={line.id ?? index} className="break-inside-avoid">
+              <tr key={line.id ?? index} className="break-inside-avoid even:bg-neutral-50">
                 <td className={`${td} text-center`}>{index + 1}</td>
                 {showPhotos ? (
                   <td className={td}>
@@ -229,35 +242,45 @@ export default function PrintDocument() {
                   </td>
                 ) : null}
                 <td className={td}>
-                  {line.product_name ?? line.description}
+                  <span className="font-medium">{line.product_name ?? line.description}</span>
                   {line.description && line.description !== line.product_name ? <span className="block text-[11px] text-neutral-600">{line.description}</span> : null}
                 </td>
                 <td className={`${td} text-center tabular-nums`}>{qty(line.quantity)} {line.uom}</td>
-                <td className={`${td} text-center tabular-nums`}>{money(line.unit_price)}</td>
-                <td className={`${td} text-center tabular-nums`}>{money(Number(line.quantity) * Number(line.unit_price))}</td>
-                <td className={`${td} text-center tabular-nums`}>{money(line.total_amount)}{Number(line.discount_percent) > 0 ? <span className="block text-[10px] text-neutral-600">−{qty(line.discount_percent)}%</span> : null}</td>
+                <td className={`${td} text-end tabular-nums`}>{money(line.unit_price)}</td>
+                <td className={`${td} text-end tabular-nums`}>{money(Number(line.quantity) * Number(line.unit_price))}</td>
+                <td className={`${td} text-end tabular-nums`}>
+                  {money(line.total_amount)}
+                  {Number(line.discount_percent) > 0 ? <span className="block text-[10px] text-neutral-600">−{money(Number(line.quantity) * Number(line.unit_price) - Number(line.total_amount ?? 0) + Number(line.tax_amount ?? 0))}</span> : null}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-        <table className="w-full border-collapse text-[13px]">
-          <tbody>
-            {totals.map(([label, value], index) => (
-              <tr key={label}>
-                {index === 0 ? <td className={`${td} w-[64%] text-center align-top`} rowSpan={wordsFrom}><p>Note</p>{d.notes ? <p className="mt-1 text-start text-[12px] whitespace-pre-line">{d.notes}</p> : null}</td> : null}
-                {index === wordsFrom ? (
-                  <td className={`${td} text-center align-middle`} rowSpan={totals.length - wordsFrom} style={{ background: PALE }}>
-                    In Words
-                    <br />
-                    {amountInWords(d.total, currency)} only
-                  </td>
-                ) : null}
-                <td className={td} style={{ background: PALE }}>{label}</td>
-                <td className={`${td} w-[19%] text-center tabular-nums ${label === "Grand Total" ? "font-semibold" : ""}`} style={{ background: PALE }}>{value}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <section className="mt-4 grid grid-cols-[1fr_70mm] items-start gap-4 break-inside-avoid">
+          <div className="flex flex-col gap-3">
+            <div className={`${box} min-h-[16mm] px-3 py-2`}>
+              <p className="text-[11px] font-bold tracking-wide text-neutral-600 uppercase">Note</p>
+              {d.notes ? <p className="mt-1 whitespace-pre-line">{d.notes}</p> : null}
+            </div>
+            <div className={`${box} px-3 py-2`} style={{ background: PALE }}>
+              <p className="text-[11px] font-bold tracking-wide text-neutral-600 uppercase">In Words</p>
+              <p className="mt-0.5 font-semibold">{amountInWords(d.total, currency)} only</p>
+            </div>
+          </div>
+          <table className="w-full border-collapse">
+            <tbody>
+              {totals.map(([label, value]) => {
+                const grand = label === "Grand Total";
+                return (
+                  <tr key={label} className={grand ? "text-white" : ""} style={grand ? { background: NAVY } : undefined}>
+                    <td className={`${td} ${grand ? "border-neutral-500 font-bold" : "font-medium text-neutral-700"}`}>{label}</td>
+                    <td className={`${td} text-end tabular-nums ${grand ? "border-neutral-500 text-[14px] font-bold" : ""}`}>{value}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
         {isProject ? (
           <div className="mt-4 text-[11px]">
             <p className="font-bold">Note:</p>
@@ -269,7 +292,7 @@ export default function PrintDocument() {
         ) : null}
         <div className="mt-6"><DocBarcode value={d.number} /></div>
         <PrintFooter firm={firm.data} />
-      </article>
+      </A4Sheet>
     </>
   );
 }
@@ -299,9 +322,9 @@ function QuotationSheet({ doc, lines, firm, currency }: { doc: Doc; lines: Line[
   const dayMonthYear = doc.date.split("-").reverse().join("/");
   const regards = doc.salesperson_name || doc.prepared_by_name || "";
   return (
-    <article className="mx-auto max-w-[210mm] bg-white px-[6mm] py-[6mm] text-[12px] leading-snug text-black shadow-sm print:max-w-none print:p-0 print:shadow-none" dir="ltr">
-      <div className="border-b border-neutral-300 pb-1"><Letterhead firm={firm} /></div>
-      <h1 className="mt-2 text-center text-xl font-bold tracking-wide">QUOTATION</h1>
+    <A4Sheet className="text-[12px] leading-snug">
+      <Letterhead firm={firm} />
+      <DocTitle>Quotation</DocTitle>
       <section className="mt-3 grid grid-cols-2 gap-6 text-[12.5px]">
         <table><tbody>
           <tr><td className={label}>QUT. REF. No.</td><td className="font-bold">{doc.number || "DRAFT"}</td></tr>
@@ -389,6 +412,6 @@ function QuotationSheet({ doc, lines, firm, currency }: { doc: Doc; lines: Line[
         </div>
       </div>
       <PrintFooter firm={firm} />
-    </article>
+    </A4Sheet>
   );
 }

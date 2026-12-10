@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
+import { Letterhead } from "@/components/print-parts";
 import { RemountOnQuery } from "@/components/remount-on-query";
 import { Button, EmptyState, ErrorBanner, Loading, PageHeader, TextField } from "@/components/ui";
 import { withQuery } from "@/lib/api";
@@ -53,6 +54,7 @@ function Statement() {
         <EmptyState title={t("Choose a customer")} description={t("Their invoices, returns and payments appear here.")} />
       ) : !r ? (report.error ? null : <Loading label={t("Loading…")} />) : (
         <div className="print-sheet">
+          <div className="mb-3 hidden print:block"><Letterhead /></div>
           <p className="mb-3 hidden text-lg font-semibold print:block">{r.customer.name} · {formatDate(r.date_from, locale)} – {formatDate(r.date_to, locale)}</p>
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[[t("Opening balance"), r.opening], [t("Charged"), r.debit], [t("Paid and returned"), r.credit], [t("Balance due"), r.closing]].map(([label, value], index) => (

@@ -21,11 +21,37 @@ const DEFAULT_FOOTER = ["Al-BURHAN REGIONAL CO.", "OFF. 5, 4th Floor Al-REFAI CO
 
 export type Firm = { name: string; legal_name?: string; address?: string; phone?: string; email?: string; logo_url?: string | null };
 
-/** The company banner: its own logo when one is uploaded, otherwise the Al-Burhan letterhead. */
+/** Al-Burhan's logo lockup (the round "B" with the name in Arabic and English), as printed by the
+ * previous system. One file for every printout, so the header is the same everywhere. */
+export const LETTERHEAD_SRC = "/letterhead/al-burhan.png";
+
+/** The company header: its own logo when one is uploaded, otherwise the Al-Burhan letterhead,
+ * centred over a maroon rule. `compact` is the 80 mm receipt's version, without the rule. */
 export function Letterhead({ firm, compact = false }: { firm?: Firm | null; compact?: boolean }) {
-  const src = firm?.logo_url || "/letterhead/al-burhan.jpg";
+  const src = firm?.logo_url || LETTERHEAD_SRC;
+  const alt = firm?.legal_name || firm?.name || "Al-Burhan Regional Co.";
   // eslint-disable-next-line @next/next/no-img-element -- a static file or a signed S3 link
-  return <img src={src} alt={firm?.legal_name || firm?.name || "Al-Burhan Regional Co."} className={compact ? "mx-auto h-auto w-[62mm]" : "mx-auto h-auto max-h-[30mm] w-full max-w-[165mm] object-contain"} />;
+  if (compact) return <img src={src} alt={alt} className="mx-auto block h-auto w-[58mm]" />;
+  return (
+    <header className="pb-2">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a static file or a signed S3 link */}
+      <img src={src} alt={alt} className="mx-auto block h-[21mm] w-auto max-w-full object-contain" />
+      <div className="mt-2.5 h-[2px]" style={{ background: MAROON }} />
+    </header>
+  );
+}
+
+/** One A4 page: on screen a sheet of paper, when printed the page itself. It is at least one page
+ * tall, so the footer sits at the bottom of the page however short the document is. */
+export function A4Sheet({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <article
+      dir="ltr"
+      className={`mx-auto flex min-h-[297mm] w-full max-w-[210mm] flex-col bg-white px-[12mm] py-[10mm] text-black shadow-[0_1px_4px_rgba(0,0,0,0.15)] print:min-h-[275mm] print:max-w-none print:p-0 print:shadow-none ${className}`}
+    >
+      {children}
+    </article>
+  );
 }
 
 export function PrintFooter({ firm, serif = false }: { firm?: Firm | null; serif?: boolean }) {
@@ -33,10 +59,18 @@ export function PrintFooter({ firm, serif = false }: { firm?: Firm | null; serif
     ? [(firm.legal_name || firm.name).toUpperCase(), firm.address.replace(/\n/g, ", "), [firm.email ? `Email: ${firm.email}` : "", firm.phone ? `Tel: ${firm.phone}` : ""].filter(Boolean).join("   ")]
     : DEFAULT_FOOTER;
   return (
-    <footer className={`mt-6 border-t border-neutral-300 pt-1.5 text-center leading-snug ${serif ? "font-serif text-[13px] text-black" : "text-[10px]"}`} style={serif ? undefined : { color: MAROON }}>
-      {lines.filter(Boolean).map((line, index) => <p key={line} className={index === 0 && !serif ? "font-bold" : ""}>{line}</p>)}
+    <footer className="mt-auto break-inside-avoid pt-6">
+      <div className="h-[2px]" style={{ background: MAROON }} />
+      <div className={`pt-1.5 text-center leading-snug ${serif ? "font-serif text-[12px] text-black" : "text-[10px]"}`} style={serif ? undefined : { color: MAROON }}>
+        {lines.filter(Boolean).map((line, index) => <p key={line} className={index === 0 ? "font-bold" : ""}>{line}</p>)}
+      </div>
     </footer>
   );
+}
+
+/** A document's title under the letterhead: maroon capitals, spaced, as on Al-Burhan's sheets. */
+export function DocTitle({ children }: { children: ReactNode }) {
+  return <h1 className="mt-3 text-center text-[19px] font-bold tracking-[0.18em] uppercase" style={{ color: MAROON }}>{children}</h1>;
 }
 
 /** CODE128 barcode of the document number, as printed under every old invoice. */

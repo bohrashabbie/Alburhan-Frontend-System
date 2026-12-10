@@ -3,14 +3,14 @@
 import { Banknote, CreditCard, Gift, Lightbulb, Minus, PauseCircle, Plus, Search, Store, Trash2, UserRound, X } from "lucide-react";
 import { type KeyboardEvent, useDeferredValue, useRef, useState } from "react";
 
-import { CustomerPicker } from "@/components/customer-picker";
+import { CustomerPhone, CustomerPicker } from "@/components/customer-picker";
 import { Button, ButtonLink, EmptyState, ErrorBanner, IconButton, Loading, Modal, SelectField, TextField } from "@/components/ui";
 import { api, withQuery } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { useAction, useResource } from "@/lib/hooks";
 import { decimalsOf, fromMinor, toMinor } from "@/lib/money";
 import { CloseShiftForm, formatTime, lineTotals, OpenShiftForm, POS_METHODS, PrintButton, ReceiptSlip, roundUpTo, trimQty, useRegisters } from "@/lib/pos";
-import type { Customer, GiftCard, PosCatalog, PosMethod, PosProduct, PosSale, Register, Shift, StoreStock } from "@/lib/types";
+import type { Customer, PosCatalog, PosMethod, PosProduct, PosSale, Register, Shift, StoreStock } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 /** Quantities taken from other stores for one line (only when the till's own store is short). */
@@ -127,7 +127,7 @@ function ShiftBar({ registers, register, shift, onPick, onOpen, onClose }: { reg
 // --- The till: catalogue on the start side, cart on the end side -------------------------------
 
 function Till({ register, shiftId, onSold }: { register: Register; shiftId: number; onSold: () => void }) {
-  const { company, can, locale, name, t } = useWorkspace();
+  const { company, locale, name, t } = useWorkspace();
   const decimals = decimalsOf(company.currency);
   const [search, setSearch] = useState("");
   const deferred = useDeferredValue(search);
@@ -143,7 +143,6 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
   const [held, setHeld] = useState<HeldSale[]>(() => (typeof window === "undefined" ? [] : readHeld(register.id)));
   const [showHeld, setShowHeld] = useState(false);
   const [storesFor, setStoresFor] = useState<number | null>(null);
-  const [sellingCard, setSellingCard] = useState(false);
   const saveHeld = (next: HeldSale[]) => {
     setHeld(next);
     try {
@@ -313,7 +312,7 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{customer ? name(customer) : name({ name: register.walk_in_customer_name, name_ar: register.walk_in_customer_name_ar })}</span>
                 {customer ? (
-                  <span className="block text-xs text-ink-soft tabular-nums" dir="ltr">{customer.mobile || customer.phone || "—"}</span>
+                  <span className="mt-0.5 block text-xs text-ink-soft"><CustomerPhone customer={customer} /></span>
                 ) : (
                   <span className="block text-xs text-ink-soft">{t("Default customer for this till")}</span>
                 )}
@@ -403,11 +402,6 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
               <PauseCircle aria-hidden className="size-5" />
               {held.length ? <span className="absolute -end-1 -top-1 flex size-5 items-center justify-center rounded-full bg-link text-[11px] font-semibold text-white">{held.length}</span> : null}
             </Button>
-            {can("pos.gift_card.create") ? (
-              <Button variant="secondary" className="h-14 px-4" onClick={() => setSellingCard(true)} aria-label={t("Sell a gift card")} title={t("Sell a gift card")}>
-                <Gift aria-hidden className="size-5" />
-              </Button>
-            ) : null}
             <Button className="h-14 flex-1 text-base" disabled={cart.length === 0 || totals.total <= 0n} onClick={() => setPaying(true)}>
               {t("Charge")} {money(totals.total)}
             </Button>
@@ -448,7 +442,6 @@ function Till({ register, shiftId, onSold }: { register: Register; shiftId: numb
           }}
         />
       ) : null}
-      {sellingCard ? <SellGiftCard register={register} customer={customer} onClose={() => setSellingCard(false)} /> : null}
       <Modal open={showHeld} onClose={() => setShowHeld(false)} title={t("Held sales")}>
         {held.length === 0 ? <p className="text-sm text-ink-soft">{t("No sales are on hold.")}</p> : (
           <ul className="divide-y divide-line">
@@ -551,9 +544,8 @@ function PayModal({ total, decimals, onCancel, onPay }: { total: bigint; decimal
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <TextField label={payment.method === "cash" ? t("Amount tendered") : t("Amount")} inputMode="decimal" autoFocus={index === payments.length - 1} value={payment.amount} onChange={(e) => set(index, { amount: e.target.value })} onFocus={(e) => e.target.select()} />
-                {payment.method !== "cash" ? <TextField label={payment.method === "gift_card" ? t("Gift card number") : t("Reference")} value={payment.reference} onChange={(e) => set(index, { reference: e.target.value })} placeholder={payment.method === "knet" ? "KNET ref." : payment.method === "gift_card" ? "" : "Auth. code"} /> : null}
+                {payment.method !== "cash" ? <TextField label={t("Reference")} value={payment.reference} onChange={(e) => set(index, { reference: e.target.value })} placeholder={payment.method === "knet" ? "KNET ref." : payment.method === "gift_card" ? "" : "Auth. code"} /> : null}
               </div>
-              {payment.method === "gift_card" ? <GiftCardBalance code={payment.reference} /> : null}
               {payment.method === "cash" ? (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" className="h-9" onClick={() => set(index, { amount: fromMinor(total - (paid - amountOf(payment)) > 0n ? total - (paid - amountOf(payment)) : 0n, decimals) })}>{t("Exact")}</Button>
@@ -660,57 +652,4 @@ function StoresModal({ register, line, onClose, onApply }: { register: Register;
       </div>
     </Modal>
   );
-}
-
-// --- Gift cards ---------------------------------------------------------------------------------
-
-/** Sell a gift card over the counter: the money goes into this till's cash drawer. */
-function SellGiftCard({ register, customer, onClose }: { register: Register; customer: Customer | null; onClose: () => void }) {
-  const { company, locale, t } = useWorkspace();
-  const [amount, setAmount] = useState("");
-  const [code, setCode] = useState("");
-  const [sold, setSold] = useState<GiftCard | null>(null);
-  const action = useAction();
-  const sell = () =>
-    action.run(async () => {
-      const card = await api.post<GiftCard>("/pos/gift-cards", { company: company.id, code: code.trim(), amount, paid_into: register.cash_journal, customer: customer?.id ?? null });
-      setSold(card);
-    });
-  return (
-    <Modal open onClose={onClose} title={t("Sell a gift card")}>
-      {sold ? (
-        <div className="flex flex-col gap-4">
-          <div className="rounded-xl bg-panel px-4 py-5 text-center text-panel-ink">
-            <p className="text-sm text-panel-ink-soft">{t("Card number")}</p>
-            <p className="mt-1 font-mono text-3xl font-bold tracking-widest">{sold.code}</p>
-            <p className="mt-2 text-lg font-semibold tabular-nums">{formatMoney(sold.balance, company.currency, locale)}</p>
-          </div>
-          <p className="text-sm text-ink-soft">{t("Take the money in cash. Write the number on the card; the customer pays with it by choosing Gift card at the till.")}</p>
-          <Button onClick={onClose}>{t("Done")}</Button>
-        </div>
-      ) : (
-        <form onSubmit={(event) => { event.preventDefault(); void sell(); }} className="flex flex-col gap-4">
-          <ErrorBanner error={action.error} />
-          <TextField label={`${t("Amount")} (${company.currency})`} inputMode="decimal" autoFocus required value={amount} onChange={(e) => setAmount(e.target.value)} error={action.field("amount")} />
-          <TextField label={t("Card number")} value={code} onChange={(e) => setCode(e.target.value)} hint={t("Leave empty for a new 8-digit number.")} error={action.field("code")} />
-          {customer ? <p className="text-sm text-ink-soft">{t("For")} <span className="font-medium text-ink">{customer.name}</span></p> : null}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={onClose}>{t("Cancel")}</Button>
-            <Button type="submit" pending={action.pending} disabled={!(Number(amount) > 0)}>{t("Sell card")}</Button>
-          </div>
-        </form>
-      )}
-    </Modal>
-  );
-}
-
-/** Shows what is left on a gift card as soon as its number is typed. */
-function GiftCardBalance({ code }: { code: string }) {
-  const { company, locale, t } = useWorkspace();
-  const term = code.trim();
-  const card = useResource<{ code: string; balance: string }>(term.length >= 4 ? withQuery("/pos/gift-cards/check", { company: company.id, code: term }) : null);
-  if (term.length < 4) return null;
-  if (card.error) return <p className="text-xs text-danger">{card.error.fields.payments ?? card.error.message}</p>;
-  if (!card.data) return <p className="text-xs text-ink-soft">{t("Checking the card…")}</p>;
-  return <p className="text-xs text-ink-soft">{t("Balance on the card")}: <span className="font-semibold text-ink tabular-nums">{formatMoney(card.data.balance, company.currency, locale)}</span></p>;
 }
