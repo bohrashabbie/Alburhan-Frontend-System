@@ -1,13 +1,13 @@
 "use client";
 
-import { FileText, PackageCheck, Send, XCircle } from "lucide-react";
+import { FileText, PackageCheck, Plus, Send, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, newLine } from "@/components/sales-lines";
 import { SupplierPicker } from "@/components/supplier-picker";
-import { Badge, Button, Drawer, ErrorBanner, Loading, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Badge, Button, ButtonLink, Drawer, ErrorBanner, Loading, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
@@ -135,7 +135,7 @@ function Viewer({ doc, onDone }: { doc: PurchaseOrder; onDone: () => void }) {
 }
 
 function OrdersList() {
-  const { locale, t } = useWorkspace();
+  const { can, locale, t } = useWorkspace();
 
   return (
     <>
@@ -145,6 +145,7 @@ function OrdersList() {
         endpoint="/purchasing/orders"
         createPermission="purchasing.order.create"
         newLabel="New purchase order"
+        actions={can("purchasing.order.create") ? <ButtonLink href="/purchasing/add" className="h-11 px-5 text-base"><Plus aria-hidden className="size-5" />{t("Add purchase")}</ButtonLink> : null}
         statuses={[["draft", "Draft"], ["sent", "Sent"], ["partial", "Partly received"], ["received", "Received"], ["closed", "Closed"], ["cancelled", "Cancelled"]]}
         columns={[
           { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },

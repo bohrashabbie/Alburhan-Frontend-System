@@ -46,7 +46,7 @@ export function YourAreas() {
               <ul className="mt-4 flex flex-wrap gap-2">
                 {links.slice(0, 6).map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="inline-flex h-8 items-center gap-1 rounded-full border border-line-strong px-3 text-sm transition-colors hover:border-link hover:bg-[#f0ecff]">
+                    <Link href={link.href} className="inline-flex h-8 items-center gap-1 rounded-full border border-line-strong px-3 text-sm transition-colors hover:border-link hover:bg-accent-soft">
                       {t(link.label)}
                       <ArrowRight aria-hidden className="size-3.5 text-ink-faint rtl:-scale-x-100" />
                     </Link>

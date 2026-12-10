@@ -723,7 +723,7 @@ export type Receipt = Audited & {
   branch_name: string;
   customer: number;
   customer_name: string;
-  method: "cash" | "knet" | "card" | "bank_transfer" | "cheque";
+  method: "cash" | "knet" | "card" | "bank_transfer" | "cheque" | "link";
   journal: number;
   journal_code: string;
   reference: string;
@@ -791,7 +791,7 @@ export type Register = Audited &
     open_shift: { id: number; number: string; opened_at: string; opened_by: number } | null;
   };
 
-export type PosMethod = "cash" | "knet" | "card" | "gift_card";
+export type PosMethod = "cash" | "knet" | "card" | "link" | "gift_card";
 
 export type ShiftTotals = {
   sales_count: string;
@@ -896,6 +896,11 @@ export type PosSale = {
   payments: PosPayment[];
   /** Which store each item came from; shown in the back office, never on the receipt. */
   stock_sources?: PosStockSource[];
+  shipping?: string;
+  is_sample?: boolean;
+  sale_note?: string;
+  staff_note?: string;
+  payment_note?: string;
   created_at: string;
 };
 
@@ -914,6 +919,7 @@ export type PosProduct = {
   allow_decimal: boolean;
   product_type: "stock" | "non_stock" | "service";
   category: number;
+  brand?: number | null;
   image: string | null;
   price: string;
   stock: string | null;
@@ -925,6 +931,7 @@ export type PosCatalog = {
   /** The company's VAT rate in %, so the till can show tax before checkout. */
   tax_rate: string;
   categories: { id: number; name: string; name_ar: string; image: string | null }[];
+  brands?: { id: number; name: string; name_ar: string }[];
   products: PosProduct[];
 };
 

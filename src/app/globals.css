@@ -1,29 +1,33 @@
 @import "tailwindcss";
 
 :root {
-  /* Al-Burhan: black and white with neutral greys. Only danger and warning carry colour. */
-  --canvas: #f7f7f7;
+  /* Al-Burhan: the maroon of the company logo as the working colour, on warm neutral pages with
+     a charcoal sidebar. Green / amber / red mean done, waiting and wrong. */
+  --canvas: #f6f5f3;
   --surface: #ffffff;
-  --surface-muted: #f0f0f0;
-  --ink: #0a0a0a;
-  --ink-soft: #525252;
-  --ink-faint: #8a8a8a;
-  --line: #e5e5e5;
-  --line-strong: #d0d0d0;
-  --accent: #0a0a0a;
-  --accent-strong: #2b2b2b;
-  --accent-soft: #ececec;
-  --panel: #0a0a0a;
-  --panel-soft: #2b2b2b;
+  --surface-muted: #f1efec;
+  --ink: #1c1917;
+  --ink-soft: #57534e;
+  --ink-faint: #8c8681;
+  --line: #e7e4e0;
+  --line-strong: #d3cec8;
+  --accent: #8c1c22;
+  --accent-strong: #71151a;
+  --accent-soft: #f7e9e9;
+  --panel: #221d1e;
+  --panel-soft: #3a3234;
   --panel-ink: #ffffff;
-  --panel-ink-soft: #a8a8a8;
-  --danger: #b42318;
-  --danger-soft: #fdecea;
-  --warning: #8a5a00;
-  --warning-soft: #fdf3dc;
-  --focus: #6950f3;
+  --panel-ink-soft: #b8afac;
+  --danger: #d92d20;
+  --danger-soft: #fee9e7;
+  --warning: #9a5b00;
+  --warning-soft: #fff1d6;
+  --success: #0b7f56;
+  --success-strong: #086a47;
+  --success-soft: #dff5ea;
+  --focus: #8c1c22;
   /* Text links, the active rail item and the focused-field ring. */
-  --link: #6950f3;
+  --link: #8c1c22;
   /* Light blue for appointments and team headings on the calendar. */
   --sky: #dbeafe;
   --sky-strong: #60a5fa;
@@ -52,6 +56,9 @@
   --color-danger-soft: var(--danger-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-success: var(--success);
+  --color-success-strong: var(--success-strong);
+  --color-success-soft: var(--success-soft);
   --font-sans: var(--font-inter), var(--font-arabic);
   --font-mono: var(--font-geist-mono);
 }

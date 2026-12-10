@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, Truck, Undo2, XCircle } from "lucide-react";
+import { Banknote, Eye, FileText, Pencil, Trash2, Truck, Undo2, Wallet, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -8,14 +8,14 @@ import { CustomerPicker } from "@/components/customer-picker";
 import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
 import { PrintLink } from "@/components/print-link";
-import { Button, Drawer, ErrorBanner, Loading, SelectField, TextAreaField, TextField } from "@/components/ui";
-import { api } from "@/lib/api";
+import { Button, Drawer, ErrorBanner, Loading, Menu, MenuDivider, MenuItem, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { api, withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { qty, useWarehouses } from "@/lib/inventory";
 import { decimalsOf, formatAmount } from "@/lib/money";
 import { DeliveryStatus, SalesStatus, today } from "@/lib/sales";
-import type { Currency, Customer, CustomerBalance, Invoice, Page } from "@/lib/types";
+import type { Currency, Customer, CustomerBalance, Invoice, Page, Receipt } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
@@ -203,8 +203,108 @@ function Viewer({ doc, onDone }: { doc: Invoice; onDone: () => void }) {
   );
 }
 
+const ITEM = "flex items-center gap-2.5";
+const METHOD_NAME: Record<string, string> = { cash: "Cash", knet: "KNET", card: "Card", bank_transfer: "Bank transfer", cheque: "Cheque", link: "Link" };
+
+/** The row's Action menu, as in the previous system: print, view, edit, payments, delete. */
+function RowActions({ row, open, reload, onPayments }: { row: Invoice; open: () => void; reload: () => void; onPayments: () => void }) {
+  const { can, isAdmin, t } = useWorkspace();
+  const router = useRouter();
+  const draft = row.status === "draft";
+  const print = (query = "") => window.open(`/print/invoice/${row.id}${query}`, "_blank", "noopener");
+  const destroy = async () => {
+    const message = draft ? t("Delete this draft invoice?") : t("Delete this invoice? It is cancelled and its accounting entry is reversed.");
+    if (!window.confirm(`${row.number || ""} ${message}`.trim())) return;
+    try {
+      if (draft) await api.delete(`/sales/invoices/${row.id}`);
+      else await api.post(`/sales/invoices/${row.id}/cancel`, { date: today() });
+      reload();
+    } catch (error) {
+      window.alert((error as { message?: string }).message ?? t("Could not delete this invoice."));
+    }
+  };
+  return (
+    <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
+      {!draft ? <MenuItem onClick={() => print()}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem> : null}
+      {!draft ? <MenuItem onClick={() => print("?lang=ar")}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem> : null}
+      <MenuItem onClick={open}><span className={ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
+      {draft && can("sales.invoice.change") ? <MenuItem onClick={open}><span className={ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
+      {!draft ? <MenuItem onClick={onPayments}><span className={ITEM}><Wallet aria-hidden className="size-4" />{t("View Payment")}</span></MenuItem> : null}
+      {!draft && row.status !== "cancelled" && Number(row.amount_due) > 0 && can("sales.receipt.create") ? (
+        <MenuItem onClick={() => router.push(`/sales/receipts?invoice=${row.id}`)}><span className={ITEM}><Banknote aria-hidden className="size-4" />{t("Add Payment")}</span></MenuItem>
+      ) : null}
+      {isAdmin && (draft || row.status === "posted") ? (
+        <>
+          <MenuDivider />
+          <MenuItem onClick={destroy}><span className={`${ITEM} text-danger`}><Trash2 aria-hidden className="size-4" />{t("Delete")}</span></MenuItem>
+        </>
+      ) : null}
+    </Menu>
+  );
+}
+
+/** What has been paid against one invoice. */
+function Payments({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
+  const { company, can, locale, t } = useWorkspace();
+  const router = useRouter();
+  const receipts = useResource<Page<Receipt>>(withQuery("/sales/receipts", { company: company.id, invoice: invoice.id, page_size: 100 }));
+  const decimals = decimalsOf(invoice.currency);
+  const rows = (receipts.data?.results ?? []).filter((receipt) => receipt.status === "posted");
+  return (
+    <Modal open onClose={onClose} title={`${t("Payments")} · ${invoice.number}`}>
+      <div className="flex flex-col gap-4">
+        <ErrorBanner error={receipts.error} />
+        {!receipts.data ? (receipts.error ? null : <Loading />) : rows.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">{t("No payment has been taken for this invoice yet.")}</p>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-line">
+            <table className="w-full text-sm">
+              <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
+                <tr>
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Date")}</th>
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Number")}</th>
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Paid By")}</th>
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Amount")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((receipt) => {
+                  const paid = receipt.allocations.filter((item) => item.invoice === invoice.id).reduce((sum, item) => sum + Number(item.amount), 0);
+                  return (
+                    <tr key={receipt.id}>
+                      <td className="px-3 py-2.5 tabular-nums">{formatDate(receipt.date, locale)}</td>
+                      <td className="px-3 py-2.5 font-mono text-xs">{receipt.number || t("Draft")}</td>
+                      <td className="px-3 py-2.5">{t(METHOD_NAME[receipt.method] ?? receipt.method)}</td>
+                      <td className="px-3 py-2.5 text-end font-medium tabular-nums">{formatAmount(String(paid), decimals)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <dl className="grid grid-cols-3 gap-3 text-sm">
+          {[[t("Total"), invoice.total], [t("Paid"), invoice.amount_paid], [t("Amount due"), invoice.amount_due]].map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-line p-3">
+              <dt className="text-xs text-ink-soft">{label}</dt>
+              <dd className="mt-0.5 font-semibold tabular-nums">{formatAmount(value, decimals)} {invoice.currency}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>{t("Close")}</Button>
+          {invoice.status !== "cancelled" && Number(invoice.amount_due) > 0 && can("sales.receipt.create") ? (
+            <Button onClick={() => router.push(`/sales/receipts?invoice=${invoice.id}`)}><Banknote aria-hidden className="size-4" />{t("Add Payment")}</Button>
+          ) : null}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function InvoicesList() {
   const { locale } = useWorkspace();
+  const [payments, setPayments] = useState<Invoice | null>(null);
   return (
     <>
       <DocumentList<Invoice>
@@ -225,10 +325,12 @@ function InvoicesList() {
           { label: "Delivery", render: (row) => <DeliveryStatus status={row.delivery_status} /> },
           { label: "Status", render: (row) => <SalesStatus status={row.status} posted="Unpaid" /> },
         ]}
+        rowActions={(row, { open, reload }) => <RowActions row={row} open={open} reload={reload} onPayments={() => setPayments(row)} />}
         renderOpen={(open, close) =>
           open === "new" ? <Editor onDone={close} /> : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />
         }
       />
+      {payments ? <Payments invoice={payments} onClose={() => setPayments(null)} /> : null}
     </>
   );
 }

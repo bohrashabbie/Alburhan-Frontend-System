@@ -43,7 +43,7 @@ export default function SalesTargetsPage() {
                       <td className="px-4 py-3">
                         {percent === null ? <span className="text-xs text-ink-faint">{t("No target set")}</span> : (
                           <span className="flex items-center gap-3">
-                            <span className="h-2 flex-1 rounded-full bg-surface-muted"><span className="block h-2 rounded-full" style={{ width: `${Math.min(percent, 100)}%`, backgroundColor: percent >= 100 ? "#2e7d32" : "#6950f3" }} /></span>
+                            <span className="h-2 flex-1 rounded-full bg-surface-muted"><span className="block h-2 rounded-full" style={{ width: `${Math.min(percent, 100)}%`, backgroundColor: percent >= 100 ? "#2e7d32" : "#8c1c22" }} /></span>
                             <span className="w-14 text-end text-xs font-medium tabular-nums">{percent}%</span>
                           </span>
                         )}

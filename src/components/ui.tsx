@@ -236,7 +236,7 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
 
 const BADGE_TONES = {
   neutral: "bg-surface-muted text-ink-soft",
-  success: "bg-accent text-white",
+  success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",
 };
@@ -333,11 +333,14 @@ export function Modal({
   onClose,
   title,
   children,
+  wide = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** A roomier dialog, for forms with two columns. */
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -357,7 +360,7 @@ export function Modal({
       ref={ref}
       aria-label={title}
       onClose={onClose}
-      className="m-auto w-[calc(100vw-2rem)] max-w-lg rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl"
+      className={`m-auto w-[calc(100vw-2rem)] ${wide ? "max-w-3xl" : "max-w-lg"} rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl`}
     >
       {open ? (
         <div className="p-5">
@@ -714,7 +717,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-surface">
       <table className="w-full min-w-[32rem] text-start text-sm">
-        <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
+        <thead className="border-b border-line bg-surface-muted text-xs font-semibold tracking-wide text-ink-soft uppercase">
           <tr>
             {head.map((label) => (
               <th key={label} scope="col" className="px-4 py-2.5 text-start font-medium">

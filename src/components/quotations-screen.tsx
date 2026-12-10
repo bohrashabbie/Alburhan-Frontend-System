@@ -177,7 +177,7 @@ function Viewer({ doc, onDone }: { doc: Quotation; onDone: () => void }) {
           </div>
         ) : null}
         {doc.frozen_warehouse ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-[#f0ecff] px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">
             <span><Snowflake aria-hidden className="me-2 inline size-4 align-[-3px] text-link" />{t("Stock is held for this quotation at")} <span className="font-medium">{doc.frozen_warehouse_name}</span></span>
             {can("sales.quotation.freeze") ? <Button variant="secondary" className="h-9" pending={action.pending} onClick={unfreeze}>{t("Release stock")}</Button> : null}
           </div>

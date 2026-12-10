@@ -43,10 +43,10 @@ export function Letterhead({ firm, compact = false }: { firm?: Firm | null; comp
 
 /** One A4 page: on screen a sheet of paper, when printed the page itself. It is at least one page
  * tall, so the footer sits at the bottom of the page however short the document is. */
-export function A4Sheet({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function A4Sheet({ children, className = "", dir = "ltr" }: { children: ReactNode; className?: string; dir?: "ltr" | "rtl" }) {
   return (
     <article
-      dir="ltr"
+      dir={dir}
       className={`mx-auto flex min-h-[297mm] w-full max-w-[210mm] flex-col bg-white px-[12mm] py-[10mm] text-black shadow-[0_1px_4px_rgba(0,0,0,0.15)] print:min-h-[275mm] print:max-w-none print:p-0 print:shadow-none ${className}`}
     >
       {children}

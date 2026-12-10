@@ -54,6 +54,7 @@ export const MENU: MenuGroup[] = [
     label: "Purchase",
     icon: Truck,
     links: [
+      { href: "/purchasing/add", label: "Add purchase", permission: "purchasing.order.create" },
       { href: "/purchasing/orders", label: "Purchase list", permission: "purchasing.order.view" },
       { href: "/purchasing/receipts", label: "Goods receipts", permission: "purchasing.receipt.view" },
       { href: "/purchasing/bills", label: "Supplier bills", permission: "purchasing.invoice.view" },

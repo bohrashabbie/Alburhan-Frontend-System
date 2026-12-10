@@ -113,7 +113,7 @@ export function AccountMenu() {
           <span className="block truncate text-sm text-ink-soft">{me.email}</span>
           <span className="mt-1 flex flex-wrap gap-1">
             {roles.slice(0, 3).map((role) => (
-              <span key={role} className="rounded-full bg-[#f0ecff] px-2 py-0.5 text-[11px] font-medium text-link">
+              <span key={role} className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-link">
                 {role}
               </span>
             ))}

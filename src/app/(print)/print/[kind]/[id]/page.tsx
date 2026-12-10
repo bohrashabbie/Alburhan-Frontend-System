@@ -25,6 +25,14 @@ const stamp = (date: string, created?: string) => {
   return `${date} ${at.toLocaleTimeString("en-GB", { hour12: false })}`;
 };
 
+/** The A4 invoice in Arabic (?lang=ar), whatever language the screen is in. */
+const PRINT_AR: Record<string, string> = {
+  Invoice: "فاتورة", "Cash/Credit - Invoice": "فاتورة نقدي / آجل", Quotation: "عرض سعر", "Pro-forma Invoice": "فاتورة مبدئية", "Sale Return": "مرتجع مبيعات", Return: "مرتجع",
+  Date: "التاريخ", "Invoice Number": "رقم الفاتورة", "Quotation Number": "رقم العرض", "Return Number": "رقم المرتجع", "Due Date": "تاريخ الاستحقاق", "Valid Until": "صالح حتى",
+  "Against Invoice": "مقابل الفاتورة", Reference: "المرجع", "Bill To": "العميل", Client: "العميل", Photo: "الصورة", Description: "البيان", Qty: "الكمية", "Unit Price": "سعر الوحدة",
+  Total: "الإجمالي", SubTotal: "المجموع", Note: "ملاحظة", "In Words": "المبلغ كتابة", Discount: "الخصم", VAT: "الضريبة", "Grand Total": "الإجمالي النهائي", Paid: "المدفوع", Due: "المتبقي",
+};
+
 /** Line sums the way the old prints showed them: gross (qty × price) and the discount off it. */
 function sums(lines: Line[], decimals: number) {
   const round = (value: number) => Math.round(value * 10 ** decimals) / 10 ** decimals;
@@ -41,7 +49,10 @@ function sums(lines: Line[], decimals: number) {
  */
 export default function PrintDocument() {
   const { kind, id } = useParams<{ kind: Kind; id: string }>();
-  const receipt = useSearchParams().get("format") === "receipt";
+  const search = useSearchParams();
+  const receipt = search.get("format") === "receipt";
+  const arabic = search.get("lang") === "ar";
+  const L = (text: string) => (arabic ? (PRINT_AR[text] ?? text) : text);
   const { company } = useWorkspace();
   const doc = useResource<Doc>(ENDPOINT[kind] ? `${ENDPOINT[kind]}/${id}` : null);
   const firm = useResource<Firm>(`/organization/companies/${company.id}`);
@@ -128,7 +139,7 @@ export default function PrintDocument() {
                 <th className={`${cell} w-12 text-center`}>Sl.No</th>
                 <th className={`${cell} text-start`}>Item name</th>
                 <th className={`${cell} text-start`}>Product description</th>
-                <th className={`${cell} w-28 text-center`}>Qty</th>
+                <th className={`${cell} w-28 text-center`}>{L("Qty")}</th>
               </tr>
             </thead>
             <tbody>
@@ -193,23 +204,23 @@ export default function PrintDocument() {
   return (
     <>
       {toolbar}
-      <A4Sheet className="text-[12.5px] leading-snug">
+      <A4Sheet dir={arabic ? "rtl" : "ltr"} className="text-[12.5px] leading-snug">
         <Letterhead firm={firm.data} />
-        <DocTitle>{title}</DocTitle>
+        <DocTitle>{L(title)}</DocTitle>
         <section className="mt-4 grid grid-cols-2 gap-4">
           <div className={box}>
-            <p className={boxTitle} style={{ background: NAVY }}>{kind === "quotation" ? "Quotation" : kind === "credit" ? "Return" : "Invoice"}</p>
+            <p className={boxTitle} style={{ background: NAVY }}>{L(kind === "quotation" ? "Quotation" : kind === "credit" ? "Return" : "Invoice")}</p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 px-3 py-2">
               {facts.map(([label, value]) => (
                 <Fragment key={label}>
-                  <dt className="font-semibold text-neutral-600">{label}</dt>
+                  <dt className="font-semibold text-neutral-600">{L(label)}</dt>
                   <dd className="font-medium">{value}</dd>
                 </Fragment>
               ))}
             </dl>
           </div>
           <div className={box}>
-            <p className={boxTitle} style={{ background: NAVY }}>{isProject ? "Client" : "Bill To"}</p>
+            <p className={boxTitle} style={{ background: NAVY }}>{L(isProject ? "Client" : "Bill To")}</p>
             <div className="px-3 py-2">
               <p className="text-[14px] font-bold">{d.customer_name}</p>
               {d.customer_phone ? <p dir="ltr">{d.customer_phone}</p> : null}
@@ -221,12 +232,12 @@ export default function PrintDocument() {
           <thead>
             <tr className="text-white" style={{ background: NAVY }}>
               <th className={`${th} w-9 text-center`}>#</th>
-              {showPhotos ? <th className={`${th} w-16`}>Photo</th> : null}
-              <th className={`${th} text-start`}>Description</th>
+              {showPhotos ? <th className={`${th} w-16`}>{L("Photo")}</th> : null}
+              <th className={`${th} text-start`}>{L("Description")}</th>
               <th className={`${th} w-20 text-center`}>Qty</th>
-              <th className={`${th} w-24 text-end`}>Unit Price</th>
-              <th className={`${th} w-24 text-end`}>Total</th>
-              <th className={`${th} w-24 text-end`}>SubTotal</th>
+              <th className={`${th} w-24 text-end`}>{L("Unit Price")}</th>
+              <th className={`${th} w-24 text-end`}>{L("Total")}</th>
+              <th className={`${th} w-24 text-end`}>{L("SubTotal")}</th>
             </tr>
           </thead>
           <tbody>
@@ -242,7 +253,7 @@ export default function PrintDocument() {
                   </td>
                 ) : null}
                 <td className={td}>
-                  <span className="font-medium">{line.product_name ?? line.description}</span>
+                  <span className="font-medium">{(arabic && line.product_name_ar) || (line.product_name ?? line.description)}</span>
                   {line.description && line.description !== line.product_name ? <span className="block text-[11px] text-neutral-600">{line.description}</span> : null}
                 </td>
                 <td className={`${td} text-center tabular-nums`}>{qty(line.quantity)} {line.uom}</td>
@@ -259,12 +270,12 @@ export default function PrintDocument() {
         <section className="mt-4 grid grid-cols-[1fr_70mm] items-start gap-4 break-inside-avoid">
           <div className="flex flex-col gap-3">
             <div className={`${box} min-h-[16mm] px-3 py-2`}>
-              <p className="text-[11px] font-bold tracking-wide text-neutral-600 uppercase">Note</p>
+              <p className="text-[11px] font-bold tracking-wide text-neutral-600 uppercase">{L("Note")}</p>
               {d.notes ? <p className="mt-1 whitespace-pre-line">{d.notes}</p> : null}
             </div>
             <div className={`${box} px-3 py-2`} style={{ background: PALE }}>
-              <p className="text-[11px] font-bold tracking-wide text-neutral-600 uppercase">In Words</p>
-              <p className="mt-0.5 font-semibold">{amountInWords(d.total, currency)} only</p>
+              <p className="text-[11px] font-bold tracking-wide text-neutral-600 uppercase">{L("In Words")}</p>
+              <p dir="ltr" className="mt-0.5 font-semibold">{amountInWords(d.total, currency)} only</p>
             </div>
           </div>
           <table className="w-full border-collapse">
@@ -273,7 +284,7 @@ export default function PrintDocument() {
                 const grand = label === "Grand Total";
                 return (
                   <tr key={label} className={grand ? "text-white" : ""} style={grand ? { background: NAVY } : undefined}>
-                    <td className={`${td} ${grand ? "border-neutral-500 font-bold" : "font-medium text-neutral-700"}`}>{label}</td>
+                    <td className={`${td} ${grand ? "border-neutral-500 font-bold" : "font-medium text-neutral-700"}`}>{L(label)}</td>
                     <td className={`${td} text-end tabular-nums ${grand ? "border-neutral-500 text-[14px] font-bold" : ""}`}>{value}</td>
                   </tr>
                 );

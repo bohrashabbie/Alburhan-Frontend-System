@@ -41,7 +41,7 @@ export default function MoneyAccountsPage() {
               const body = (
                 <>
                   <span className="flex items-center gap-3">
-                    <span className="flex size-11 items-center justify-center rounded-xl bg-[#f0ecff] text-link"><Icon aria-hidden className="size-5" strokeWidth={1.6} /></span>
+                    <span className="flex size-11 items-center justify-center rounded-xl bg-accent-soft text-link"><Icon aria-hidden className="size-5" strokeWidth={1.6} /></span>
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{name(item)}</span>
                       <span className="block text-xs text-ink-soft">{t(item.journal_type === "bank" ? "Bank" : "Cash")} · {item.account_code ?? t("No account set")}</span>

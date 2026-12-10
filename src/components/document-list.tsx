@@ -23,6 +23,10 @@ type DocumentListProps<T> = {
   extraFilters?: ReactNode;
   /** Fixed filters added to every request, e.g. { is_proforma: "true" }. */
   query?: Record<string, string | number | undefined>;
+  /** Extra buttons shown before "New" in the page header. */
+  actions?: ReactNode;
+  /** An "Action" cell at the end of every row. `open` opens the row, `reload` refreshes the list. */
+  rowActions?: (row: T, helpers: { open: () => void; reload: () => void }) => ReactNode;
   renderOpen: (open: T | "new", close: () => void) => ReactNode;
 };
 
@@ -50,6 +54,8 @@ function DocumentListInner<T extends { id: number; status: string }>({
   columns,
   extraFilters,
   query,
+  actions,
+  rowActions,
   renderOpen,
 }: DocumentListProps<T>) {
   const { company, can, locale, t } = useWorkspace();
@@ -89,11 +95,16 @@ function DocumentListInner<T extends { id: number; status: string }>({
         title={t(title)}
         description={t(description)}
         actions={
-          can(createPermission) ? (
-            <Button onClick={() => setOpen("new")}>
-              <Plus aria-hidden className="size-5" />
-              {t(newLabel)}
-            </Button>
+          actions || can(createPermission) ? (
+            <>
+              {actions}
+              {can(createPermission) ? (
+                <Button variant={actions ? "secondary" : "primary"} onClick={() => setOpen("new")}>
+                  <Plus aria-hidden className="size-5" />
+                  {t(newLabel)}
+                </Button>
+              ) : null}
+            </>
           ) : null
         }
       />
@@ -126,7 +137,7 @@ function DocumentListInner<T extends { id: number; status: string }>({
         )
       ) : (
         <>
-          <Table head={columns.map((column) => t(column.label))}>
+          <Table head={[...columns.map((column) => t(column.label)), ...(rowActions ? [t("Action")] : [])]}>
             {rows.map((row) => (
               <tr key={row.id} onClick={() => setOpen(row)} className="cursor-pointer">
                 {columns.map((column) => (
@@ -134,6 +145,11 @@ function DocumentListInner<T extends { id: number; status: string }>({
                     {column.render(row)}
                   </td>
                 ))}
+                {rowActions ? (
+                  <td className="px-4 py-2 align-middle" onClick={(event) => event.stopPropagation()}>
+                    {rowActions(row, { open: () => setOpen(row), reload: () => list.mutate() })}
+                  </td>
+                ) : null}
               </tr>
             ))}
           </Table>

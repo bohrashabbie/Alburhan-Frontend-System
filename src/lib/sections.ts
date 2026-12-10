@@ -107,6 +107,7 @@ const AREAS: Record<Area, SectionGroup[]> = {
     {
       title: "Buying",
       links: [
+        { href: "/purchasing/add", label: "Add purchase", permission: "purchasing.order.create" },
         { href: "/purchasing/orders", label: "Purchase orders", permission: "purchasing.order.view" },
         { href: "/purchasing/receipts", label: "Goods receipts", permission: "purchasing.receipt.view" },
       ],

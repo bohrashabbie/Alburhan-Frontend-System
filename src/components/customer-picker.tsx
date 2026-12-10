@@ -37,7 +37,10 @@ export function CustomerPicker({
   onChange,
   error,
   disabled,
+  allowAdd = true,
 }: {
+  /** False where the screen has its own "add customer" (the till). */
+  allowAdd?: boolean;
   label: string;
   value: Customer | null;
   onChange: (customer: Customer | null) => void;
@@ -54,7 +57,7 @@ export function CustomerPicker({
   const results = useResource<Page<Customer>>(
     open ? withQuery("/partners/customers", { company: company.id, search: term, is_active: "true", page_size: 8 }) : null,
   );
-  const canAdd = can("partners.customer.create");
+  const canAdd = allowAdd && can("partners.customer.create");
 
   useEffect(() => {
     if (!open) return;

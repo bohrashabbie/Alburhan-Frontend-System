@@ -1,17 +1,18 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { PackagePlus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
+import { FamilyPicker } from "@/components/family-picker";
 import { ProductPicker } from "@/components/product-picker";
-import { Button, Drawer, ErrorBanner, IconButton, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Button, Drawer, ErrorBanner, IconButton, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { useAccounts } from "@/lib/accounting";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { onSubmit, useAction } from "@/lib/hooks";
+import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { DocStatus, LINE_INPUT, STOCK_STATUSES, qty, useWarehouses } from "@/lib/inventory";
-import type { Adjustment, Product, StockStatus } from "@/lib/types";
+import type { Adjustment, Page, Product, StockStatus, Unit } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 const REASONS: [Adjustment["reason"], string][] = [
@@ -46,6 +47,7 @@ function Editor({ doc, onDone }: { doc?: Adjustment; onDone: () => void }) {
         }))
       : [newLine()],
   );
+  const [addingProduct, setAddingProduct] = useState(false);
   const save = useAction();
   const remove = useAction();
   const warehouseValue = warehouse || (warehouses[0] ? String(warehouses[0].id) : "");
@@ -132,10 +134,16 @@ function Editor({ doc, onDone }: { doc?: Adjustment; onDone: () => void }) {
                   : "Positive quantities add stock (give a unit cost), negative quantities remove it at average cost."}
               </p>
             </div>
-            <Button variant="secondary" onClick={() => setLines([...lines, newLine()])}>
-              <Plus aria-hidden className="size-4" />
-              {t("Add line")}
-            </Button>
+            <div className="flex shrink-0 gap-2">
+              <Button variant="secondary" disabled={!warehouseValue} onClick={() => setAddingProduct(true)}>
+                <PackagePlus aria-hidden className="size-4" />
+                {t("Product not in the catalogue")}
+              </Button>
+              <Button variant="secondary" onClick={() => setLines([...lines, newLine()])}>
+                <Plus aria-hidden className="size-4" />
+                {t("Add line")}
+              </Button>
+            </div>
           </div>
           <div className="overflow-visible rounded-xl border border-line">
             <table className="w-full table-fixed text-sm">
@@ -192,7 +200,65 @@ function Editor({ doc, onDone }: { doc?: Adjustment; onDone: () => void }) {
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
       </form>
+      {addingProduct ? (
+        <ManualProduct
+          warehouseId={warehouseValue}
+          onClose={() => setAddingProduct(false)}
+          onAdded={(line) => {
+            // Fill the first empty line, otherwise add one.
+            const empty = lines.findIndex((item) => !item.productId);
+            setLines(empty >= 0 ? lines.map((item, i) => (i === empty ? line : item)) : [...lines, line]);
+            setAddingProduct(false);
+          }}
+        />
+      ) : null}
     </Drawer>
+  );
+}
+
+/** A product that isn't in the catalogue yet: it is registered under its family, then put on a line. */
+function ManualProduct({ warehouseId, onClose, onAdded }: { warehouseId: string; onClose: () => void; onAdded: (line: LineDraft) => void }) {
+  const { name, t } = useWorkspace();
+  const units = useResource<Page<Unit>>("/catalog/units?page_size=200&is_active=true");
+  const [values, setValues] = useState({ sku: "", name: "", name_ar: "", category: "", uom: "", quantity: "", unit_cost: "" });
+  const set = (field: keyof typeof values) => (value: string) => setValues((current) => ({ ...current, [field]: value }));
+  const unitList = units.data?.results ?? [];
+  const uom = values.uom || String(unitList.find((unit) => unit.code === "PCS")?.id ?? unitList[0]?.id ?? "");
+  const action = useAction();
+  const save = () =>
+    action.run(async () => {
+      const added = await api.post<{ product: { id: number; sku: string; name: string } }>("/inventory/adjustments/manual-product", {
+        warehouse: Number(warehouseId),
+        sku: values.sku.trim(),
+        name: values.name.trim(),
+        name_ar: values.name_ar.trim(),
+        category: idOrNull(values.category),
+        uom: idOrNull(uom),
+      });
+      onAdded({ ...newLine(), productId: added.product.id, label: `${added.product.sku} · ${added.product.name}`, quantity: values.quantity, unit_cost: values.unit_cost });
+    });
+  return (
+    <Modal open onClose={onClose} title={t("Product not in the catalogue")}>
+      <form onSubmit={onSubmit(save)} className="flex flex-col gap-4">
+        <p className="text-sm text-ink-soft">{t("It is added to the product list under the family you choose, and put on this adjustment.")}</p>
+        <ErrorBanner error={action.error} />
+        <TextField label={t("Name")} autoFocus required value={values.name} onChange={(e) => set("name")(e.target.value)} error={action.field("name")} />
+        <TextField label={t("Name (Arabic)")} dir="rtl" value={values.name_ar} onChange={(e) => set("name_ar")(e.target.value)} />
+        <TextField label={t("Product code")} value={values.sku} onChange={(e) => set("sku")(e.target.value)} hint={t("The model number. Leave empty to make one from the name.")} error={action.field("sku")} />
+        <FamilyPicker label={t("Product family")} value={values.category} onChange={set("category")} error={action.field("category")} />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <SelectField label={t("Unit")} value={uom} onChange={(e) => set("uom")(e.target.value)} error={action.field("uom")}>
+            {unitList.map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {name(unit)}</option>)}
+          </SelectField>
+          <TextField label={t("Quantity")} inputMode="decimal" value={values.quantity} onChange={(e) => set("quantity")(e.target.value)} />
+          <TextField label={t("Cost each")} inputMode="decimal" value={values.unit_cost} onChange={(e) => set("unit_cost")(e.target.value)} hint={t("Optional")} />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>{t("Cancel")}</Button>
+          <Button type="submit" pending={action.pending} disabled={!values.name.trim() || !values.category}>{t("Add product")}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

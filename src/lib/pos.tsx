@@ -16,6 +16,7 @@ export const POS_METHODS: [PosMethod, string][] = [
   ["cash", "Cash"],
   ["knet", "KNET"],
   ["card", "Card"],
+  ["link", "Link"],
 ];
 
 /** Active registers of the current company, narrowed to the chosen branch. */
@@ -112,8 +113,8 @@ export function ReceiptSlip({ sale }: { sale: PosSale }) {
       grandTotal={sale.total}
       payments={paid.map((payment) => ({ label: `${payment.method_label}${payment.reference && payment.method !== "cash" ? ` ${payment.reference}` : ""}`, amount: shown(payment) }))}
       change={sale.change_given}
-      saleNote=""
-      staffNote={sale.cashier ?? ""}
+      saleNote={sale.sale_note ?? ""}
+      staffNote={sale.staff_note || sale.cashier || ""}
       address={sale.branch_address}
       phone={sale.branch_phone}
       banner={sale.status === "voided" ? <div className="mt-3 border border-black py-1 text-center text-xs font-bold tracking-widest uppercase">{t("Voided")}</div> : null}

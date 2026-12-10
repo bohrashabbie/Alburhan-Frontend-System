@@ -111,7 +111,7 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Figure icon={BarChart3} label={t("Total sale")} value={money(totals.sale)} tone="bg-[#f0ecff] text-link" />
+        <Figure icon={BarChart3} label={t("Total sale")} value={money(totals.sale)} tone="bg-accent-soft text-link" />
         <Figure icon={Undo2} label={t("Sale return")} value={money(totals.sale_return)} tone="bg-warning-soft text-warning" />
         <Figure icon={ShoppingBag} label={t("Total purchase")} value={money(totals.purchase)} tone="bg-surface-muted text-ink" />
         <Figure icon={Trophy} label={t("Profit")} value={money(totals.profit)} tone={profit < 0 ? "bg-danger-soft text-danger" : "bg-[#e8f5e9] text-[#2e7d32]"} />
