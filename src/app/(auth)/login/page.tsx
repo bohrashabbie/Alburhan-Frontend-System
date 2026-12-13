@@ -6,9 +6,29 @@ import { useId, useState } from "react";
 
 import { Brand } from "@/components/brand";
 import { ErrorBanner } from "@/components/ui";
-import { session } from "@/lib/api";
+import { api, session } from "@/lib/api";
 import { onSubmit, useAction } from "@/lib/hooks";
 import { saveLocale, useLocale, useT } from "@/lib/locale";
+import { MENU } from "@/lib/menu";
+import type { Me } from "@/lib/types";
+import { LAST_USER_KEY } from "@/lib/workspace";
+
+/** Go back to the page the session ended on only when it is the same person signing in again
+ * (a shared shop PC must not open the last person's screen) and their role can open it. */
+function returnTo(next: string, me: Me) {
+  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/login")) return false;
+  if (window.localStorage.getItem(LAST_USER_KEY) !== String(me.id)) return false;
+  if (me.is_superuser) return true;
+  const path = next.split(/[?#]/)[0];
+  const links = MENU.flatMap((group) => [
+    ...(group.href ? [{ href: group.href, permission: group.permission }] : []),
+    ...group.links,
+  ]);
+  const match = links
+    .filter((link) => path === link.href || path.startsWith(`${link.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  return !match?.permission || me.access.some((grant) => grant.permissions.includes(match.permission!));
+}
 
 /** Taller fields than the in-app forms, as on the reference sign-in page. */
 const INPUT =
@@ -60,11 +80,11 @@ export default function LoginPage() {
   const submit = () =>
     action.run(async () => {
       await session.login(email.trim(), password);
-      // Back to the page the person was on when the session ended (same site only).
       const next = new URLSearchParams(window.location.search).get("next") ?? "";
+      const me = await api.get<Me>("/me").catch(() => null);
       // A full page load, not an in-app jump: nothing cached from before signing in (a refused
       // profile, a redirect to this page) can send the person back here after one click.
-      window.location.assign(next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/overview");
+      window.location.assign(me && returnTo(next, me) ? next : "/overview");
       await new Promise(() => {}); // keep the button busy until the new page opens
     });
 

@@ -6,6 +6,9 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Current sale": "البيع الحالي",
+  "Hold": "تعليق",
+  "Last receipt": "آخر إيصال",
   "Nothing has been added yet.": "لم تتم إضافة أي شيء بعد.",
   "Link": "رابط دفع",
   "Roles and permissions": "الأدوار والصلاحيات",

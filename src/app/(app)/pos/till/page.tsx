@@ -16,7 +16,8 @@ export default function TillPage() {
           {t("Open full-screen till")}
         </ButtonLink>
       </div>
-      <TillScreen />
+      {/* Header, the sheet's padding and the link above take 12.25rem of the window. */}
+      <TillScreen offset="12.25rem" />
     </div>
   );
 }

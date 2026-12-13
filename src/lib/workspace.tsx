@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 
 import { api } from "@/lib/api";
 import { type Locale, localName, translate } from "@/lib/i18n";
@@ -39,6 +39,9 @@ const WorkspaceContext = createContext<Workspace | null>(null);
 
 const storageKey = (userId: number) => `ab_workspace_${userId}`;
 
+/** The last person signed in on this browser: sign-in returns only them to the page they were on. */
+export const LAST_USER_KEY = "ab_last_user";
+
 function readStored(userId: number): { company?: number; branch?: number | null } {
   try {
     return JSON.parse(window.localStorage.getItem(storageKey(userId)) ?? "{}");
@@ -65,6 +68,13 @@ export function WorkspaceProvider({
   children: ReactNode;
 }) {
   const router = useRouter();
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LAST_USER_KEY, String(me.id));
+    } catch {
+      // Blocked storage: sign-in then always opens the home screen.
+    }
+  }, [me.id]);
   const [choice, setChoice] = useState(() => {
     const stored = typeof window === "undefined" ? {} : readStored(me.id);
     return { company: stored.company ?? me.default_company, branch: stored.branch ?? null };

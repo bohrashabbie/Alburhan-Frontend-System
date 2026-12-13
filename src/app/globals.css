@@ -456,6 +456,18 @@ select.control-select {
   transform: scale(0.97);
 }
 
+/* The row of category chips: scrolls sideways without a scrollbar and fades out at its end. */
+.chip-rail {
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+}
+[dir="rtl"] .chip-rail {
+  mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent);
+}
+.chip-rail::-webkit-scrollbar {
+  display: none;
+}
+
 /* Inputs that sit bare inside a larger box (command palette) show no ring of their own. */
 input.input-bare:focus {
   border-color: transparent !important;
