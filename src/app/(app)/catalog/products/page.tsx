@@ -1,14 +1,16 @@
 "use client";
 
+import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { useSWRConfig } from "swr";
 
 import { FamilyPicker, useFamilies } from "@/components/family-picker";
-import { PhotoThumb, PhotoUpload } from "@/components/photo-upload";
+import { PhotoPicker, PhotoThumb, PhotoUpload } from "@/components/photo-upload";
 import { ActiveBadge, ResourcePage } from "@/components/resource-page";
-import { useAccounts } from "@/lib/accounting";
+import { api, upload } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
-import type { Brand, Page, Product, Unit } from "@/lib/types";
+import type { Brand, Page, Product, Unit, Warehouse } from "@/lib/types";
 import { ImportCsv } from "@/components/import-csv";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -57,10 +59,55 @@ export default function ProductsPage() {
   const refresh = () => mutate((key) => typeof key === "string" && key.startsWith("/catalog/products"));
   const brands = useResource<Page<Brand>>("/catalog/brands?page_size=500&is_active=true");
   const units = useResource<Page<Unit>>("/catalog/units?page_size=500&is_active=true");
-  const accounts = useAccounts().filter((item) => !item.is_group && item.is_active);
-  const accountOptions = (types: string[]): [string, string][] => accounts.filter((item) => types.includes(item.account_type)).map((item) => [String(item.id), `${item.code} ${item.name}`]);
   const options = <T extends { id: number; name: string; name_ar?: string }>(data?: Page<T>) =>
     (data?.results ?? []).map((item) => [String(item.id), name(item)] as [string, string]);
+  // Chosen in the Add form before saving: the photo, and how many are in which store.
+  const canStock = can("inventory.adjustment.create");
+  const stores = useResource<Page<Warehouse>>(canStock ? `/organization/warehouses?company=${company.id}&is_active=true&page_size=100` : null);
+  const storeList = (stores.data?.results ?? []).filter((store) => store.warehouse_type !== "transit");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [opening, setOpening] = useState<{ store: string; quantity: string }[]>([{ store: "", quantity: "" }]);
+  const resetNew = () => { setPhoto(null); setOpening([{ store: "", quantity: "" }]); };
+  const afterCreate = async (created: Product) => {
+    if (photo) await upload(`/catalog/products/${created.id}/image`, { image: photo });
+    const entries = opening.filter((row) => row.store && Number(row.quantity) > 0);
+    if (entries.length && created.product_type === "stock") {
+      await api.post("/inventory/stock-entry", {
+        date: new Date().toLocaleDateString("en-CA"),
+        reason: "opening",
+        note: "Entered with the new product.",
+        entries: entries.map((row) => ({ warehouse: Number(row.store), product: created.id, quantity: row.quantity, unit_cost: null })),
+      });
+    }
+    resetNew();
+  };
+  const createExtra = (
+    <section className="grid gap-5 rounded-2xl border border-line bg-surface-muted/40 p-4 sm:grid-cols-2">
+      <div>
+        <h3 className="mb-3 text-base font-bold">{t("Photo")}</h3>
+        <PhotoPicker file={photo} onChange={setPhoto} name="" />
+      </div>
+      {canStock ? (
+        <div>
+          <h3 className="text-base font-bold">{t("Quantity in stock")}</h3>
+          <p className="mb-3 text-xs text-ink-soft">{t("Optional. How many you have now, and in which store. Cost is the standard cost below.")}</p>
+          <div className="flex flex-col gap-2">
+            {opening.map((row, index) => (
+              <div key={index} className="flex gap-2">
+                <select aria-label={t("Store")} value={row.store} onChange={(e) => setOpening(opening.map((other, i) => (i === index ? { ...other, store: e.target.value } : other)))} className="control-select h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface ps-3 text-sm">
+                  <option value="">{t("Choose a store")}</option>
+                  {storeList.map((store) => <option key={store.id} value={store.id}>{name(store)}</option>)}
+                </select>
+                <input aria-label={t("Quantity")} inputMode="decimal" placeholder="0" value={row.quantity} onChange={(e) => setOpening(opening.map((other, i) => (i === index ? { ...other, quantity: e.target.value } : other)))} className="h-11 w-24 rounded-xl border border-line-strong bg-surface px-3 text-end font-semibold tabular-nums" />
+                {opening.length > 1 ? <button type="button" aria-label={t("Remove")} onClick={() => setOpening(opening.filter((_, i) => i !== index))} className="flex size-11 items-center justify-center rounded-xl text-danger hover:bg-danger-soft"><Trash2 aria-hidden className="size-4" /></button> : null}
+              </div>
+            ))}
+            <button type="button" onClick={() => setOpening([...opening, { store: "", quantity: "" }])} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong text-sm font-semibold text-ink-soft hover:text-ink"><Plus aria-hidden className="size-4" />{t("Another store")}</button>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
   const categoryOptions = families.map((item) => [String(item.id), name(item)] as [string, string]);
   const brandOptions = options(brands.data);
   const unitOptions = (units.data?.results ?? []).map(
@@ -77,7 +124,7 @@ export default function ProductsPage() {
       noun="product"
       wide
       filters={[
-        { name: "category", label: "Family", options: categoryOptions },
+        { name: "category", label: "Category", options: categoryOptions },
         { name: "brand", label: "Brand", options: brandOptions },
         { name: "product_type", label: "Type", options: TYPES },
       ]}
@@ -95,7 +142,7 @@ export default function ProductsPage() {
             </span>
           ),
         },
-        { label: "Family", render: (row) => row.category_name },
+        { label: "Category", render: (row) => row.category_name },
         { label: "Brand", render: (row) => row.brand_name ?? "—" },
         { label: "Unit", render: (row) => row.uom_code },
         { label: "Status", render: (row) => <ActiveBadge active={row.is_active} /> },
@@ -107,7 +154,7 @@ export default function ProductsPage() {
         { name: "name_ar", label: "Name (Arabic)" },
         {
           name: "category",
-          label: "Family",
+          label: "Category",
           type: "custom",
           required: true,
           render: ({ value, onChange, error, disabled, label }) => (
@@ -147,8 +194,6 @@ export default function ProductsPage() {
         { name: "is_featured", label: "Featured", type: "checkbox" },
 
         { name: "notes", label: "Internal notes", type: "textarea", section: "Other" },
-        { name: "income_account", label: "Income account", type: "select", nullable: true, section: "Accounting", options: [["", "Company sales account"], ...accountOptions(["income"])], hint: "Credited when sold, e.g. Installation income. Applies in the current company." },
-        { name: "expense_account", label: "Expense account", type: "select", nullable: true, options: [["", "Freight and customs (default)"], ...accountOptions(["expense"])], hint: "Debited when bought as a service or expense." },
         { name: "is_active", label: "Active", type: "checkbox" },
       ]}
       initial={(row) => ({
@@ -188,11 +233,11 @@ export default function ProductsPage() {
         datasheet_url: row?.datasheet_url ?? "",
         is_featured: row?.is_featured ?? false,
         notes: row?.notes ?? "",
-        income_account: row?.income_account ? String(row.income_account) : "",
-        expense_account: row?.expense_account ? String(row.expense_account) : "",
         is_active: row?.is_active ?? true,
       })}
       keepOpenAfterCreate
+      createExtra={createExtra}
+      afterCreate={afterCreate}
       drawerExtra={(row) => (
         <>
         {can("inventory.adjustment.create") && row.product_type !== "service" ? (
@@ -214,7 +259,7 @@ export default function ProductsPage() {
           canEdit={can("catalog.product.update")}
           onChanged={refresh}
           title="Photo"
-          hint="PNG, JPEG or WebP, up to 2 MB. Upload a file or take a photo with the camera. Save the product first, then add its photo."
+          hint="PNG, JPEG or WebP, up to 2 MB. Upload a file or take a photo with the camera."
         />
         </>
       )}

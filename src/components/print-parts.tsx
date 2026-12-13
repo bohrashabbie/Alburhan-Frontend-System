@@ -87,7 +87,9 @@ export function DocBarcode({ value, width = 1.6, height = 42 }: { value: string;
   return <svg ref={ref} aria-label={value} className="mx-auto block max-w-full" />;
 }
 
-export type ReceiptLine = { key: string | number; code: string; nameAr?: string | null; quantity: string; unitPrice: string; uom: string; total: string };
+/** `detail` is the third line of an item: its category, in the receipt's language. */
+export type ReceiptLine = { key: string | number; code: string; detail?: string | null; quantity: string; unitPrice: string; uom: string; total: string };
+export type ReceiptLang = "ar" | "en";
 
 export type ReceiptProps = {
   number: string;
@@ -107,6 +109,8 @@ export type ReceiptProps = {
   address?: string;
   phone?: string;
   banner?: ReactNode;
+  /** Arabic (the shops' usual receipt) or English. */
+  lang?: ReceiptLang;
 };
 
 /** The fixed texts of the old receipt; they are the same on every till. */
@@ -117,8 +121,25 @@ const qty = (value: string) => String(Number(value));
 /** 2026-12-07 → 07-12-2026, as the old receipt printed dates. */
 const dayFirst = (value: string) => value.replace(/^(\d{4})-(\d{2})-(\d{2})/, "$3-$2-$1");
 
-/** "label: value" with the Arabic label read right to left, as on the old receipt. */
-function Labelled({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
+const RECEIPT_WORDS: Record<ReceiptLang, Record<string, string>> = {
+  ar: {
+    date: "تاريخ", reference: "مرجع", customer: "زبون", total: "مجموع", discount: "خصم", vat: "ضريبة القيمة المضافة",
+    grand: "المجموع الكلي", words: "بكلمات", paidBy: "دفعت بواسطة", amount: "كمية", change: "الباقي",
+    saleNote: "ملاحظة البيع", staffNote: "ملاحظة الموظف", address: "عنوان", phone: "رقم الهاتف",
+    policy: RECEIPT_POLICY_AR, thanks: RECEIPT_THANKS_AR,
+  },
+  en: {
+    date: "Date", reference: "Reference", customer: "Customer", total: "Total", discount: "Discount", vat: "VAT",
+    grand: "Grand total", words: "In words", paidBy: "Paid by", amount: "Amount", change: "Change",
+    saleNote: "Sale note", staffNote: "Staff note", address: "Address", phone: "Phone",
+    policy: "Goods sold can be exchanged or returned within 15 days of purchase, in saleable condition with the box sealed.",
+    thanks: "Thank you for shopping with us. Please come again.",
+  },
+};
+
+/** "label: value"; in Arabic the label reads right to left, as on the old receipt. */
+function Labelled({ label, children, className = "", lang = "ar" }: { label: string; children: ReactNode; className?: string; lang?: ReceiptLang }) {
+  if (lang === "en") return <p className={className}>{label}: {children}</p>;
   return (
     <p dir="rtl" className={`text-left ${className}`}>
       {label}: <bdi dir="ltr">{children}</bdi>
@@ -135,6 +156,9 @@ export function ReceiptPaper(props: ReceiptProps) {
   const money = (value: string | number) => formatAmount(String(value), decimals);
   const rule = "border-b border-dotted border-neutral-300";
   const payments = props.payments ?? [];
+  const lang = props.lang ?? "ar";
+  const w = RECEIPT_WORDS[lang];
+  const rtl = lang === "ar" ? "rtl" : "ltr";
   return (
     <div className="receipt-slip mx-auto w-full max-w-[80mm] bg-white px-3 py-4 text-[12.5px] leading-[1.6] text-black" dir="ltr">
       <div className="text-center">
@@ -142,9 +166,9 @@ export function ReceiptPaper(props: ReceiptProps) {
       </div>
       {props.banner}
       <div className="mt-3">
-        <Labelled label="تاريخ">{dayFirst(props.date)}</Labelled>
-        <Labelled label="مرجع">{props.number}</Labelled>
-        <Labelled label="زبون">{props.customer || "—"}</Labelled>
+        <Labelled lang={lang} label={w.date}>{dayFirst(props.date)}</Labelled>
+        <Labelled lang={lang} label={w.reference}>{props.number}</Labelled>
+        <Labelled lang={lang} label={w.customer}>{props.customer || "—"}</Labelled>
         {props.paymentNote ? <p>{props.paymentNote}</p> : null}
       </div>
       <div className="mt-2">
@@ -152,36 +176,36 @@ export function ReceiptPaper(props: ReceiptProps) {
           <div key={line.key} className={`py-1.5 ${rule}`}>
             <div className="flex justify-between gap-3"><span className="break-all">{line.code}</span><span className="tabular-nums">{money(line.total)}</span></div>
             <div className="tabular-nums">{qty(line.quantity)} X {money(line.unitPrice)} - {line.uom}</div>
-            {line.nameAr ? <div dir="rtl" className="text-left text-[11.5px]">{line.nameAr}</div> : null}
+            {line.detail ? <div dir={rtl} className="text-left text-[11.5px]">{line.detail}</div> : null}
           </div>
         ))}
       </div>
       <dl className="tabular-nums">
-        <div className={`flex justify-between py-1.5 font-bold ${rule}`}><dt>مجموع</dt><dd>{money(props.total)}</dd></div>
-        {Number(props.discount) > 0 ? <div className={`flex justify-between py-1.5 ${rule}`}><dt>خصم</dt><dd>{money(props.discount ?? 0)}</dd></div> : null}
-        {Number(props.tax) > 0 ? <div className={`flex justify-between py-1.5 ${rule}`}><dt>ضريبة القيمة المضافة</dt><dd>{money(props.tax ?? 0)}</dd></div> : null}
-        <div className={`flex justify-between py-1.5 font-bold ${rule}`}><dt>المجموع الكلي</dt><dd>{money(props.grandTotal)}</dd></div>
+        <div className={`flex justify-between py-1.5 font-bold ${rule}`}><dt>{w.total}</dt><dd>{money(props.total)}</dd></div>
+        {Number(props.discount) > 0 ? <div className={`flex justify-between py-1.5 ${rule}`}><dt>{w.discount}</dt><dd>{money(props.discount ?? 0)}</dd></div> : null}
+        {Number(props.tax) > 0 ? <div className={`flex justify-between py-1.5 ${rule}`}><dt>{w.vat}</dt><dd>{money(props.tax ?? 0)}</dd></div> : null}
+        <div className={`flex justify-between py-1.5 font-bold ${rule}`}><dt>{w.grand}</dt><dd>{money(props.grandTotal)}</dd></div>
       </dl>
-      <p dir="rtl" className={`py-1.5 text-center font-bold ${rule}`}>بكلمات : <bdi dir="ltr">{amountInWords(props.grandTotal, props.currency)}</bdi></p>
+      <p dir={rtl} className={`py-1.5 text-center font-bold ${rule}`}>{w.words} : <bdi dir="ltr">{amountInWords(props.grandTotal, props.currency)}</bdi></p>
       {payments.length ? (
         <div className={`py-1.5 text-[12px] ${rule}`}>
           {payments.map((payment, index) => (
             <div key={payment.label + payment.amount} className="grid grid-cols-3 items-center gap-1 tabular-nums">
-              <span dir="rtl" className="text-left">دفعت بواسطة: <bdi dir="ltr" className="block">{payment.label}</bdi></span>
-              <span dir="rtl" className="text-center">كمية : <bdi dir="ltr">{money(payment.amount)}</bdi></span>
-              <span dir="rtl" className="text-right">{index === payments.length - 1 && props.change !== undefined ? <>الباقي : <bdi dir="ltr">{money(props.change)}</bdi></> : null}</span>
+              <span dir={rtl} className="text-left">{w.paidBy}: <bdi dir="ltr" className="block">{payment.label}</bdi></span>
+              <span dir={rtl} className="text-center">{w.amount} : <bdi dir="ltr">{money(payment.amount)}</bdi></span>
+              <span dir={rtl} className="text-right">{index === payments.length - 1 && props.change !== undefined ? <>{w.change} : <bdi dir="ltr">{money(props.change)}</bdi></> : null}</span>
             </div>
           ))}
         </div>
       ) : null}
-      <p className={`py-1.5 ${rule}`}>Sale Note: {props.saleNote}</p>
-      <p className={`py-1.5 ${rule}`}>Staff Note: {props.staffNote ?? ""}</p>
-      <p dir="rtl" className={`py-1.5 ${rule}`}>{RECEIPT_POLICY_AR}</p>
-      <p dir="rtl" className={`py-1.5 text-center ${rule}`}>{RECEIPT_THANKS_AR}</p>
+      <p className={`py-1.5 ${rule}`}>{w.saleNote}: {props.saleNote}</p>
+      <p className={`py-1.5 ${rule}`}>{w.staffNote}: {props.staffNote ?? ""}</p>
+      <p dir={rtl} className={`py-1.5 ${rule}`}>{w.policy}</p>
+      <p dir={rtl} className={`py-1.5 text-center ${rule}`}>{w.thanks}</p>
       {props.address || props.phone ? (
-        <div dir="rtl" className={`py-1.5 text-center ${rule}`}>
-          {props.address ? <p>عنوان : <bdi dir="ltr">{props.address.replace(/\n/g, ", ")}</bdi></p> : null}
-          {props.phone ? <p>رقم الهاتف : <bdi dir="ltr">{props.phone}</bdi></p> : null}
+        <div dir={rtl} className={`py-1.5 text-center ${rule}`}>
+          {props.address ? <p>{w.address} : <bdi dir="ltr">{props.address.replace(/\n/g, ", ")}</bdi></p> : null}
+          {props.phone ? <p>{w.phone} : <bdi dir="ltr">{props.phone}</bdi></p> : null}
         </div>
       ) : null}
       <div className="pt-2"><DocBarcode value={props.number} width={1.3} height={40} /></div>

@@ -85,7 +85,7 @@ export function StatTile({ label, value, delta, hint, tone }: { label: string; v
     <div className="rounded-xl border border-line bg-surface p-4">
       <p className="text-xs tracking-wide text-ink-soft uppercase">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tracking-tight ${tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : ""}`}>{value}</p>
-      {delta ? <p className={`mt-0.5 text-xs font-medium ${delta.startsWith("-") ? "text-danger" : "text-[#2e7d32]"}`}>{delta}</p> : hint ? <p className="mt-0.5 text-xs text-ink-soft">{hint}</p> : null}
+      {delta ? <p className={`mt-0.5 text-xs font-medium ${delta.startsWith("-") ? "text-danger" : "text-success"}`}>{delta}</p> : hint ? <p className="mt-0.5 text-xs text-ink-soft">{hint}</p> : null}
     </div>
   );
 }

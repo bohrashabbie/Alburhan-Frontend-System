@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, ImageUp, RefreshCw, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, ErrorBanner } from "@/components/ui";
 import { api, upload } from "@/lib/api";
@@ -257,5 +257,45 @@ export function PhotoUpload({
         />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * A photo chosen before the record is saved: shown at once, uploaded by the form after saving.
+ * Same rules as PhotoUpload (PNG, JPEG or WebP, up to 2 MB; file or camera).
+ */
+export function PhotoPicker({ file, onChange, name }: { file: File | null; onChange: (file: File | null) => void; name: string }) {
+  const { t } = useWorkspace();
+  const input = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState(false);
+  const [problem, setProblem] = useState("");
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  const cameraPossible = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const take = (picked: File) => {
+    setProblem("");
+    if (!ACCEPT.split(",").includes(picked.type)) return setProblem("Use a PNG, JPEG or WebP image.");
+    if (picked.size > MAX_BYTES) return setProblem("The image must be 2 MB or smaller.");
+    onChange(picked);
+  };
+  return (
+    <div className="flex items-center gap-4">
+      {preview ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file
+        <img src={preview} alt="" className="size-24 shrink-0 rounded-2xl border border-line bg-surface object-contain" />
+      ) : (
+        <PhotoThumb url={null} name={name || "?"} size="size-24" rounded="rounded-2xl" />
+      )}
+      <div className="flex flex-col gap-2">
+        <input ref={input} type="file" accept={ACCEPT} className="hidden" onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ""; if (picked) take(picked); }} />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => input.current?.click()}><ImageUp aria-hidden className="size-4" />{file ? t("Replace photo") : t("Upload photo")}</Button>
+          {cameraPossible ? <Button variant="secondary" onClick={() => setCamera(true)}><Camera aria-hidden className="size-4" />{t("Take a photo")}</Button> : null}
+          {file ? <Button variant="ghost" onClick={() => onChange(null)}><Trash2 aria-hidden className="size-4" />{t("Remove photo")}</Button> : null}
+        </div>
+        <p className="text-xs text-ink-soft">{problem ? <span className="text-danger">{t(problem)}</span> : t("PNG, JPEG or WebP, up to 2 MB.")}</p>
+      </div>
+      {camera ? <CameraDialog onClose={() => setCamera(false)} onCapture={(picked) => { setCamera(false); take(picked); }} /> : null}
+    </div>
   );
 }

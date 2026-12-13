@@ -30,7 +30,7 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
   const open = picked?.at === pathname ? picked.key : current;
 
   return (
-    <nav aria-label="Main" className="no-scrollbar flex h-full flex-col gap-0.5 overflow-y-auto px-3 py-4">
+    <nav aria-label="Main" className="focus-inset no-scrollbar flex h-full flex-col gap-0.5 overflow-y-auto px-3 py-4">
       {groups.map((group) => {
         const Icon = group.icon;
         const active = group.key === current;
@@ -87,7 +87,7 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
                         href={link.href}
                         aria-current={here ? "page" : undefined}
                         onClick={onNavigate}
-                                                className={`rounded-xl px-3 py-2 text-sm transition-colors duration-200 ${
+                        className={`rounded-xl px-3 py-2 text-sm transition-colors duration-200 ${
                           here ? "bg-accent-soft font-semibold text-accent" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
                         }`}
                       >

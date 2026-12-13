@@ -99,7 +99,7 @@ export function PhoneField({
           {label}
         </label>
       )}
-      <div className={`flex ${height} overflow-hidden rounded-lg border bg-surface ${error ? "border-danger" : "border-line-strong"} ${disabled ? "bg-surface-muted" : ""}`}>
+      <div className={`field-box flex ${height} overflow-hidden rounded-lg border bg-surface ${error ? "border-danger" : "border-line-strong"} ${disabled ? "bg-surface-muted" : ""}`}>
         <button
           type="button"
           disabled={disabled}
@@ -125,7 +125,7 @@ export function PhoneField({
           placeholder={placeholder}
           value={parsed.number}
           onChange={(event) => onChange(joinPhone(country, event.target.value))}
-          className="min-w-0 flex-1 bg-transparent px-3 text-sm text-ink outline-none placeholder:text-ink-faint disabled:cursor-not-allowed disabled:text-ink-soft"
+          className="input-bare min-w-0 flex-1 bg-transparent px-3 text-sm text-ink outline-none placeholder:text-ink-faint disabled:cursor-not-allowed disabled:text-ink-soft"
         />
       </div>
       {open ? (

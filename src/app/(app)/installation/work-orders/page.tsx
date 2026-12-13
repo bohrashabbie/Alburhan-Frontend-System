@@ -49,9 +49,9 @@ function RequestsList() {
         extraFilters={<SelectField label={t("Show")} value={view} onChange={(e) => setView(e.target.value)}>{views.map(([key, [label]]) => <option key={key} value={key}>{t(label)}</option>)}</SelectField>}
         columns={[
           { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number}</span> },
-          { label: "Job", render: (row) => <span><span className="block font-medium">{row.title}</span><span className="block text-xs text-ink-soft">{row.customer_name}{row.site_address ? ` · ${row.site_address.split("\n")[0]}` : ""}</span></span> },
+          { wrap: true, label: "Job", render: (row) => <span><span className="block font-medium">{row.title}</span><span className="block text-xs text-ink-soft">{row.customer_name}{row.site_address ? ` · ${row.site_address.split("\n")[0]}` : ""}</span></span> },
           { label: "When", render: (row) => row.scheduled_date ? <span className="tabular-nums">{whenText(row, locale)}</span> : <span className="text-ink-soft">{t("Not scheduled yet")}{row.requested_date ? <span className="block text-xs">{t("Preferred")}: {formatDate(row.requested_date, locale)}</span> : null}</span> },
-          { label: "Technicians", render: (row) => row.technician_names.join(", ") || <span className="text-ink-faint">—</span> },
+          { wrap: true, label: "Technicians", render: (row) => row.technician_names.join(", ") || <span className="text-ink-faint">—</span> },
           { label: "Status", render: (row) => <JobStatusBadge status={row.status} awaitingSignature={row.awaiting_signature} /> },
         ]}
         renderOpen={(open, close) => (open === "new" ? <WorkOrderEditor onDone={close} /> : <Opened key={open.id} doc={open} onDone={close} />)}

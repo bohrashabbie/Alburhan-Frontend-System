@@ -157,12 +157,12 @@ export default function DeliverySchedulePage() {
                     <td className="px-4 py-2.5 font-mono text-xs">{note.invoice_number}</td>
                     <td className="px-4 py-2.5 font-medium">{note.customer_name}</td>
                     <td className="px-4 py-2.5">{note.warehouse_name}</td>
-                    <td className="px-4 py-2.5">{note.scheduled_date ? formatDate(note.scheduled_date, locale) : <span className="text-ink-faint">—</span>}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap">{note.scheduled_date ? formatDate(note.scheduled_date, locale) : <span className="text-ink-faint">—</span>}</td>
                     <td className="px-4 py-2.5 tabular-nums">{note.scheduled_time ? note.scheduled_time.slice(0, 5) : <span className="text-ink-faint">—</span>}</td>
                     <td className="px-4 py-2.5"><Badge tone={TONE[note.schedule_status]}>{t(label(note.schedule_status))}</Badge></td>
                     <td className="px-4 py-2 text-end">
                       {canSchedule ? (
-                        <Button variant="secondary" className="!h-8 !px-3 !text-xs" onClick={() => setEditing(note)}>
+                        <Button variant="secondary" className="!h-9 !px-3" onClick={() => setEditing(note)}>
                           <CalendarClock aria-hidden className="size-4" />
                           {t("Schedule delivery")}
                         </Button>

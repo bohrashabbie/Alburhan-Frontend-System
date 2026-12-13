@@ -29,8 +29,9 @@
   --gold: #ad7f22;
   --gold-strong: #8f6818;
   --gold-soft: #f7eeda;
+  /* The border of the field you are typing in. */
   --focus: #161a26;
-  /* Text links, the active rail item and the focused-field ring. */
+  /* Text links and the active menu item. */
   --link: #8c1c22;
   /* Light blue for appointments and team headings on the calendar. */
   --sky: #dbeafe;
@@ -123,12 +124,20 @@ body::after {
 }
 
 /*
- * Keyboard focus shows as a soft midnight ring rather than a hard black box. Text fields show it
- * through their border instead, so typing never draws a box around the text.
+ * Focus is shown once, calmly, on the thing that has it:
+ * - buttons, links and tick boxes reached with the keyboard get a thin, soft midnight outline;
+ * - text fields, dropdowns and text areas show it through their own border and a faint halo, so
+ *   typing never draws a box around the text and nothing around the field (a label, a card, a
+ *   store chip) lights up with it. The border turns midnight, not maroon, so a field you are typing
+ *   in never looks like a field with a mistake in it (mistakes are red).
  */
 :focus-visible {
-  outline: 2px solid rgb(22 26 38 / 0.4);
+  outline: 2px solid rgb(22 26 38 / 0.35);
   outline-offset: 2px;
+}
+/* Inside menus that clip their overflow (the side menu folds), the outline is drawn just inside. */
+.focus-inset :focus-visible {
+  outline-offset: -2px;
 }
 /* Panels and pop-ups take focus when they open; that should never draw a line round them. */
 dialog:focus,
@@ -143,19 +152,23 @@ select:focus,
 textarea:focus {
   outline: none;
 }
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus,
 select:focus,
 textarea:focus {
-  border-color: var(--link);
-  box-shadow: 0 0 0 3px rgb(140 28 34 / 0.14);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgb(22 26 38 / 0.08);
 }
-/* A search box drawn as a pill puts the ring on the pill, not on the bare input inside it. */
-label:has(> input:focus) {
-  border-color: var(--link);
-  box-shadow: 0 0 0 3px rgb(140 28 34 / 0.14);
+/*
+ * A box that draws the border for a bare input inside it (a search pill, a phone number with its
+ * country code) opts in with the class "field-box": the box shows the focus, the input inside
+ * shows none. Nothing else that merely wraps an input (labels, chips, cards) ever lights up.
+ */
+.field-box:has(input:focus) {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgb(22 26 38 / 0.08);
 }
-label:has(> input:focus) > input:focus {
-  border-color: transparent;
+.field-box input:focus {
+  border-color: transparent !important;
   box-shadow: none !important;
 }
 
@@ -445,7 +458,7 @@ select.control-select {
 
 /* Inputs that sit bare inside a larger box (command palette) show no ring of their own. */
 input.input-bare:focus {
-  border-color: transparent;
+  border-color: transparent !important;
   box-shadow: none !important;
 }
 
@@ -591,12 +604,6 @@ input.input-bare:focus {
 .sidebar-aurora {
   background: var(--panel);
 }
-.brand-stripe {
-  background: var(--accent);
-}
-.brand-gradient {
-  background: var(--accent);
-}
 .grand-total {
   background: var(--panel);
 }
@@ -642,6 +649,40 @@ input.input-bare:focus {
 }
 .page-sheet table tbody tr:hover {
   background: var(--accent-soft);
+}
+/*
+ * A column whose cells are right-aligned numbers gets a right-aligned heading too, so the heading
+ * sits over its figures (tables pass the alignment on their cells only).
+ */
+table:has(> tbody > tr:first-child > td:nth-child(2).text-end) > thead > tr > th:nth-child(2),
+table:has(> tbody > tr:first-child > td:nth-child(3).text-end) > thead > tr > th:nth-child(3),
+table:has(> tbody > tr:first-child > td:nth-child(4).text-end) > thead > tr > th:nth-child(4),
+table:has(> tbody > tr:first-child > td:nth-child(5).text-end) > thead > tr > th:nth-child(5),
+table:has(> tbody > tr:first-child > td:nth-child(6).text-end) > thead > tr > th:nth-child(6),
+table:has(> tbody > tr:first-child > td:nth-child(7).text-end) > thead > tr > th:nth-child(7),
+table:has(> tbody > tr:first-child > td:nth-child(8).text-end) > thead > tr > th:nth-child(8),
+table:has(> tbody > tr:first-child > td:nth-child(9).text-end) > thead > tr > th:nth-child(9),
+table:has(> tbody > tr:first-child > td:nth-child(10).text-end) > thead > tr > th:nth-child(10),
+table:has(> tbody > tr:first-child > td:nth-child(11).text-end) > thead > tr > th:nth-child(11),
+table:has(> tbody > tr:first-child > td:nth-child(12).text-end) > thead > tr > th:nth-child(12),
+table:has(> tbody > tr:first-child > td:nth-child(13).text-end) > thead > tr > th:nth-child(13),
+table:has(> tbody > tr:first-child > td:nth-child(14).text-end) > thead > tr > th:nth-child(14) {
+  text-align: end;
+}
+/* Dates, amounts, phone numbers and document numbers in a list never break over two lines; a
+   narrow screen scrolls the table sideways instead. (Line editors use fixed columns and wrap.) */
+.page-sheet table:not(.table-fixed) td.tabular-nums,
+.page-sheet table:not(.table-fixed) td.font-mono,
+.page-sheet table:not(.table-fixed) td > .tabular-nums,
+.page-sheet table:not(.table-fixed) td > .font-mono,
+.page-sheet table:not(.table-fixed) td > [dir="ltr"] {
+  white-space: nowrap;
+}
+/* A card in a grid never grows wider than its column (a long name or a wide table inside it
+   scrolls or truncates instead of pushing the page sideways on a phone). */
+.page-sheet .grid > section,
+.page-sheet .grid > div {
+  min-width: 0;
 }
 /* Cards inside the sheet lift a little under the pointer. */
 .page-sheet section.rounded-2xl {

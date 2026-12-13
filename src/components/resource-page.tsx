@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
@@ -102,6 +102,8 @@ function ResourcePageInner<T extends { id: number }>({
   noun,
   extraForm,
   drawerExtra,
+  createExtra,
+  afterCreate,
   keepOpenAfterCreate = false,
   readOnly,
   toPayload,
@@ -139,6 +141,10 @@ function ResourcePageInner<T extends { id: number }>({
   ) => ReactNode;
   /** Shown under the form when editing an existing row (e.g. a user's role assignments). */
   drawerExtra?: (row: T) => ReactNode;
+  /** Shown at the top of the form when adding a new row (e.g. a product's photo and opening stock). */
+  createExtra?: ReactNode;
+  /** Runs after a new row is saved, before the form closes (e.g. upload that photo, add that stock). */
+  afterCreate?: (row: T) => Promise<void>;
   /** After creating, reopen the new row (e.g. to give a new user their access); otherwise close. */
   keepOpenAfterCreate?: boolean;
   /** Rows that can't be changed (e.g. built-in roles): return the reason to show, or null. */
@@ -193,16 +199,19 @@ function ResourcePageInner<T extends { id: number }>({
           ) : null
         }
       />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SearchField
-          label={t("Search")}
-          placeholder={t("Search…")}
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-        />
+      {/* Two filters a row on a phone (search gets its own), as in the document lists. */}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className={filters.length ? "col-span-2 lg:col-span-1" : "col-span-2"}>
+          <SearchField
+            label={t("Search")}
+            placeholder={t("Search…")}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
         {filters.map((filter) => (
           <SelectField
             key={filter.name}
@@ -230,7 +239,7 @@ function ResourcePageInner<T extends { id: number }>({
       ) : rows.length === 0 ? (
         <EmptyState
           title={search || Object.values(filterValues).some(Boolean) ? t("No matches") : t("Nothing here yet")}
-          description={search || Object.values(filterValues).some(Boolean) ? t("Nothing matches these filters. Clear them to see everything.") : `No ${noun}s have been added.`}
+          description={search || Object.values(filterValues).some(Boolean) ? t("Nothing matches these filters. Clear them to see everything.") : t("Nothing has been added yet.")}
           action={
             search || Object.values(filterValues).some(Boolean) ? (
               <Button variant="secondary" onClick={() => { setSearch(""); setFilterValues({}); setPage(1); }}>{t("Clear filters")}</Button>
@@ -258,8 +267,8 @@ function ResourcePageInner<T extends { id: number }>({
           </Table>
           {pages > 1 ? (
             <div className="mt-4 flex items-center justify-end gap-2 text-sm text-ink-soft">
-              <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                ‹
+              <Button variant="secondary" aria-label={t("Previous")} disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                <ChevronLeft aria-hidden className="size-4 rtl:-scale-x-100" />
               </Button>
               <span className="tabular-nums">
                 {page} / {pages}
@@ -268,8 +277,9 @@ function ResourcePageInner<T extends { id: number }>({
                 variant="secondary"
                 disabled={page >= pages}
                 onClick={() => setPage(page + 1)}
+                aria-label={t("Next")}
               >
-                ›
+                <ChevronRight aria-hidden className="size-4 rtl:-scale-x-100" />
               </Button>
             </div>
           ) : null}
@@ -287,6 +297,8 @@ function ResourcePageInner<T extends { id: number }>({
           initial={initial}
           extraForm={extraForm}
           drawerExtra={drawerExtra}
+          createExtra={createExtra}
+          afterCreate={afterCreate}
           readOnly={readOnly}
           toPayload={toPayload}
           wide={wide}
@@ -305,6 +317,8 @@ function ResourcePageInner<T extends { id: number }>({
           initial={initial}
           extraForm={extraForm}
           drawerExtra={drawerExtra}
+          createExtra={createExtra}
+          afterCreate={afterCreate}
           readOnly={readOnly}
           toPayload={toPayload}
           wide={wide}
@@ -335,6 +349,8 @@ function EditDrawer<T extends { id: number }>({
   initial,
   extraForm,
   drawerExtra,
+  createExtra,
+  afterCreate,
   toPayload,
   wide,
   onClose,
@@ -355,6 +371,8 @@ function EditDrawer<T extends { id: number }>({
     fieldError: (name: string) => string | undefined,
   ) => ReactNode;
   drawerExtra?: (row: T) => ReactNode;
+  createExtra?: ReactNode;
+  afterCreate?: (row: T) => Promise<void>;
   toPayload?: (values: Values) => Record<string, unknown>;
   onClose: () => void;
   onSaved: () => void;
@@ -382,6 +400,7 @@ function EditDrawer<T extends { id: number }>({
       if (row) await api.patch(`${endpoint}/${row.id}`, payload);
       else {
         const created = await api.post<T>(endpoint, payload);
+        await afterCreate?.(created);
         if (onCreated) {
           onSaved();
           onCreated(created);
@@ -408,7 +427,7 @@ function EditDrawer<T extends { id: number }>({
       large
       wide={wide}
       onClose={onClose}
-      title={row ? `${t("Edit")} ${noun}` : `${t("Add")} ${noun}`}
+      title={row ? `${t("Edit")} ${t(noun)}` : `${t("Add")} ${t(noun)}`}
       footer={
         <div className="flex items-center gap-2">
           {row && !locked && can(`${permission}.delete`) ? (
@@ -435,6 +454,7 @@ function EditDrawer<T extends { id: number }>({
         {locked ? (
           <p className="rounded-xl border border-line bg-surface-muted/50 px-4 py-3 text-sm text-ink-soft">{t(locked)}</p>
         ) : null}
+        {!row && createExtra ? createExtra : null}
         <div className={`grid gap-x-4 gap-y-5 ${wide ? "sm:grid-cols-2" : ""}`}>
           {fields.map((field, index) => (
             <Fragment key={field.name}>

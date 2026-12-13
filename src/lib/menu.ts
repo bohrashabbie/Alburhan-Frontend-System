@@ -176,6 +176,7 @@ export const MENU: MenuGroup[] = [
     icon: UsersRound,
     links: [
       { href: "/settings/users", label: "User list", permission: "users.user.view" },
+      { href: "/settings/roles", label: "Roles and permissions", permission: "access.role.view" },
       { href: "/partners/suppliers", label: "Supplier list", permission: "partners.supplier.view" },
     ],
   },
@@ -215,7 +216,6 @@ export const MENU: MenuGroup[] = [
     label: "Settings",
     icon: Settings,
     links: [
-      { href: "/settings/roles", label: "Role permission", permission: "access.role.view" },
       { href: "/settings/warehouses", label: "Warehouse", permission: "organization.warehouse.view" },
       { href: "/catalog/brands", label: "Brand", permission: "catalog.brand.view" },
       { href: "/catalog/units", label: "Unit", permission: "catalog.unit.view" },

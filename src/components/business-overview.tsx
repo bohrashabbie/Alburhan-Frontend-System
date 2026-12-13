@@ -12,7 +12,7 @@ import { useWorkspace } from "@/lib/workspace";
 
 export function Panel({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5">
+    <section className="min-w-0 rounded-2xl border border-line bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-bold">{title}</h2>
         {action}
@@ -25,7 +25,7 @@ export function Panel({ title, children, action }: { title: string; children: Re
 /** A row of choices where one is on, like the period buttons at the top of the dashboard. */
 function Choice<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (next: T) => void }) {
   return (
-    <span role="tablist" className="inline-flex rounded-full border border-line-strong bg-surface p-0.5">
+    <span role="tablist" className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full border border-line-strong bg-surface p-0.5">
       {options.map(([key, label]) => (
         <button
           key={key}
@@ -33,7 +33,7 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
           role="tab"
           aria-selected={value === key}
           onClick={() => onChange(key)}
-          className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${value === key ? "bg-accent text-white" : "text-ink-soft hover:text-ink"}`}
+          className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${value === key ? "bg-accent text-white" : "text-ink-soft hover:text-ink"}`}
         >
           {label}
         </button>
@@ -117,7 +117,7 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
             <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">{money(data.sales.month)}</p>
             <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-white/80">
               {change !== null ? (
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${change >= 0 ? "bg-emerald-400/20 text-emerald-300" : "bg-red-400/20 text-red-300"}`}>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${change >= 0 ? "bg-gold/25 text-gold-soft" : "bg-danger/25 text-danger-soft"}`}>
                   {change >= 0 ? <TrendingUp aria-hidden className="size-3.5" /> : <TrendingDown aria-hidden className="size-3.5" />}
                   {Math.abs(change)}%
                 </span>

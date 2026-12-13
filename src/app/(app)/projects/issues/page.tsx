@@ -150,7 +150,7 @@ function IssuesList() {
         columns={[
           { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
           { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
-          { label: "Project", render: (row) => <span><span className="block font-medium">{row.project_name}</span><span className="block font-mono text-xs text-ink-soft">{row.project_number}</span></span> },
+          { wrap: true, label: "Project", render: (row) => <span><span className="block font-medium">{row.project_name}</span><span className="block font-mono text-xs text-ink-soft">{row.project_number}</span></span> },
           { label: "Warehouse", render: (row) => row.warehouse_name },
           { label: "Lines", render: (row) => row.lines.length, align: "end" },
           { label: "Cost", render: (row) => <span className="tabular-nums">{formatMoney(row.cost_total, company.currency, locale)}</span>, align: "end" },

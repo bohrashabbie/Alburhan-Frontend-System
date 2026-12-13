@@ -274,7 +274,7 @@ function ProjectsList() {
         statuses={PROJECT_STATUSES}
         columns={[
           { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number}</span> },
-          { label: "Project", render: (row) => <span><span className="block font-medium">{row.name}</span><span className="block text-xs text-ink-soft">{row.site_address || "—"}</span></span> },
+          { wrap: true, label: "Project", render: (row) => <span><span className="block font-medium">{row.name}</span><span className="block text-xs text-ink-soft">{row.site_address || "—"}</span></span> },
           { label: "Customer", render: (row) => row.customer_name },
           { label: "Manager", render: (row) => row.manager_name ?? "—" },
           { label: "Start", render: (row) => <span className="tabular-nums">{formatDate(row.start_date, locale)}</span> },

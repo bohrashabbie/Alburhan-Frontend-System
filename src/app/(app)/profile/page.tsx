@@ -98,7 +98,7 @@ function Password() {
         <ErrorBanner error={action.error} hideFields />
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
           <TextField label={t("Current password")} type="password" autoComplete="current-password" value={current} onChange={(e) => { setCurrent(e.target.value); setDone(false); }} error={action.field("current_password")} />
-          <TextField label={t("New password")} type="password" autoComplete="new-password" value={next} onChange={(e) => { setNext(e.target.value); setDone(false); }} error={action.field("new_password")} hint={t("At least 8 characters; not only numbers.")} />
+          <TextField label={t("New password")} type="password" autoComplete="new-password" value={next} onChange={(e) => { setNext(e.target.value); setDone(false); }} error={action.field("new_password")} />
           <TextField label={t("Repeat new password")} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={mismatch ? t("The two passwords differ.") : undefined} />
         </div>
         <div className="flex items-center gap-3">
@@ -106,7 +106,7 @@ function Password() {
             <KeyRound aria-hidden className="size-4" />
             {t("Change password")}
           </Button>
-          {done ? <span className="text-sm text-[#2e7d32]">{t("Password changed.")}</span> : null}
+          {done ? <span className="text-sm text-success">{t("Password changed.")}</span> : null}
         </div>
       </form>
     </Card>

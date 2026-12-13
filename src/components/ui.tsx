@@ -16,6 +16,7 @@ import {
 } from "react";
 
 import { ApiError } from "@/lib/api";
+import { useT } from "@/lib/locale";
 
 const BUTTON_BASE =
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-[background-color,box-shadow,transform] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
@@ -37,6 +38,7 @@ export function Button({
   className = "",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; pending?: boolean }) {
+  const t = useT();
   return (
     <button
       type="button"
@@ -44,7 +46,7 @@ export function Button({
       className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${className}`}
       {...props}
     >
-      {pending ? "Working…" : children}
+      {pending ? t("Working…") : children}
     </button>
   );
 }
@@ -134,15 +136,16 @@ export function SearchField({
   label,
   hint,
   error,
-  placeholder = "Search…",
+  placeholder,
   ...props
 }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
+  const t = useT();
   return (
     <FieldShell id={id} label={label} hint={hint} error={error}>
       <div className="relative">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-ink-faint" />
-        <input id={id} type="search" autoComplete="off" placeholder={placeholder} aria-invalid={Boolean(error)} className={`${CONTROL} ps-9`} {...props} />
+        <input id={id} type="search" autoComplete="off" placeholder={placeholder ?? t("Search…")} aria-invalid={Boolean(error)} className={`${CONTROL} ps-9`} {...props} />
       </div>
     </FieldShell>
   );
@@ -215,7 +218,7 @@ export function SaveBar({
   return (
     <div className={`z-20 mt-2 flex items-center gap-3 rounded-xl border border-line px-4 py-3 transition-shadow duration-300 ${dirty ? "sticky bottom-4 bg-surface/95 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-surface/80" : "bg-surface"}`}>
       <span className={`flex items-center gap-2 text-sm ${dirty ? "font-medium text-ink" : "text-ink-soft"}`}>
-        {dirty ? <span aria-hidden className="size-2 rounded-full bg-warning" /> : saved ? <Check aria-hidden className="size-4 text-[#2e7d32]" /> : null}
+        {dirty ? <span aria-hidden className="size-2 rounded-full bg-warning" /> : saved ? <Check aria-hidden className="size-4 text-success" /> : null}
         {dirty ? labels.unsaved : saved ? labels.saved : labels.clean}
       </span>
       <span className="flex-1" />
@@ -237,7 +240,7 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
 const BADGE_TONES = {
   neutral: "bg-surface-muted text-ink-soft [--dot:var(--ink-faint)]",
   success: "bg-success-soft text-success [--dot:var(--success)]",
-  warning: "bg-warning-soft text-warning [--dot:#e08a1e]",
+  warning: "bg-warning-soft text-warning [--dot:var(--warning)]",
   danger: "bg-danger-soft text-danger [--dot:var(--danger)]",
 };
 
@@ -268,8 +271,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
+    <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+      {/* Grows beside the actions and wraps under them only when the row is too narrow, so a long
+          description never pushes the buttons onto a line of their own on a wide screen. */}
+      <div className="min-w-0 flex-[1_1_22rem]">
         <h1 className="text-[28px] leading-tight font-bold tracking-tight text-ink">{title}</h1>
         {description ? <p className="mt-1 text-sm text-ink-soft">{description}</p> : null}
       </div>
@@ -344,6 +349,7 @@ export function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const t = useT();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -369,11 +375,11 @@ export function Modal({
             <h2 className="text-lg font-semibold">{title}</h2>
             <button
               type="button"
-              aria-label="Close"
+              aria-label={t("Close")}
               onClick={onClose}
-              className="rounded-md p-1.5 text-ink-soft hover:bg-surface-muted"
+              className="-me-2 -mt-1 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink"
             >
-              <X aria-hidden className="size-4" />
+              <X aria-hidden className="size-5" />
             </button>
           </div>
           {children}
@@ -404,6 +410,7 @@ export function Drawer({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const t = useT();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -434,7 +441,7 @@ export function Drawer({
           {/* Floats just outside the panel on wider screens, inside it on phones. */}
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t("Close")}
             onClick={onClose}
             className="absolute top-8 end-5 z-10 inline-flex size-12 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-md hover:bg-surface-muted sm:top-3 sm:end-auto sm:-start-[60px]"
           >
@@ -445,7 +452,7 @@ export function Drawer({
             {action}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-8 pt-2">{children}</div>
-          {footer ? <div className="px-8 pt-4 pb-6">{footer}</div> : null}
+          {footer ? <div className="px-8 pt-4 pb-6 [&_button]:min-h-11">{footer}</div> : null}
         </div>
       ) : open ? (
         <div className="flex h-full flex-col">
@@ -455,16 +462,16 @@ export function Drawer({
               {action}
               <button
                 type="button"
-                aria-label="Close"
+                aria-label={t("Close")}
                 onClick={onClose}
-                className="rounded-md p-1.5 text-ink-soft hover:bg-surface-muted"
+                className="-me-2 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink"
               >
-                <X aria-hidden className="size-4" />
+                <X aria-hidden className="size-5" />
               </button>
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
-          {footer ? <div className="border-t border-line px-5 py-4">{footer}</div> : null}
+          {footer ? <div className="border-t border-line px-5 py-4 [&_button]:min-h-11">{footer}</div> : null}
         </div>
       ) : null}
     </dialog>
@@ -480,7 +487,7 @@ export function SlidePanel({
   onClose,
   aside,
   header,
-  headerColor = "#2f78ef",
+  headerColor = "var(--panel)",
   footer,
   overlay,
   overlayMotion = "slide",
@@ -504,6 +511,7 @@ export function SlidePanel({
   widthClass?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const t = useT();
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
@@ -537,7 +545,7 @@ export function SlidePanel({
     >
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t("Close")}
         onClick={close}
         className="absolute top-8 end-4 z-10 inline-flex size-12 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-md hover:bg-surface-muted sm:top-5 sm:end-auto sm:-start-[60px]"
       >
@@ -714,14 +722,15 @@ export function MenuDivider() {
   return <hr className="my-1 border-line" />;
 }
 
-export function Table({ head, children }: { head: string[]; children: ReactNode }) {
+/** `dense` trims the side padding of every cell, for lists with many columns (pass the same to the cells). */
+export function Table({ head, children, dense = false }: { head: string[]; children: ReactNode; dense?: boolean }) {
   return (
     <div className="soft-table overflow-x-auto rounded-2xl border border-line bg-surface">
       <table className="w-full min-w-[32rem] text-start text-sm">
         <thead className="border-b border-line bg-surface-muted text-xs font-semibold tracking-wide text-ink-soft uppercase">
           <tr>
             {head.map((label) => (
-              <th key={label} scope="col" className="px-4 py-2.5 text-start font-medium">
+              <th key={label} scope="col" className={`${dense ? "px-3 whitespace-nowrap" : "px-4"} py-2.5 text-start font-medium`}>
                 {label}
               </th>
             ))}

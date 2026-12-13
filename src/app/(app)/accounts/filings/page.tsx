@@ -32,7 +32,7 @@ export default function FilingsPage() {
   return (
     <>
       <PageHeader title={t("Filings & e-invoicing")} description="Country filings produced from the books: Kuwait XBRL financial statements and Egypt ETA e-invoice documents. UAE VAT 201 figures are on the VAT return page." />
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2 [&>section]:min-w-0">
         <section className="rounded-2xl border border-line bg-surface p-5">
           <h2 className="text-base font-bold">{t("Kuwait · XBRL financial statements")}</h2>
           <p className="mt-1 text-sm text-ink-soft">An IFRS-taxonomy XBRL instance with revenue, cost of sales, profit, assets, liabilities and equity for the period, for the Ministry of Commerce / CMA portal.</p>
@@ -75,7 +75,7 @@ export default function FilingsPage() {
           <p className="mt-1 text-sm text-ink-soft">Builds the Egyptian Tax Authority document (v1.0) for a posted invoice. Sign it with the company&apos;s ETA certificate and submit it through the ETA portal or SDK.</p>
           <div className="mt-4"><InvoicePicker label={t("Invoice")} value={invoice} onChange={(picked) => { setInvoice(picked); setPreview(null); }} /></div>
           <div className="mt-3"><ErrorBanner error={eta.error} /></div>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="secondary" disabled={!invoice} pending={eta.pending} onClick={() => invoice && eta.run(async () => { const response = await fetch(`/api/v1/reports/compliance/egypt-einvoice/${invoice.id}`, { headers: { "x-app-request": "1" } }); const data = await response.json(); if (!response.ok) throw new ApiError(response.status, data?.code ?? "error", data?.message ?? "Failed.", data?.fields ?? {}); setPreview(JSON.stringify(data, null, 2)); })}><FileJson aria-hidden className="size-4" />{t("Preview document")}</Button>
             <Button disabled={!invoice} pending={eta.pending} onClick={() => invoice && eta.run(() => download(`/reports/compliance/egypt-einvoice/${invoice.id}`, `${invoice.number}-eta.json`))}><Download aria-hidden className="size-4" />{t("Download JSON")}</Button>
           </div>

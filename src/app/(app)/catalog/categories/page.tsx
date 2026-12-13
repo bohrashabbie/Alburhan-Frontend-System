@@ -28,15 +28,15 @@ export default function CategoriesPage() {
 
   return (
     <ResourcePage<ProductCategory>
-      title="Product families"
+      title="Categories"
       description="Groups of products such as Recessed Down Light or Flood Light, with a photo so they're easy to recognise. Shared by every company."
       endpoint="/catalog/categories"
       permission="catalog.category"
-      noun="product family"
+      noun="category"
       filters={[{ name: "group", label: "Group", options: GROUPS }]}
       columns={[
         {
-          label: "Family",
+          label: "Category",
           render: (row) => (
             <span className="flex items-center gap-3">
               <PhotoThumb url={row.image_url} name={row.name} size="size-11" />

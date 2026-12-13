@@ -3,7 +3,7 @@
 import { Printer } from "lucide-react";
 import { useState } from "react";
 
-import { ReceiptPaper } from "@/components/print-parts";
+import { ReceiptPaper, type ReceiptLang } from "@/components/print-parts";
 import { Badge, Button, ErrorBanner, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull, withQuery } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -90,7 +90,7 @@ export function minorToInput(minor: bigint, decimals: number) {
 
 /** The 80 mm till receipt, in the Al-Burhan layout (see print-parts). Wrap it in `.print-area`
  * and call window.print() to print only it. */
-export function ReceiptSlip({ sale }: { sale: PosSale }) {
+export function ReceiptSlip({ sale, lang = "ar" }: { sale: PosSale; lang?: ReceiptLang }) {
   const { locale, t } = useWorkspace();
   const decimals = decimalsOf(sale.currency);
   const paid = sale.payments.filter((payment) => Number(payment.amount) > 0);
@@ -106,7 +106,7 @@ export function ReceiptSlip({ sale }: { sale: PosSale }) {
       date={`${sale.date} ${formatTime(sale.created_at, locale)}`}
       customer={sale.customer_name}
       currency={sale.currency}
-      lines={sale.lines.map((line, index) => ({ key: `${line.product}-${index}`, code: line.sku, nameAr: line.name_ar || line.category_name_ar || line.name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom, total: line.total_amount }))}
+      lines={sale.lines.map((line, index) => ({ key: `${line.product}-${index}`, code: line.sku, detail: lang === "ar" ? line.category_name_ar || line.name_ar || line.category_name : line.category_name || line.name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom, total: line.total_amount }))}
       total={fromMinor(gross, decimals)}
       discount={fromMinor(gross > net ? gross - net : BigInt(0), decimals)}
       tax={sale.tax_total}
@@ -117,8 +117,35 @@ export function ReceiptSlip({ sale }: { sale: PosSale }) {
       staffNote={sale.staff_note || sale.cashier || ""}
       address={sale.branch_address}
       phone={sale.branch_phone}
+      lang={lang}
       banner={sale.status === "voided" ? <div className="mt-3 border border-black py-1 text-center text-xs font-bold tracking-widest uppercase">{t("Voided")}</div> : null}
     />
+  );
+}
+
+const RECEIPT_LANG_KEY = "ab_receipt_lang";
+
+/** The receipt's language, remembered on this computer: Arabic unless someone picked English. */
+export function useReceiptLang(): [ReceiptLang, (lang: ReceiptLang) => void] {
+  const [lang, setLang] = useState<ReceiptLang>(() => (typeof window !== "undefined" && window.localStorage.getItem(RECEIPT_LANG_KEY) === "en" ? "en" : "ar"));
+  const choose = (next: ReceiptLang) => {
+    setLang(next);
+    window.localStorage.setItem(RECEIPT_LANG_KEY, next);
+  };
+  return [lang, choose];
+}
+
+/** Two buttons, English and عربي, that switch the receipt on screen and on paper. */
+export function ReceiptLangToggle({ lang, onChange, compact = false }: { lang: ReceiptLang; onChange: (lang: ReceiptLang) => void; compact?: boolean }) {
+  const { t } = useWorkspace();
+  return (
+    <span role="group" aria-label={t("Receipt language")} className={`inline-flex ${compact ? "h-10" : "h-12"} shrink-0 rounded-xl border border-line-strong bg-surface p-1`}>
+      {(["en", "ar"] as const).map((code) => (
+        <button key={code} type="button" aria-pressed={lang === code} onClick={() => onChange(code)} className={`min-w-14 rounded-lg px-3 text-sm font-bold transition-colors ${lang === code ? "bg-panel text-white" : "text-ink-soft hover:text-ink"}`}>
+          {code === "en" ? "EN" : "عربي"}
+        </button>
+      ))}
+    </span>
   );
 }
 

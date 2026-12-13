@@ -16,7 +16,7 @@ export const phoneOf = (customer: Pick<Customer, "mobile" | "phone">) => custome
 export function NoPhone({ className = "" }: { className?: string }) {
   const { t } = useWorkspace();
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-danger-soft px-1.5 py-0.5 text-xs font-medium text-danger ${className}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-danger-soft px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-danger ${className}`}>
       <PhoneOff aria-hidden className="size-3" />
       {t("No phone")}
     </span>
@@ -107,7 +107,8 @@ export function CustomerPicker({
           ) : null}
         </div>
       ) : (
-        <div className="relative">
+        <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-ink-faint" />
           <input
             id={id}
@@ -124,6 +125,13 @@ export function CustomerPicker({
             }}
             className="h-10 w-full rounded-lg border border-line-strong bg-surface ps-9 pe-3 text-sm placeholder:text-ink-faint aria-invalid:border-danger disabled:bg-surface-muted"
           />
+        </div>
+        {canAdd && !disabled ? (
+          <button type="button" onClick={() => { setAdding(true); setOpen(false); }} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-accent-soft px-3 text-sm font-semibold text-accent transition-colors hover:bg-accent hover:text-white">
+            <UserPlus aria-hidden className="size-4" />
+            {t("New customer")}
+          </button>
+        ) : null}
         </div>
       )}
       {error ? <p className="text-sm text-danger">{error}</p> : null}

@@ -252,12 +252,12 @@ export function SalesLinesView({ lines, currency, extra, priceLabel = "Unit pric
   return (
     <div className="overflow-hidden rounded-xl border border-line">
       <table className="w-full text-sm">
-        <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
+        <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide whitespace-nowrap text-ink-soft uppercase">
           <tr>
             <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("Product")}</th>
             <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Quantity")}</th>
             <th scope="col" className="px-3 py-2.5 text-end font-medium">{t(priceLabel)}</th>
-            <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Discount %")}</th>
+            <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Disc. %")}</th>
             <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("VAT %")}</th>
             <th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Total")}</th>
             {extra ? <th scope="col" className="px-3 py-2.5 text-end font-medium">{t(extraLabel)}</th> : null}
@@ -269,7 +269,7 @@ export function SalesLinesView({ lines, currency, extra, priceLabel = "Unit pric
               <td className="px-4 py-2.5">
                 <span className="font-mono text-xs text-ink-soft">{line.sku}</span> <span className="font-medium">{line.product_name}</span>
                 {line.description ? <span className="block text-xs text-ink-soft">{line.description}</span> : null}
-                {line.product_type === "service" ? <Badge>Service</Badge> : null}
+                {line.product_type === "service" ? <Badge>{t("Service")}</Badge> : null}
               </td>
               <td className="px-3 py-2.5 text-end tabular-nums">{qty(line.quantity)} {line.uom}</td>
               <td className="px-3 py-2.5 text-end tabular-nums">{formatAmount(line.unit_price, decimals)}</td>

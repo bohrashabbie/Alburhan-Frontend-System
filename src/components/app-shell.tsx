@@ -292,10 +292,12 @@ function Shell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setPalette(true)}
-          className="mx-auto flex h-11 w-full max-w-md min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-surface px-4 shadow-[0_1px_2px_rgb(22_26_38/0.04)] text-sm text-ink-faint transition-colors hover:border-ink-faint hover:bg-surface"
+          aria-label={t("Search or jump to…")}
+          className="mx-auto flex h-11 min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-surface text-sm text-ink-faint shadow-[0_1px_2px_rgb(22_26_38/0.04)] transition-colors hover:border-ink-faint hover:bg-surface max-sm:me-0 max-sm:w-11 max-sm:shrink-0 max-sm:justify-center sm:w-full sm:max-w-md sm:px-4"
         >
-          <Search aria-hidden className="size-4 shrink-0" />
-          <span className="truncate">{t("Search or jump to…")}</span>
+          {/* On a phone only the magnifier shows: a squeezed "S…" helps nobody. */}
+          <Search aria-hidden className="size-4 shrink-0 max-sm:size-5 max-sm:text-ink-soft" />
+          <span className="truncate max-sm:hidden">{t("Search or jump to…")}</span>
           <kbd className="ms-auto hidden shrink-0 rounded-md border border-line bg-surface px-1.5 py-0.5 text-xs text-ink-soft sm:block">Ctrl K</kbd>
         </button>
         <div className="flex shrink-0 items-center gap-2">

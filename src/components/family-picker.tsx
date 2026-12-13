@@ -103,7 +103,7 @@ export function FamilyPicker({
             <span className="min-w-0 flex-1 truncate">{name(selected)}</span>
           </>
         ) : (
-          <span className="flex-1 ps-1.5 text-ink-faint">{t("Choose a family")}</span>
+          <span className="flex-1 ps-1.5 text-ink-faint">{t("Choose a category")}</span>
         )}
         <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-soft" />
       </button>

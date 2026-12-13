@@ -50,7 +50,7 @@ export default function CustomerBalancesPage() {
                 <tr key={row.customer} className="hover:bg-surface-muted/50">
                   <td className="px-4 py-2.5">
                     <Link href={`/partners/statement?customer=${row.customer}`} className="font-medium hover:underline">{row.name}</Link>
-                    <span className="ms-2 font-mono text-xs text-ink-soft">{row.code}</span>
+                    <span className="mx-2 font-mono text-xs text-ink-soft">{row.code}</span>
                   </td>
                   <td className={cell}>{amount(row.invoiced)}</td>
                   <td className={cell}>{amount(row.returned)}</td>

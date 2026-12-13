@@ -8,12 +8,13 @@ import { Button, Drawer, ErrorBanner, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, formatMoney } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
-import { formatTime, PosStatus, PrintButton, ReceiptSlip } from "@/lib/pos";
+import { formatTime, PosStatus, PrintButton, ReceiptLangToggle, ReceiptSlip, useReceiptLang } from "@/lib/pos";
 import type { PosSale } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 function SaleDrawer({ sale: initial, onDone }: { sale: PosSale; onDone: () => void }) {
   const { company, locale, can, isAdmin, t } = useWorkspace();
+  const [receiptLang, setReceiptLang] = useReceiptLang();
   const live = useResource<PosSale>(`/pos/sales/${initial.id}`);
   const sale = live.data ?? initial;
   const [voiding, setVoiding] = useState(false);
@@ -79,7 +80,7 @@ function SaleDrawer({ sale: initial, onDone }: { sale: PosSale; onDone: () => vo
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm text-ink-soft">{t("Made a mistake? Void the sale to return the goods and refund the customer.")}</p>
                     <div className="flex gap-2">
-                      <PrintButton />
+                      <span className="flex gap-2"><ReceiptLangToggle lang={receiptLang} onChange={setReceiptLang} /><PrintButton className="h-12" /></span>
                       <Button variant="danger" onClick={() => setVoiding(true)}>{t("Void")}</Button>
                     </div>
                   </div>
@@ -88,12 +89,12 @@ function SaleDrawer({ sale: initial, onDone }: { sale: PosSale; onDone: () => vo
             ) : (
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
                 <p className="text-sm text-ink-soft">{sale.shift_status === "closed" ? t("The shift is closed. To take goods back, issue a credit note under Sales.") : null}</p>
-                <PrintButton />
+                <span className="flex gap-2"><ReceiptLangToggle lang={receiptLang} onChange={setReceiptLang} /><PrintButton className="h-12" /></span>
               </section>
             )}
           </div>
           <div className="print-area">
-            <ReceiptSlip sale={sale} />
+            <ReceiptSlip sale={sale} lang={receiptLang} />
           </div>
         </div>
       </div>

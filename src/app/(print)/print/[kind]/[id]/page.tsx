@@ -4,7 +4,8 @@ import { Printer } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 
-import { A4Sheet, DocBarcode, DocTitle, type Firm, Letterhead, NAVY, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
+import { DesignPicker, InvoiceSheet, type InvoiceView, PRINT_AR, useInvoiceDesign } from "@/components/invoice-designs";
+import { A4Sheet, DocTitle, type Firm, Letterhead, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
 import { Button, ErrorBanner, Loading } from "@/components/ui";
 import { useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount } from "@/lib/money";
@@ -23,14 +24,6 @@ const stamp = (date: string, created?: string) => {
   if (!created) return date;
   const at = new Date(created);
   return `${date} ${at.toLocaleTimeString("en-GB", { hour12: false })}`;
-};
-
-/** The A4 invoice in Arabic (?lang=ar), whatever language the screen is in. */
-const PRINT_AR: Record<string, string> = {
-  Invoice: "فاتورة", "Cash/Credit - Invoice": "فاتورة نقدي / آجل", Quotation: "عرض سعر", "Pro-forma Invoice": "فاتورة مبدئية", "Sale Return": "مرتجع مبيعات", Return: "مرتجع",
-  Date: "التاريخ", "Invoice Number": "رقم الفاتورة", "Quotation Number": "رقم العرض", "Return Number": "رقم المرتجع", "Due Date": "تاريخ الاستحقاق", "Valid Until": "صالح حتى",
-  "Against Invoice": "مقابل الفاتورة", Reference: "المرجع", "Bill To": "العميل", Client: "العميل", Photo: "الصورة", Description: "البيان", Qty: "الكمية", "Unit Price": "سعر الوحدة",
-  Total: "الإجمالي", SubTotal: "المجموع", Note: "ملاحظة", "In Words": "المبلغ كتابة", Discount: "الخصم", VAT: "الضريبة", "Grand Total": "الإجمالي النهائي", Paid: "المدفوع", Due: "المتبقي",
 };
 
 /** Line sums the way the old prints showed them: gross (qty × price) and the discount off it. */
@@ -53,6 +46,7 @@ export default function PrintDocument() {
   const receipt = search.get("format") === "receipt";
   const arabic = search.get("lang") === "ar";
   const L = (text: string) => (arabic ? (PRINT_AR[text] ?? text) : text);
+  const [design, setDesign] = useInvoiceDesign(search.get("design"));
   const { company } = useWorkspace();
   const doc = useResource<Doc>(ENDPOINT[kind] ? `${ENDPOINT[kind]}/${id}` : null);
   const firm = useResource<Firm>(`/organization/companies/${company.id}`);
@@ -77,10 +71,14 @@ export default function PrintDocument() {
   const money = (value: string | number | undefined) => formatAmount(String(value ?? 0), decimals);
   const lines: Line[] = kind === "delivery" ? [] : (d.lines as Line[]);
   const page = receipt ? "@page { size: 80mm auto; margin: 3mm; }" : "@page { size: A4; margin: 10mm; }";
+  // The design buttons show on the A4 sales invoice, pro-forma and return (not on the receipt,
+  // the delivery note or the quotation, which keep their own layouts).
+  const designable = !receipt && (kind === "invoice" || kind === "credit" || (kind === "quotation" && Boolean(d.is_proforma)));
   const toolbar = (
     <>
       <style>{`${page} @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
-      <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end gap-2 px-4">
+      <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-end gap-3 px-4">
+        {designable ? <DesignPicker value={design} onChange={setDesign} /> : null}
         <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
       </div>
     </>
@@ -98,7 +96,7 @@ export default function PrintDocument() {
           date={d.date}
           customer={d.customer_name}
           currency={currency}
-          lines={lines.map((line, index) => ({ key: line.id ?? index, code: line.sku ?? line.description, nameAr: line.product_name_ar || line.category_name_ar || line.product_name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom ?? "", total: line.total_amount ?? "0" }))}
+          lines={lines.map((line, index) => ({ key: line.id ?? index, code: line.sku ?? line.description, detail: search.get("lang") === "en" ? line.category_name || line.product_name : line.category_name_ar || line.product_name_ar || line.category_name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom ?? "", total: line.total_amount ?? "0" }))}
           total={String(gross)}
           discount={String(discount)}
           tax={d.tax_total}
@@ -108,6 +106,7 @@ export default function PrintDocument() {
           saleNote={d.notes}
           address={d.branch_address}
           phone={d.branch_phone}
+          lang={search.get("lang") === "en" ? "en" : "ar"}
         />
       </>
     );
@@ -181,8 +180,6 @@ export default function PrintDocument() {
   const { gross, discount } = sums(lines, decimals);
   const anyTax = Number(d.tax_total ?? 0) > 0;
   const showPhotos = kind === "quotation" && lines.some((line) => line.product_image && line.product_type !== "service");
-  const th = "border border-neutral-400 px-2 py-1.5 text-[11px] font-semibold tracking-wide uppercase";
-  const td = "border border-neutral-300 px-2 py-1.5 align-top";
   const totals: [string, string][] = [
     ["Total", money(gross)],
     ["Discount", money(discount)],
@@ -190,9 +187,6 @@ export default function PrintDocument() {
     ["Grand Total", money(d.total)],
     ...(kind === "invoice" ? ([["Paid", money(d.amount_paid)], ["Due", money(d.amount_due)]] as [string, string][]) : []),
   ];
-  const chequeName = (firm.data?.legal_name || "Al Burhan Regional Co. for Electrical Contracting & Electronics").toUpperCase();
-  const box = "border border-neutral-400";
-  const boxTitle = "px-3 py-1 text-[11px] font-bold tracking-wide text-white uppercase";
   const facts: [string, ReactNode][] = [
     ["Date", stamp(d.date, d.created_at)],
     [numberLabel, d.number],
@@ -201,109 +195,47 @@ export default function PrintDocument() {
     ...(kind === "credit" ? ([["Against Invoice", d.invoice_number]] as [string, ReactNode][]) : []),
     ...(d.reference ? ([["Reference", d.reference]] as [string, ReactNode][]) : []),
   ];
+  const view: InvoiceView = {
+    firm: firm.data ?? null,
+    arabic,
+    L,
+    title,
+    boxTitle: kind === "quotation" ? "Quotation" : kind === "credit" ? "Return" : "Invoice",
+    number: d.number,
+    facts,
+    partyLabel: isProject ? "Client" : "Bill To",
+    customerName: d.customer_name,
+    customerPhone: d.customer_phone,
+    projectName: isProject ? d.project_name : null,
+    showPhotos,
+    rows: lines.map((line, index) => {
+      const gross = Number(line.quantity) * Number(line.unit_price);
+      const off = gross - Number(line.total_amount ?? 0) + Number(line.tax_amount ?? 0);
+      return {
+        key: line.id ?? index,
+        name: (arabic && line.product_name_ar) || (line.product_name ?? line.description),
+        detail: line.description && line.description !== line.product_name ? line.description : undefined,
+        image: showPhotos && line.product_type !== "service" ? line.product_image : null,
+        quantity: qty(line.quantity),
+        uom: line.uom ?? "",
+        unitPrice: money(line.unit_price),
+        gross: money(gross),
+        total: money(line.total_amount),
+        discount: Number(line.discount_percent) > 0 ? money(off) : undefined,
+      };
+    }),
+    totals,
+    grandTotal: money(d.total),
+    amountDue: kind === "invoice" ? money(d.amount_due) : undefined,
+    currency: currency === "KWD" ? "KD" : currency,
+    inWords: `${amountInWords(d.total, currency)} only`,
+    notes: d.notes || undefined,
+    chequeName: isProject ? (firm.data?.legal_name || "Al Burhan Regional Co. for Electrical Contracting & Electronics").toUpperCase() : undefined,
+  };
   return (
     <>
       {toolbar}
-      <A4Sheet dir={arabic ? "rtl" : "ltr"} className="text-[12.5px] leading-snug">
-        <Letterhead firm={firm.data} />
-        <DocTitle>{L(title)}</DocTitle>
-        <section className="mt-4 grid grid-cols-2 gap-4">
-          <div className={box}>
-            <p className={boxTitle} style={{ background: NAVY }}>{L(kind === "quotation" ? "Quotation" : kind === "credit" ? "Return" : "Invoice")}</p>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 px-3 py-2">
-              {facts.map(([label, value]) => (
-                <Fragment key={label}>
-                  <dt className="font-semibold text-neutral-600">{L(label)}</dt>
-                  <dd className="font-medium">{value}</dd>
-                </Fragment>
-              ))}
-            </dl>
-          </div>
-          <div className={box}>
-            <p className={boxTitle} style={{ background: NAVY }}>{L(isProject ? "Client" : "Bill To")}</p>
-            <div className="px-3 py-2">
-              <p className="text-[14px] font-bold">{d.customer_name}</p>
-              {d.customer_phone ? <p dir="ltr">{d.customer_phone}</p> : null}
-              {isProject && d.project_name ? <p>{d.project_name}</p> : null}
-            </div>
-          </div>
-        </section>
-        <table className="mt-4 w-full border-collapse">
-          <thead>
-            <tr className="text-white" style={{ background: NAVY }}>
-              <th className={`${th} w-9 text-center`}>#</th>
-              {showPhotos ? <th className={`${th} w-16`}>{L("Photo")}</th> : null}
-              <th className={`${th} text-start`}>{L("Description")}</th>
-              <th className={`${th} w-20 text-center`}>Qty</th>
-              <th className={`${th} w-24 text-end`}>{L("Unit Price")}</th>
-              <th className={`${th} w-24 text-end`}>{L("Total")}</th>
-              <th className={`${th} w-24 text-end`}>{L("SubTotal")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line, index) => (
-              <tr key={line.id ?? index} className="break-inside-avoid even:bg-neutral-50">
-                <td className={`${td} text-center`}>{index + 1}</td>
-                {showPhotos ? (
-                  <td className={td}>
-                    {line.product_image && line.product_type !== "service" ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- signed S3 link
-                      <img src={line.product_image} alt="" className="h-12 w-12 object-cover" />
-                    ) : null}
-                  </td>
-                ) : null}
-                <td className={td}>
-                  <span className="font-medium">{(arabic && line.product_name_ar) || (line.product_name ?? line.description)}</span>
-                  {line.description && line.description !== line.product_name ? <span className="block text-[11px] text-neutral-600">{line.description}</span> : null}
-                </td>
-                <td className={`${td} text-center tabular-nums`}>{qty(line.quantity)} {line.uom}</td>
-                <td className={`${td} text-end tabular-nums`}>{money(line.unit_price)}</td>
-                <td className={`${td} text-end tabular-nums`}>{money(Number(line.quantity) * Number(line.unit_price))}</td>
-                <td className={`${td} text-end tabular-nums`}>
-                  {money(line.total_amount)}
-                  {Number(line.discount_percent) > 0 ? <span className="block text-[10px] text-neutral-600">−{money(Number(line.quantity) * Number(line.unit_price) - Number(line.total_amount ?? 0) + Number(line.tax_amount ?? 0))}</span> : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <section className="mt-4 grid grid-cols-[1fr_70mm] items-start gap-4 break-inside-avoid">
-          <div className="flex flex-col gap-3">
-            <div className={`${box} min-h-[16mm] px-3 py-2`}>
-              <p className="text-[11px] font-bold tracking-wide text-neutral-600 uppercase">{L("Note")}</p>
-              {d.notes ? <p className="mt-1 whitespace-pre-line">{d.notes}</p> : null}
-            </div>
-            <div className={`${box} px-3 py-2`} style={{ background: PALE }}>
-              <p className="text-[11px] font-bold tracking-wide text-neutral-600 uppercase">{L("In Words")}</p>
-              <p dir="ltr" className="mt-0.5 font-semibold">{amountInWords(d.total, currency)} only</p>
-            </div>
-          </div>
-          <table className="w-full border-collapse">
-            <tbody>
-              {totals.map(([label, value]) => {
-                const grand = label === "Grand Total";
-                return (
-                  <tr key={label} className={grand ? "text-white" : ""} style={grand ? { background: NAVY } : undefined}>
-                    <td className={`${td} ${grand ? "border-neutral-500 font-bold" : "font-medium text-neutral-700"}`}>{L(label)}</td>
-                    <td className={`${td} text-end tabular-nums ${grand ? "border-neutral-500 text-[14px] font-bold" : ""}`}>{value}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
-        {isProject ? (
-          <div className="mt-4 text-[11px]">
-            <p className="font-bold">Note:</p>
-            <ol className="ms-5 list-decimal">
-              <li>Replacement and Return within 15 Days.</li>
-              <li>The Cheques should be made under the name of <b>&quot;{chequeName}&quot;</b></li>
-            </ol>
-          </div>
-        ) : null}
-        <div className="mt-6"><DocBarcode value={d.number} /></div>
-        <PrintFooter firm={firm.data} />
-      </A4Sheet>
+      <InvoiceSheet design={design} view={view} />
     </>
   );
 }
@@ -412,7 +344,6 @@ function QuotationSheet({ doc, lines, firm, currency }: { doc: Doc; lines: Line[
         </ol>
         <p className="mt-3 font-bold text-red-700">Terms &amp; Condition</p>
         <table><tbody>
-          <tr><td className={label}>Delivery</td><td>7-14 Working days after confirmation of order.</td></tr>
           <tr><td className={label}>Payment</td><td>100% Advance</td></tr>
           <tr><td className={label}>Offer Validity</td><td>{validity}</td></tr>
           <tr><td className={label}>Return</td><td>15 Days</td></tr>

@@ -7,7 +7,7 @@ import { useId, useState } from "react";
 import { Brand } from "@/components/brand";
 import { ErrorBanner } from "@/components/ui";
 import { session } from "@/lib/api";
-import { onSubmit, useAction, useFreshStart } from "@/lib/hooks";
+import { onSubmit, useAction } from "@/lib/hooks";
 import { saveLocale, useLocale, useT } from "@/lib/locale";
 
 /** Taller fields than the in-app forms, as on the reference sign-in page. */
@@ -50,7 +50,6 @@ function LanguageSwitch() {
 
 export default function LoginPage() {
   const t = useT();
-  const freshStart = useFreshStart();
   const emailId = useId();
   const passwordId = useId();
   const [email, setEmail] = useState("");
@@ -63,7 +62,10 @@ export default function LoginPage() {
       await session.login(email.trim(), password);
       // Back to the page the person was on when the session ended (same site only).
       const next = new URLSearchParams(window.location.search).get("next") ?? "";
-      await freshStart(next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/overview");
+      // A full page load, not an in-app jump: nothing cached from before signing in (a refused
+      // profile, a redirect to this page) can send the person back here after one click.
+      window.location.assign(next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/overview");
+      await new Promise(() => {}); // keep the button busy until the new page opens
     });
 
   return (
@@ -89,12 +91,15 @@ export default function LoginPage() {
 
             <div className="flex flex-col gap-2">
               <label htmlFor={emailId} className="text-[15px] font-semibold">
-                {t("Email")}
+                {t("Username")}
               </label>
               <input
                 id={emailId}
-                type="email"
+                type="text"
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 autoFocus
                 required
                 value={email}
