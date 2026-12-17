@@ -655,7 +655,19 @@ export type Quotation = SalesHeader & {
   lines: SalesLine[];
 };
 
-export type InvoiceLine = SalesLine & { delivered_quantity?: string; returned_quantity?: string };
+/** One store a part of an invoice line was (or is to be) taken from: one per delivery note. */
+export type TakenFrom = {
+  warehouse: number;
+  warehouse_name: string;
+  warehouse_name_ar: string;
+  quantity: string;
+  delivery: number;
+  delivery_number: string;
+  delivery_date: string;
+  status: "draft" | "posted";
+};
+
+export type InvoiceLine = SalesLine & { delivered_quantity?: string; returned_quantity?: string; taken_from?: TakenFrom[] };
 
 export type Invoice = SalesHeader & {
   status: "draft" | "posted" | "partially_paid" | "paid" | "cancelled";

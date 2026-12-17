@@ -246,11 +246,11 @@ export function SalesLinesEditor({
 }
 
 /** Read-only lines of a posted sales document. */
-export function SalesLinesView({ lines, currency, extra, priceLabel = "Unit price", extraLabel = "Delivered" }: { lines: SalesLine[]; currency: string; extra?: (line: SalesLine) => React.ReactNode; priceLabel?: string; extraLabel?: string }) {
+export function SalesLinesView({ lines, currency, extra, under, priceLabel = "Unit price", extraLabel = "Delivered" }: { lines: SalesLine[]; currency: string; extra?: (line: SalesLine) => React.ReactNode; /** Shown under the product name, e.g. the stores a line was taken from. */ under?: (line: SalesLine) => React.ReactNode; priceLabel?: string; extraLabel?: string }) {
   const { t } = useWorkspace();
   const decimals = decimalsOf(currency);
   return (
-    <div className="overflow-hidden rounded-xl border border-line">
+    <div className="overflow-x-auto rounded-xl border border-line">
       <table className="w-full text-sm">
         <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide whitespace-nowrap text-ink-soft uppercase">
           <tr>
@@ -270,6 +270,7 @@ export function SalesLinesView({ lines, currency, extra, priceLabel = "Unit pric
                 <span className="font-mono text-xs text-ink-soft">{line.sku}</span> <span className="font-medium">{line.product_name}</span>
                 {line.description ? <span className="block text-xs text-ink-soft">{line.description}</span> : null}
                 {line.product_type === "service" ? <Badge>{t("Service")}</Badge> : null}
+                {under ? under(line) : null}
               </td>
               <td className="px-3 py-2.5 text-end tabular-nums">{qty(line.quantity)} {line.uom}</td>
               <td className="px-3 py-2.5 text-end tabular-nums">{formatAmount(line.unit_price, decimals)}</td>

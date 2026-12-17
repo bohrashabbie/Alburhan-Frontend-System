@@ -6,6 +6,17 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "store used": "مخزن",
+  "stores used": "مخازن",
+  "Taken from": "مأخوذ من",
+  "store": "مخزن",
+  "product": "منتج",
+  "products": "منتجات",
+  "pcs": "قطعة",
+  "Draft delivery": "تسليم مسودة",
+  "Not taken yet": "لم يؤخذ بعد",
+  "Not taken from a store yet": "لم يؤخذ من مخزن بعد",
+  "Make a delivery note to take these from a store.": "أنشئ إذن تسليم لأخذ هذه من مخزن.",
   "Current sale": "البيع الحالي",
   "Hold": "تعليق",
   "Last receipt": "آخر إيصال",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, Eye, FileText, Pencil, Trash2, Truck, Undo2, Wallet, XCircle } from "lucide-react";
+import { Banknote, Eye, FileText, Pencil, Trash2, Truck, Undo2, Wallet, Warehouse, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -15,7 +15,7 @@ import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { qty, useWarehouses } from "@/lib/inventory";
 import { decimalsOf, formatAmount } from "@/lib/money";
 import { DeliveryStatus, SalesStatus, today } from "@/lib/sales";
-import type { Currency, Customer, CustomerBalance, Invoice, Page, Receipt } from "@/lib/types";
+import type { Currency, Customer, CustomerBalance, Invoice, InvoiceLine, Page, Receipt, TakenFrom } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
@@ -157,13 +157,11 @@ function Viewer({ doc, onDone }: { doc: Invoice; onDone: () => void }) {
           {doc.reference ? <span>{t("Reference")}: <span className="text-ink">{doc.reference}</span></span> : null}
         </div>
         {doc.notes ? <p className="text-[15px]">{doc.notes}</p> : null}
+        <StoresTaken lines={doc.lines} />
         <SalesLinesView
           lines={doc.lines}
           currency={doc.currency}
-          extra={(line) => {
-            const invoiceLine = line as Invoice["lines"][number];
-            return invoiceLine.product_type === "stock" ? `${qty(invoiceLine.delivered_quantity ?? "0")} / ${qty(line.quantity)}` : "—";
-          }}
+          under={(line) => <TakenCell line={line as InvoiceLine} />}
         />
         <ErrorBanner error={action.error} />
         {open ? (
@@ -200,6 +198,111 @@ function Viewer({ doc, onDone }: { doc: Invoice; onDone: () => void }) {
         ) : null}
       </div>
     </Drawer>
+  );
+}
+
+/** What of a stock line has no store yet: sold, not delivered and not on a draft delivery note. */
+function notYetTaken(line: InvoiceLine) {
+  const placed = (line.taken_from ?? []).reduce((sum, row) => sum + Number(row.quantity), 0);
+  return Math.max(0, Number(line.quantity) - Number(line.returned_quantity ?? "0") - placed);
+}
+
+/** The line's stores, one under the other: "Main Warehouse · 7", with the delivery note number. */
+function TakenCell({ line }: { line: InvoiceLine }) {
+  const { name, t } = useWorkspace();
+  if (line.product_type !== "stock") return null;
+  const rows = line.taken_from ?? [];
+  const left = notYetTaken(line);
+  if (!rows.length && left <= 0) return null;
+  return (
+    <span className="mt-1.5 flex flex-wrap items-center gap-1">
+      {rows.map((row) => (
+        <span key={`${row.delivery}-${row.warehouse}`} title={`${row.delivery_number || t("Draft")} · ${row.delivery_date}`} className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${row.status === "posted" ? "bg-success-soft text-success" : "bg-warning-soft text-warning"}`}>
+          <Warehouse aria-hidden className="size-3.5" />
+          {name({ name: row.warehouse_name, name_ar: row.warehouse_name_ar })} · {qty(row.quantity)}
+        </span>
+      ))}
+      {left > 0 ? <span className="text-xs font-medium whitespace-nowrap text-ink-soft">{t("Not taken yet")} · {qty(String(left))}</span> : null}
+    </span>
+  );
+}
+
+/** Per store: which products of this invoice come from it, how many, and on which delivery note. */
+function StoresTaken({ lines }: { lines: InvoiceLine[] }) {
+  const { locale, name, t } = useWorkspace();
+  const stores = new Map<number, { name: string; items: { line: InvoiceLine; row: TakenFrom }[] }>();
+  for (const line of lines) {
+    for (const row of line.taken_from ?? []) {
+      const store = stores.get(row.warehouse) ?? { name: name({ name: row.warehouse_name, name_ar: row.warehouse_name_ar }), items: [] };
+      store.items.push({ line, row });
+      stores.set(row.warehouse, store);
+    }
+  }
+  const waiting = lines.filter((line) => line.product_type === "stock" && notYetTaken(line) > 0);
+  if (stores.size === 0 && waiting.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-base font-semibold">{t("Taken from stores")}</h3>
+        <span className="text-sm text-ink-soft">{stores.size} {t(stores.size === 1 ? "store used" : "stores used")}</span>
+      </div>
+      <div className="flex flex-col gap-3">
+        {[...stores.entries()].map(([id, store]) => {
+          const notes = new Map<number, TakenFrom>();
+          for (const { row } of store.items) notes.set(row.delivery, row);
+          const pieces = store.items.reduce((sum, { row }) => sum + Number(row.quantity), 0);
+          return (
+            <div key={id} className="overflow-hidden rounded-xl border border-line">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface-muted/50 px-4 py-2.5">
+                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"><Warehouse className="size-4.5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{store.name}</span>
+                  <span className="block text-xs text-ink-soft">{store.items.length} {t(store.items.length === 1 ? "product" : "products")} · {qty(String(pieces))} {t("pcs")}</span>
+                </span>
+                <span className="flex flex-wrap gap-1.5">
+                  {[...notes.values()].map((note) => (
+                    <span key={note.delivery} className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${note.status === "posted" ? "bg-success-soft text-success" : "bg-warning-soft text-warning"}`}>
+                      <Truck aria-hidden className="size-3.5" />
+                      <span className="font-mono">{note.delivery_number || t("Draft")}</span>
+                      <span className="font-normal opacity-80">· {note.status === "posted" ? `${t("Taken")} ${formatDate(note.delivery_date, locale)}` : t("Draft delivery")}</span>
+                    </span>
+                  ))}
+                </span>
+              </div>
+              <ul className="divide-y divide-line text-sm">
+                {store.items.map(({ line, row }) => (
+                  <li key={`${line.id}-${row.delivery}`} className="flex items-center gap-3 px-4 py-2">
+                    <span className="w-44 shrink-0 truncate font-mono text-xs text-ink-soft" title={line.sku}>{line.sku}</span>
+                    <span className="min-w-0 flex-1 font-medium">{line.product_name}</span>
+                    <span className="shrink-0 text-end font-semibold whitespace-nowrap tabular-nums">{qty(row.quantity)} {line.uom}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+        {waiting.length ? (
+          <div className="overflow-hidden rounded-xl border border-dashed border-line-strong">
+            <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">
+              <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-ink-soft"><Truck className="size-4.5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{t("Not taken from a store yet")}</span>
+                <span className="block text-xs text-ink-soft">{t("Make a delivery note to take these from a store.")}</span>
+              </span>
+            </div>
+            <ul className="divide-y divide-line text-sm">
+              {waiting.map((line) => (
+                <li key={line.id} className="flex items-center gap-3 px-4 py-2">
+                  <span className="w-44 shrink-0 truncate font-mono text-xs text-ink-soft" title={line.sku}>{line.sku}</span>
+                  <span className="min-w-0 flex-1 font-medium">{line.product_name}</span>
+                  <span className="shrink-0 text-end font-semibold whitespace-nowrap tabular-nums">{qty(String(notYetTaken(line)))} {line.uom}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
