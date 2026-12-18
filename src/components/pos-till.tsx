@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, CalendarDays, Clock, CreditCard, LayoutGrid, Link2, Maximize, Minus, Package, PauseCircle, Plus, Printer, ReceiptText, ScanBarcode, Search, ShoppingBag, Star, Store, Tag, Trash2, TrendingUp, Undo2, UserRound, Wallet, X } from "lucide-react";
+import { Banknote, Clock, CreditCard, LayoutGrid, Link2, Maximize, Minus, Package, PauseCircle, Plus, Printer, ReceiptText, ScanBarcode, Search, ShoppingBag, Star, Store, Tag, Trash2, TrendingUp, Undo2, UserRound, X } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useDeferredValue, useEffect, useRef, useState } from "react";
 
 import { CustomerPhone, CustomerPicker } from "@/components/customer-picker";
@@ -11,8 +11,8 @@ import { api, withQuery } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { useAction, useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount, fromMinor, toMinor } from "@/lib/money";
-import { CloseShiftForm, formatTime, lineTotals, OpenShiftForm, POS_METHODS, PrintButton, ReceiptLangToggle, ReceiptSlip, trimQty, useReceiptLang, useRegisters } from "@/lib/pos";
-import type { Customer, CustomerGroup, Page, PosCatalog, PosMethod, PosProduct, PosSale, Register, Shift, StoreStock } from "@/lib/types";
+import { formatTime, lineTotals, POS_METHODS, PrintButton, ReceiptLangToggle, ReceiptSlip, trimQty, useReceiptLang, useRegisters } from "@/lib/pos";
+import type { Customer, CustomerGroup, Page, PosCatalog, PosMethod, PosProduct, PosSale, Register, StoreStock } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 /** One product of the sale. The discount is for the whole sale; stores are chosen at the end. */
@@ -44,25 +44,39 @@ function TillNotice({ icon, title, description, action }: { icon: ReactNode; tit
   );
 }
 
-// --- Register + shift, then the till -------------------------------------------------------------
+// --- Showroom bar, then the till ------------------------------------------------------------------
+
+/** The till this computer last sold on, when the person can sell on more than one. */
+const TILL_KEY = "ab_till";
+type TodayFigures = { sales_count: number; sales_total: string; profit: string };
 
 /**
- * The till: register + shift bar, then the sale and the products side by side. On a computer it
- * fills the window exactly (`offset` is the height taken by whatever is above and below it), so
- * the pay buttons never leave the screen and only the two lists scroll. Used by the ERP's POS area
- * and the stand-alone POS website (/till).
+ * The till: a showroom bar with today's figures, then the sale and the products side by side. Staff
+ * never open, close or pick a register: the till of their branch is used and the first sale of the
+ * day opens its session on the server. On a computer it fills the window exactly (`offset` is the
+ * height taken by whatever is above and below it), so the pay buttons never leave the screen and
+ * only the two lists scroll. Used by the ERP's POS area and the stand-alone POS website (/till).
  */
 export function TillScreen({ offset = "6rem" }: { offset?: string }) {
-  const { can, isAdmin, company, locale, name, t } = useWorkspace();
-  const { registers, loading, error, refresh } = useRegisters();
-  const [choice, setChoice] = useState<number | null>(null);
-  const register = registers.find((item) => item.id === choice) ?? registers.find((item) => item.open_shift) ?? registers[0] ?? null;
-  const open = register?.open_shift ?? null;
-  const live = useResource<Shift>(open ? `/pos/shifts/${open.id}` : null);
-  const [opening, setOpening] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [info, setInfo] = useState<"register" | "today" | null>(null);
+  const { can, isAdmin, t } = useWorkspace();
+  const { registers, loading, error } = useRegisters();
+  const [choice, setChoice] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    const saved = Number(window.localStorage.getItem(TILL_KEY));
+    return Number.isFinite(saved) && saved > 0 ? saved : null;
+  });
+  const register = registers.find((item) => item.id === choice) ?? registers[0] ?? null;
+  const today = useResource<TodayFigures>(register ? `/pos/registers/${register.id}/today` : null);
+  const [showToday, setShowToday] = useState(false);
   const [receiptLang, setReceiptLang] = useReceiptLang();
+  const pick = (id: number) => {
+    setChoice(id);
+    try {
+      window.localStorage.setItem(TILL_KEY, String(id));
+    } catch {
+      // Private window: the choice lasts until the page closes.
+    }
+  };
 
   if (loading) return <Loading label={t("Loading…")} />;
   if (error) return <ErrorBanner error={error} />;
@@ -70,62 +84,23 @@ export function TillScreen({ offset = "6rem" }: { offset?: string }) {
     return (
       <TillNotice
         icon={<Store aria-hidden className="size-8" strokeWidth={1.6} />}
-        title={t("No registers in this branch yet.")}
-        description="Add a register under POS → Registers: it needs a warehouse, a price list, the cash and card journals and a walk-in customer."
-        action={can("pos.register.create") ? <ButtonLink href="/pos/registers">{t("Registers")}</ButtonLink> : undefined}
+        title={t("Selling isn't set up for this branch yet.")}
+        description={t("Ask the administrator to set up the till for this branch.")}
+        action={can("pos.register.create") ? <ButtonLink href="/pos/registers">{t("Set up the till")}</ButtonLink> : undefined}
       />
     );
   }
-  const shift = live.data ?? null;
 
   return (
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-var(--till-offset))] lg:min-h-[38rem]" style={{ "--till-offset": offset } as CSSProperties}>
-      <ShiftBar registers={registers} register={register} shift={shift} receiptLang={receiptLang} onReceiptLang={setReceiptLang} onPick={setChoice} onOpen={() => setOpening(true)} onClose={() => setClosing(true)} onInfo={setInfo} />
-      {!open ? (
-        <TillNotice
-          icon={<Clock aria-hidden className="size-8" strokeWidth={1.6} />}
-          title={t("No shift open")}
-          description={t("Open a shift on this register to start selling.")}
-          action={can("pos.shift.open") ? <Button className="h-12 px-6 text-base" onClick={() => setOpening(true)}>{t("Open shift")}</Button> : undefined}
-        />
-      ) : (
-        <Till key={register.id} register={register} shift={shift} receiptLang={receiptLang} onReceiptLang={setReceiptLang} onSold={() => live.mutate()} />
-      )}
-      {opening ? (
-        <Modal open onClose={() => setOpening(false)} title={`${t("Open shift")} · ${name(register)}`}>
-          <OpenShiftForm registers={registers} presetRegister={register} onDone={() => { setOpening(false); refresh(); }} onCancel={() => setOpening(false)} />
-        </Modal>
-      ) : null}
-      {closing && shift ? (
-        <Modal open onClose={() => setClosing(false)} title={`${t("Close shift")} · ${shift.number}`}>
-          <CloseShiftForm shift={shift} onDone={() => { setClosing(false); refresh(); }} onCancel={() => setClosing(false)} />
-        </Modal>
-      ) : null}
-      {info === "register" ? (
-        <Modal open onClose={() => setInfo(null)} title={t("Cash register details")}>
-          {shift ? (
-            <div className="flex flex-col gap-4">
-              <dl className="divide-y divide-line text-sm">
-                <div className="flex justify-between gap-4 py-2.5"><dt className="text-ink-soft">{t("Shift")}</dt><dd className="font-semibold">{shift.number}</dd></div>
-                <div className="flex justify-between gap-4 py-2.5"><dt className="text-ink-soft">{t("Opened")}</dt><dd>{formatTime(shift.opened_at, locale)} · {shift.opened_by_name}</dd></div>
-                <div className="flex justify-between gap-4 py-2.5"><dt className="text-ink-soft">{t("Sales count")}</dt><dd className="font-semibold tabular-nums">{shift.totals.sales_count}</dd></div>
-                <div className="flex justify-between gap-4 py-2.5"><dt className="text-ink-soft">{t("Net sales")}</dt><dd className="font-semibold tabular-nums">{formatMoney(shift.totals.net_total, company.currency, locale)}</dd></div>
-              </dl>
-              <div className="flex items-center justify-between gap-4 rounded-2xl bg-gold-soft px-4 py-3 text-gold-strong">
-                <span className="text-sm font-semibold">{t("Expected cash in drawer")}</span>
-                <span className="text-2xl font-bold tabular-nums">{formatMoney(shift.totals.expected_cash, company.currency, locale)}</span>
-              </div>
-              {can("pos.shift.close") ? <Button variant="secondary" className="h-12" onClick={() => { setInfo(null); setClosing(true); }}>{t("Close shift")}</Button> : null}
-            </div>
-          ) : <Loading label={t("Loading…")} />}
-        </Modal>
-      ) : null}
-      {info === "today" ? <TodayModal register={register} showProfit={isAdmin} onClose={() => setInfo(null)} /> : null}
+      <TillBar registers={registers} register={register} today={today.data ?? null} receiptLang={receiptLang} onReceiptLang={setReceiptLang} onPick={pick} onToday={() => setShowToday(true)} />
+      <Till key={register.id} register={register} receiptLang={receiptLang} onReceiptLang={setReceiptLang} onSold={() => today.mutate()} />
+      {showToday ? <TodayModal register={register} showProfit={isAdmin} onClose={() => setShowToday(false)} /> : null}
     </div>
   );
 }
 
-/** One figure of the shift; pressing it opens the details behind it. */
+/** One of today's figures; pressing it opens the day's summary. */
 function Stat({ icon, label, value, tone, className = "", onClick }: { icon: ReactNode; label: string; value: ReactNode; tone: string; className?: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={`h-12 shrink-0 items-center gap-2.5 rounded-xl px-3 text-start transition-[filter] hover:brightness-[0.96] ${tone} ${className}`}>
@@ -138,48 +113,33 @@ function Stat({ icon, label, value, tone, className = "", onClick }: { icon: Rea
   );
 }
 
-function ShiftBar({ registers, register, shift, receiptLang, onReceiptLang, onPick, onOpen, onClose, onInfo }: { registers: Register[]; register: Register; shift: Shift | null; receiptLang: ReceiptLang; onReceiptLang: (lang: ReceiptLang) => void; onPick: (id: number) => void; onOpen: () => void; onClose: () => void; onInfo: (what: "register" | "today") => void }) {
-  const { company, locale, can, name, t } = useWorkspace();
-  const money = (value: string) => formatMoney(value, company.currency, locale);
+function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPick, onToday }: { registers: Register[]; register: Register; today: TodayFigures | null; receiptLang: ReceiptLang; onReceiptLang: (lang: ReceiptLang) => void; onPick: (id: number) => void; onToday: () => void }) {
+  const { company, locale, name, t } = useWorkspace();
   return (
     <div className="@container shrink-0">
       <div className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2 text-sm whitespace-nowrap shadow-[0_1px_2px_rgb(22_26_38/0.04)]">
         <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-white"><Store className="size-5.5" strokeWidth={1.8} /></span>
         <span className="flex min-w-0 flex-col justify-center pe-1 leading-tight">
+          <span className="text-xs text-ink-soft">{t("Selling at")}</span>
           {registers.length > 1 ? (
-            <select aria-label={t("Register")} value={String(register.id)} onChange={(e) => onPick(Number(e.target.value))} className="-ms-1 h-6 max-w-[16rem] cursor-pointer truncate rounded-md bg-transparent pe-1 text-sm font-bold">
-              {registers.map((item) => <option key={item.id} value={item.id}>{item.code} · {name(item)}</option>)}
+            <select aria-label={t("Selling at")} value={String(register.id)} onChange={(e) => onPick(Number(e.target.value))} className="-ms-1 h-6 max-w-[18rem] cursor-pointer truncate rounded-md bg-transparent pe-1 text-sm font-bold">
+              {registers.map((item) => <option key={item.id} value={item.id}>{name(item)}</option>)}
             </select>
           ) : (
-            <span className="max-w-[16rem] truncate font-bold">{register.code} · {name(register)}</span>
-          )}
-          {shift ? (
-            <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-soft">
-              <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />
-              <span dir="ltr" className="truncate">{shift.number} · {formatTime(shift.opened_at, locale)} · {shift.opened_by_name}</span>
-            </span>
-          ) : (
-            <span className="flex items-center gap-1.5 text-xs text-ink-faint"><span aria-hidden className="size-2 rounded-full bg-ink-faint" />{t("No shift open")}</span>
+            <span className="max-w-[18rem] truncate font-bold">{name(register)}</span>
           )}
         </span>
-        {shift ? (
+        {today ? (
           <>
-            <Stat className="hidden @3xl:flex" tone="bg-surface-muted text-ink" icon={<ReceiptText aria-hidden className="size-4.5 text-ink-soft" />} label={t("Sales count")} value={shift.totals.sales_count} onClick={() => onInfo("today")} />
-            <Stat className="hidden @xl:flex" tone="bg-gold-soft text-gold-strong" icon={<TrendingUp aria-hidden className="size-4.5" />} label={t("Net sales")} value={money(shift.totals.net_total)} onClick={() => onInfo("today")} />
-            <Stat className="hidden @6xl:flex" tone="bg-surface-muted text-ink" icon={<Wallet aria-hidden className="size-4.5 text-ink-soft" />} label={t("Expected cash in drawer")} value={money(shift.totals.expected_cash)} onClick={() => onInfo("register")} />
+            <Stat className="hidden @2xl:flex" tone="bg-surface-muted text-ink" icon={<ReceiptText aria-hidden className="size-4.5 text-ink-soft" />} label={t("Sales today")} value={today.sales_count} onClick={onToday} />
+            <Stat className="hidden @lg:flex" tone="bg-gold-soft text-gold-strong" icon={<TrendingUp aria-hidden className="size-4.5" />} label={t("Today's sale")} value={formatMoney(today.sales_total, company.currency, locale)} onClick={onToday} />
           </>
         ) : null}
         <span className="flex-1" />
-        {shift ? (
-          <button type="button" onClick={() => onInfo("today")} className="hidden h-12 shrink-0 items-center gap-2 rounded-xl px-3 font-semibold text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink @7xl:flex">
-            <CalendarDays aria-hidden className="size-4.5" />{t("Today's sale")}
-          </button>
-        ) : null}
-        <span title={t("Receipt language")} className="hidden @4xl:inline-flex"><ReceiptLangToggle compact lang={receiptLang} onChange={onReceiptLang} /></span>
+        <span title={t("Receipt language")} className="hidden @3xl:inline-flex"><ReceiptLangToggle compact lang={receiptLang} onChange={onReceiptLang} /></span>
         <button type="button" title={t("Full screen")} aria-label={t("Full screen")} onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())} className="hidden size-10 shrink-0 items-center justify-center rounded-xl border border-line-strong text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink @lg:flex">
           <Maximize aria-hidden className="size-4.5" />
         </button>
-        {shift ? (can("pos.shift.close") ? <Button variant="secondary" className="h-10 shrink-0 py-0" onClick={onClose}>{t("Close shift")}</Button> : null) : can("pos.shift.open") ? <Button className="h-10 shrink-0 py-0" onClick={onOpen}>{t("Open shift")}</Button> : null}
       </div>
     </div>
   );
@@ -239,7 +199,7 @@ function Thumb({ product, className, icon = "size-8" }: { product: PosProduct; c
   );
 }
 
-function Till({ register, shift, receiptLang, onReceiptLang, onSold }: { register: Register; shift: Shift | null; receiptLang: ReceiptLang; onReceiptLang: (lang: ReceiptLang) => void; onSold: () => void }) {
+function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Register; receiptLang: ReceiptLang; onReceiptLang: (lang: ReceiptLang) => void; onSold: () => void }) {
   const { company, locale, name, can, isAdmin, t } = useWorkspace();
   const decimals = decimalsOf(company.currency);
   const [search, setSearch] = useState("");
@@ -564,7 +524,7 @@ function Till({ register, shift, receiptLang, onReceiptLang, onSold }: { registe
           onCancel={() => setPaying(null)}
           onSubmit={async (details) => {
             const sale = await api.post<PosSale>("/pos/sales/checkout", {
-              shift: shift?.id ?? register.open_shift?.id,
+              register: register.id,
               customer: customer?.id ?? null,
               reference,
               sample,

@@ -33,8 +33,7 @@ function SaleDrawer({ sale: initial, onDone }: { sale: PosSale; onDone: () => vo
       <div className="profile-section flex flex-col gap-5 pb-8">
         <Facts
           items={[
-            [t("Register"), `${sale.register_code} · ${sale.register_name}`],
-            [t("Shift"), sale.shift_number],
+            [t("Showroom"), sale.register_name],
             [t("Cashier"), sale.cashier ?? "—"],
             [t("Date"), `${formatDate(sale.date, locale)} ${formatTime(sale.created_at, locale)}`],
           ]}
@@ -88,7 +87,7 @@ function SaleDrawer({ sale: initial, onDone }: { sale: PosSale; onDone: () => vo
               </section>
             ) : (
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
-                <p className="text-sm text-ink-soft">{sale.shift_status === "closed" ? t("The shift is closed. To take goods back, issue a credit note under Sales.") : null}</p>
+                <p className="text-sm text-ink-soft">{sale.shift_status === "closed" ? t("To take these goods back now, issue a credit note under Sales.") : null}</p>
                 <span className="flex gap-2"><ReceiptLangToggle lang={receiptLang} onChange={setReceiptLang} /><PrintButton className="h-12" /></span>
               </section>
             )}
@@ -134,7 +133,7 @@ export default function PosSalesPage() {
       columns={[
         { label: "Receipt", render: (row) => <span className="font-medium">{row.number}</span> },
         { label: "Time", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)} {formatTime(row.created_at, locale)}</span> },
-        { label: "Register", render: (row) => row.register_name },
+        { label: "Showroom", render: (row) => row.register_name },
         { label: "Customer", render: (row) => row.customer_name },
         { label: "Items", align: "end", render: (row) => row.lines.length },
         { label: "Total", align: "end", render: (row) => <span className="font-medium">{money(row.total)}</span> },

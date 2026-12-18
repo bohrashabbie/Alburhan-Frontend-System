@@ -36,7 +36,6 @@ export default function OverviewPage() {
     [t("Active projects"), String(d.projects.active), `${money(d.projects.contract_value)} ${t("contracted")}`, "/projects/list"],
     [t("Jobs today"), String(d.jobs_today), t("installation"), "/installation/schedule"],
     [t("Open purchase orders"), String(d.purchase_orders.open), money(d.purchase_orders.value), "/purchasing/orders"],
-    [t("Open POS shifts"), String(d.open_shifts), t("registers selling now"), "/pos/shifts"],
   ];
 
   return (
