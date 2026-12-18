@@ -41,8 +41,8 @@ export default function RegistersPage() {
 
   return (
     <ResourcePage<Register>
-      title="Registers"
-      description="A register is a till at a showroom: it sells from one warehouse at one price list, and puts cash and card money into the right journals."
+      title="Till setup"
+      description="Each showroom's till: the store it sells from, its price list, and the journals cash and card money go into."
       endpoint="/pos/registers"
       permission="pos.register"
       noun="register"

@@ -16,13 +16,12 @@ const AREAS: Record<Area, SectionGroup[]> = {
       title: "Records",
       links: [
         { href: "/pos/sales", label: "Sales", permission: "pos.sale.view" },
-        { href: "/pos/shifts", label: "Shifts", permission: "pos.register.update" },
       ],
     },
     {
       title: "Setup",
       links: [
-        { href: "/pos/registers", label: "Registers", permission: "pos.register.update" },
+        { href: "/pos/registers", label: "Till setup", permission: "pos.register.update" },
       ],
     },
   ],
