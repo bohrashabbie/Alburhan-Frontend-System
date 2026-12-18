@@ -1632,7 +1632,7 @@ export type CustomerGroup = Audited & { id: number; company: number; name: strin
 
 export type LegacyDocument = { id: number; kind: string; number: string; date: string | null; party: string; warehouse: string; status: string; payment_status: string; total: string | null; paid: string | null; due: string | null; details: Record<string, string | number | null | (string | number | null)[][]> };
 
-export type LegacyDocuments = { kinds: { kind: string; label: string; count: number }[]; count: number; total: string; paid: string; due: string; page: number; pages: number; results: LegacyDocument[] };
+export type LegacyDocuments = { kinds: { kind: string; label: string; count: number }[]; warehouses: { name: string; count: number }[]; count: number; total: string; paid: string; due: string; page: number; pages: number; results: LegacyDocument[] };
 
 export type Coupon = { id: number; company: number; code: string; discount_percent: string; valid_until: string | null; max_uses: number | null; used_count: number; is_active: boolean };
 

@@ -6,6 +6,10 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Type the price": "اكتب السعر",
+  "Type the price of the highlighted products to continue.": "اكتب سعر الأصناف المظللة للمتابعة.",
+  "Old system sales": "مبيعات النظام القديم",
+  "Sales made in the old system, before the move. Open one to see its products and payment.": "المبيعات التي تمت في النظام القديم قبل الانتقال. افتح أي فاتورة لعرض أصنافها والدفع.",
   "Till setup": "إعداد نقاط البيع",
   "Each showroom's till: the store it sells from, its price list, and the journals cash and card money go into.": "نقطة البيع لكل معرض: المخزن الذي تبيع منه، وقائمة الأسعار، واليوميات التي تدخل فيها المبالغ النقدية والبطاقات.",
   "Showroom": "المعرض",

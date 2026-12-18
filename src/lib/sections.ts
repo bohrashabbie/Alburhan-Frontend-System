@@ -16,6 +16,7 @@ const AREAS: Record<Area, SectionGroup[]> = {
       title: "Records",
       links: [
         { href: "/pos/sales", label: "Sales", permission: "pos.sale.view" },
+        { href: "/pos/old-sales", label: "Old system sales", permission: "reports.legacy.view" },
       ],
     },
     {

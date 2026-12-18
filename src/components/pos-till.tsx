@@ -16,7 +16,9 @@ import type { Customer, CustomerGroup, Page, PosCatalog, PosMethod, PosProduct, 
 import { useWorkspace } from "@/lib/workspace";
 
 /** One product of the sale. The discount is for the whole sale; stores are chosen at the end. */
-type CartLine = { product: PosProduct; quantity: string };
+/** `price` is what the salesperson typed; without it the listed price is used. */
+type CartLine = { product: PosProduct; quantity: string; price?: string };
+const priceOf = (line: CartLine) => line.price ?? line.product.price;
 type OrderDiscount = { mode: "percent" | "amount"; value: string };
 
 /** A sale put aside to serve the next customer, kept on this computer until it is taken up again. */
@@ -156,7 +158,7 @@ const round = (value: bigint, divisor: bigint) => (value + divisor / 2n) / divis
 /** What the sale comes to: the discount is for the whole sale and is spread over the lines. */
 function figure(cart: CartLine[], discount: OrderDiscount, shipping: string, taxRate: string, decimals: number, sample: boolean) {
   const rate = toMinor(taxRate || "0", 2);
-  const gross = cart.map((line) => lineTotals(line.product.price, line.quantity, "0", "0", decimals).net);
+  const gross = cart.map((line) => lineTotals(priceOf(line) || "0", line.quantity, "0", "0", decimals).net);
   const grossTotal = gross.reduce((sum, value) => sum + value, 0n);
   let off = 0n;
   if (sample) off = grossTotal;
@@ -254,7 +256,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
   const resume = (index: number) => {
     const sale = held[index];
     saveHeld(cart.length ? [{ at: new Date().toISOString(), cart, customer }, ...held.filter((_, i) => i !== index)] : held.filter((_, i) => i !== index));
-    setCart(sale.cart.map((line) => ({ product: line.product, quantity: line.quantity })));
+    setCart(sale.cart.map((line) => ({ product: line.product, quantity: line.quantity, price: line.price })));
     setCustomer(sale.customer);
     setPanel(null);
   };
@@ -269,6 +271,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
       return lines.map((line) => (line === existing ? { ...line, quantity: String(Number(line.quantity || "0") + 1) } : line));
     });
   const setQuantity = (product: PosProduct, quantity: string) => setCart((lines) => lines.map((line) => (line.product.id === product.id ? { ...line, quantity } : line)));
+  const setPrice = (product: PosProduct, price: string) => setCart((lines) => lines.map((line) => (line.product.id === product.id ? { ...line, price: price.replace(/[^\d.]/g, "") } : line)));
   const remove = (product: PosProduct) => setCart((lines) => lines.filter((line) => line.product.id !== product.id));
   const step = (line: CartLine, delta: number) => {
     const next = Number(line.quantity || "0") + delta;
@@ -290,7 +293,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
 
   const figures = figure(cart, discount, shipping, taxRate, decimals, sample);
   const itemCount = cart.reduce((sum, line) => sum + Number(line.quantity || "0"), 0);
-  const canPay = cart.length > 0 && cart.every((line) => Number(line.quantity) > 0);
+  const canPay = cart.length > 0 && cart.every((line) => Number(line.quantity) > 0 && (sample || Number(priceOf(line)) > 0));
 
   const finished = (sale: PosSale) => {
     setDone(sale);
@@ -366,7 +369,11 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
-                          <span className="truncate tabular-nums">{line.product.sku !== title ? <span className="font-mono">{line.product.sku} · </span> : null}{formatAmount(line.product.price, decimals)} / {line.product.uom}</span>
+                          {line.product.sku !== title ? <span className="truncate font-mono">{line.product.sku}</span> : null}
+                          <span className="flex shrink-0 items-center gap-1">
+                            <input aria-label={`${t("Price")} ${title}`} title={t("Price")} inputMode="decimal" value={priceOf(line)} onChange={(e) => setPrice(line.product, e.target.value)} onFocus={(e) => e.target.select()} placeholder={t("Price")} className={`h-8 w-20 rounded-lg border bg-surface px-2 text-end text-sm font-semibold text-ink tabular-nums ${Number(priceOf(line)) > 0 ? "border-line-strong" : "border-warning bg-warning-soft/40"}`} />
+                            <span>/ {line.product.uom}</span>
+                          </span>
                           {short ? <span title={t("choose other stores when you finalize")} className="rounded bg-warning-soft px-1.5 py-0.5 font-semibold whitespace-nowrap text-warning">{t("Only")} {trimQty(line.product.stock ?? "0")} {t("here")}</span> : null}
                         </span>
                         <span className="flex shrink-0 items-center rounded-full bg-surface-muted p-0.5">
@@ -416,6 +423,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
               <span className="text-sm font-semibold text-white/70">{company.currency}</span>
             </span>
           </div>
+          {!sample && cart.some((line) => !(Number(priceOf(line)) > 0)) ? <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm font-semibold text-warning">{t("Type the price of the highlighted products to continue.")}</p> : null}
           <div className="grid grid-cols-3 gap-2">
             {(["cash", "knet", "link"] as const).map((method) => {
               const Icon = PAY_ICON[method];
@@ -501,7 +509,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
                       <span className="line-clamp-2 min-h-10 text-[13px] leading-5 font-semibold">{title}</span>
                       <span className="truncate font-mono text-xs text-ink-faint">{product.sku !== title ? product.sku : " "}</span>
                       <span className="mt-1 flex items-center justify-between gap-1">
-                        <span className="text-base font-bold text-accent tabular-nums">{formatAmount(product.price, decimals)}</span>
+                        {Number(product.price) > 0 ? <span className="text-base font-bold text-accent tabular-nums">{formatAmount(product.price, decimals)}</span> : <span className="text-xs font-semibold text-warning">{t("Type the price")}</span>}
                         <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-accent-soft text-accent transition-colors group-hover:bg-accent group-hover:text-white"><Plus className="size-4" /></span>
                       </span>
                     </span>
@@ -532,6 +540,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
               lines: cart.map((line, index) => ({
                 product: line.product.id,
                 quantity: line.quantity || "1",
+                unit_price: priceOf(line) || "0",
                 ...(sample ? {} : { discount_amount: fromMinor(figures.offs[index], decimals) }),
                 sources: details.sources[line.product.id] ?? [],
               })),

@@ -68,6 +68,7 @@ export const MENU: MenuGroup[] = [
     links: [
       { href: "/pos/till", label: "Sell", permission: "pos.sale.create" },
       { href: "/pos/sales", label: "POS sales", permission: "pos.sale.view" },
+      { href: "/pos/old-sales", label: "Old system sales", permission: "reports.legacy.view" },
       { href: "/pos/registers", label: "Till setup", permission: "pos.register.update" },
     ],
   },
