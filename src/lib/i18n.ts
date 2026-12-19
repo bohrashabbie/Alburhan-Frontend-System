@@ -6,6 +6,15 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Export to Excel": "تصدير إلى إكسل",
+  "Quantity in": "الكمية في",
+  "Sort by": "ترتيب حسب",
+  "Quantity, most first": "الكمية، الأكثر أولاً",
+  "Quantity, least first": "الكمية، الأقل أولاً",
+  "Price, highest first": "السعر، الأعلى أولاً",
+  "Price, lowest first": "السعر، الأقل أولاً",
+  "Stock worth (price / cost)": "قيمة المخزون (السعر / التكلفة)",
+  "Stock worth": "قيمة المخزون",
   "Type the price": "اكتب السعر",
   "Type the price of the highlighted products to continue.": "اكتب سعر الأصناف المظللة للمتابعة.",
   "Old system sales": "مبيعات النظام القديم",

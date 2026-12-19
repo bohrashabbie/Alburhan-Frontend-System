@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Download, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useSWRConfig } from "swr";
@@ -8,7 +8,10 @@ import { useSWRConfig } from "swr";
 import { FamilyPicker, useFamilies } from "@/components/family-picker";
 import { PhotoPicker, PhotoThumb, PhotoUpload } from "@/components/photo-upload";
 import { ActiveBadge, ResourcePage } from "@/components/resource-page";
-import { api, upload } from "@/lib/api";
+import { api, downloadFile, upload } from "@/lib/api";
+import { useAction } from "@/lib/hooks";
+import { decimalsOf, formatAmount } from "@/lib/money";
+import { trimQty } from "@/lib/pos";
 import { useResource } from "@/lib/hooks";
 import type { Brand, Page, Product, Unit, Warehouse } from "@/lib/types";
 import { ImportCsv } from "@/components/import-csv";
@@ -53,7 +56,15 @@ const text = (value: string | number | null | undefined) =>
   value === null || value === undefined ? "" : String(value);
 
 export default function ProductsPage() {
-  const { can, company, name, t } = useWorkspace();
+  const { can, company, isAdmin, name, t } = useWorkspace();
+  const exporting = useAction();
+  const decimals = decimalsOf(company.currency);
+  const seesCost = isAdmin || can("accounting.report.view");
+  const amount = (value: string | null | undefined) => (value === null || value === undefined ? <span className="text-ink-faint">—</span> : formatAmount(value, decimals));
+  const worth = (quantity: string | null | undefined, each: string | null | undefined) => (quantity === null || quantity === undefined || each === null || each === undefined ? null : formatAmount(String(Number(quantity) * Number(each)), decimals));
+  const canStores = can("organization.warehouse.view");
+  const allStores = useResource<Page<Warehouse>>(canStores ? `/organization/warehouses?company=${company.id}&is_active=true&page_size=100` : null);
+  const storeOptions = (allStores.data?.results ?? []).filter((store) => store.warehouse_type !== "transit").map((store) => [String(store.id), name(store)] as [string, string]);
   const { mutate } = useSWRConfig();
   const families = useFamilies();
   const refresh = () => mutate((key) => typeof key === "string" && key.startsWith("/catalog/products"));
@@ -116,7 +127,11 @@ export default function ProductsPage() {
 
   return (
     <ResourcePage<Product>
-      headerActions={can("catalog.product.create") ? <ImportCsv endpoint={`/catalog/products/import/?company=${company.id}`} refresh="/catalog/products" columns={["sku", "name", "category", "name_ar", "brand", "unit", "barcode", "model_code", "rack_no", "price"]} sample={["MS-DL-R01-18W", "Round LED downlight 18W", "Downlights", "", "MS Lighting", "PCS", "", "MS-DL-R01", "A-12", "6.750"]} note="Products are matched by their code (sku): new codes are added, existing ones updated. A category or brand that doesn't exist yet is created. Price goes into the default price list." /> : undefined}
+      query={{ company: company.id }}
+      headerActions={<>
+        <button type="button" disabled={exporting.pending} onClick={() => exporting.run(() => downloadFile(`/catalog/products/export?company=${company.id}`, "products.csv"))} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-muted disabled:opacity-60"><Download aria-hidden className="size-4" />{t("Export to Excel")}</button>
+        {can("catalog.product.create") ? <ImportCsv endpoint={`/catalog/products/import/?company=${company.id}`} refresh="/catalog/products" columns={["sku", "name", "category", "name_ar", "brand", "unit", "barcode", "model_code", "rack_no", "price"]} sample={["MS-DL-R01-18W", "Round LED downlight 18W", "Downlights", "", "MS Lighting", "PCS", "", "MS-DL-R01", "A-12", "6.750"]} note="Products are matched by their code (sku): new codes are added, existing ones updated. A category or brand that doesn't exist yet is created. Price goes into the default price list." /> : null}
+      </>}
       title="Products"
       description="Every item the group sells, with its lighting specification. Shared by all companies; prices are set per company in price lists."
       endpoint="/catalog/products"
@@ -127,6 +142,8 @@ export default function ProductsPage() {
         { name: "category", label: "Category", options: categoryOptions },
         { name: "brand", label: "Brand", options: brandOptions },
         { name: "product_type", label: "Type", options: TYPES },
+        ...(storeOptions.length ? [{ name: "warehouse", label: "Quantity in", options: storeOptions }] : []),
+        { name: "ordering", label: "Sort by", options: [["-stock_quantity", t("Quantity, most first")], ["stock_quantity", t("Quantity, least first")], ["-list_price", t("Price, highest first")], ["list_price", t("Price, lowest first")], ["name", t("Name")]] as [string, string][] },
       ]}
       columns={[
         {
@@ -142,9 +159,28 @@ export default function ProductsPage() {
             </span>
           ),
         },
-        { label: "Category", render: (row) => row.category_name },
         { label: "Brand", render: (row) => row.brand_name ?? "—" },
+        { label: "Category", render: (row) => row.category_name },
+        {
+          label: "Quantity",
+          render: (row) => row.product_type !== "stock" || row.stock_quantity === null || row.stock_quantity === undefined ? <span className="text-ink-faint">—</span> : (
+            <span className="block min-w-28">
+              <span className={`text-base font-bold tabular-nums ${Number(row.stock_quantity) > 0 ? "text-ink" : Number(row.stock_quantity) < 0 ? "text-danger" : "text-ink-faint"}`}>{trimQty(row.stock_quantity)}</span>
+              {(row.stock_stores ?? []).length > 1 ? (row.stock_stores ?? []).map((store) => (
+                <span key={store.name} className="flex justify-between gap-3 text-xs text-ink-soft"><span className="truncate">{store.name}</span><span className="tabular-nums">{trimQty(store.quantity)}</span></span>
+              )) : (row.stock_stores ?? []).length === 1 ? <span className="block text-xs text-ink-soft">{row.stock_stores?.[0].name}</span> : null}
+            </span>
+          ),
+        },
         { label: "Unit", render: (row) => row.uom_code },
+        { label: "Price", render: (row) => <span className="font-semibold tabular-nums">{Number(row.list_price) > 0 ? amount(row.list_price) : <span className="text-ink-faint">—</span>}</span> },
+        ...(seesCost ? [{ label: "Cost", render: (row: Product) => <span className="tabular-nums">{amount(row.average_cost)}</span> }] : []),
+        {
+          label: seesCost ? "Stock worth (price / cost)" : "Stock worth",
+          render: (row) => row.product_type !== "stock" ? <span className="text-ink-faint">—</span> : (
+            <span className="tabular-nums whitespace-nowrap">{worth(row.stock_quantity, row.list_price ?? "0") ?? "—"}{seesCost ? <span className="text-ink-soft"> / {worth(row.stock_quantity, row.average_cost ?? "0") ?? "—"}</span> : null}</span>
+          ),
+        },
         { label: "Status", render: (row) => <ActiveBadge active={row.is_active} /> },
       ]}
       fields={[

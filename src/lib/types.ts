@@ -179,6 +179,11 @@ export type Unit = Audited &
 export type Product = Audited &
   Named & {
     id: number;
+    /** On the list, for the chosen company: sellable stock, default price, average cost. */
+    stock_quantity?: string | null;
+    list_price?: string | null;
+    average_cost?: string | null;
+    stock_stores?: { name: string; quantity: string }[];
     mounting: string;
     cover: string;
     rack_no: string;
