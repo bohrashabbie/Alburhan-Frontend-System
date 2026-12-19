@@ -5,6 +5,7 @@ import { type CSSProperties, type KeyboardEvent, type ReactNode, useDeferredValu
 
 import { CustomerPhone, CustomerPicker } from "@/components/customer-picker";
 import { PhoneField } from "@/components/phone-field";
+import { LegacyDetails } from "@/components/previous-system";
 import type { ReceiptLang } from "@/components/print-parts";
 import { Button, ButtonLink, ErrorBanner, IconButton, Loading, Modal, SelectField, TextField } from "@/components/ui";
 import { api, withQuery } from "@/lib/api";
@@ -12,7 +13,7 @@ import { formatMoney } from "@/lib/format";
 import { useAction, useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount, fromMinor, toMinor } from "@/lib/money";
 import { formatTime, lineTotals, POS_METHODS, PrintButton, ReceiptLangToggle, ReceiptSlip, trimQty, useReceiptLang, useRegisters } from "@/lib/pos";
-import type { Customer, CustomerGroup, Page, PosCatalog, PosMethod, PosProduct, PosSale, Register, StoreStock } from "@/lib/types";
+import type { Customer, CustomerGroup, LegacyDocument, Page, PosCatalog, PosMethod, PosProduct, PosSale, Register, StoreStock } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 /** One product of the sale. The discount is for the whole sale; stores are chosen at the end. */
@@ -883,6 +884,14 @@ function SalesLookup({ register, replace, onClose, onShow }: { register: Registe
   const deferred = useDeferredValue(term);
   const sales = useResource<Page<PosSale>>(withQuery("/pos/sales", { company: company.id, register: deferred.trim() ? undefined : register.id, search: deferred.trim(), page_size: 15 }));
   const rows = sales.data?.results ?? [];
+  // A search also looks through the previous system's invoices.
+  type OldRow = { source?: string; id: number; number: string; date: string | null; customer_name: string; customer_phone?: string; branch_name: string; sale_status?: string; total: string; amount_paid: string; amount_due: string; details?: LegacyDocument["details"] };
+  const older = useResource<Page<OldRow>>(deferred.trim() && can("sales.invoice.view") ? withQuery("/sales/invoices/all", { company: company.id, search: deferred.trim(), page_size: 30 }) : null);
+  const oldRows = (older.data?.results ?? []).filter((row) => row.source === "old");
+  const [oldOpen, setOldOpen] = useState<OldRow | null>(null);
+  if (oldOpen) {
+    return <LegacyDetails doc={{ id: -oldOpen.id, kind: "sale", number: oldOpen.number, date: oldOpen.date, party: oldOpen.customer_name, phone: oldOpen.customer_phone ?? "", warehouse: oldOpen.branch_name, status: oldOpen.sale_status ?? "", payment_status: "", total: oldOpen.total, paid: oldOpen.amount_paid, due: oldOpen.amount_due, details: oldOpen.details ?? {} }} onClose={() => setOldOpen(null)} />;
+  }
   return (
     <Modal open wide onClose={onClose} title={t(replace ? "Replace" : "Recent sales")}>
       <div className="flex flex-col gap-3">
@@ -892,7 +901,7 @@ function SalesLookup({ register, replace, onClose, onShow }: { register: Registe
           <input type="search" autoFocus value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t("Invoice number, customer name or phone")} aria-label={t("Search Invoice")} className="h-12 w-full rounded-lg border border-line-strong bg-surface ps-11 pe-4 text-base" />
         </div>
         <ErrorBanner error={sales.error} />
-        {!sales.data ? <Loading label={t("Loading…")} /> : rows.length === 0 ? <p className="py-6 text-center text-sm text-ink-soft">{t("No sales found.")}</p> : (
+        {!sales.data ? <Loading label={t("Loading…")} /> : rows.length === 0 ? (oldRows.length ? null : <p className="py-6 text-center text-sm text-ink-soft">{t("No sales found.")}</p>) : (
           <ul className="max-h-[55vh] divide-y divide-line overflow-y-auto">
             {rows.map((sale) => (
               <li key={sale.id} className="flex flex-wrap items-center gap-3 py-2.5">
@@ -907,6 +916,24 @@ function SalesLookup({ register, replace, onClose, onShow }: { register: Registe
             ))}
           </ul>
         )}
+        {oldRows.length ? (
+          <ul className="max-h-[40vh] divide-y divide-line overflow-y-auto border-t border-line">
+            {oldRows.map((row) => (
+              <li key={row.id}>
+                <button type="button" onClick={() => setOldOpen(row)} className="flex w-full flex-wrap items-center gap-3 py-2.5 text-start hover:bg-surface-muted/60">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{row.number}</span>
+                    <span className="block truncate text-xs text-ink-soft">{row.date} · {row.customer_name}{row.customer_phone && row.customer_phone !== row.customer_name ? ` · ${row.customer_phone}` : ""} · {row.branch_name}</span>
+                  </span>
+                  <span className="text-end">
+                    <span className="block font-bold tabular-nums">{formatMoney(row.total, company.currency, locale)}</span>
+                    {Number(row.amount_due) > 0 ? <span className="block text-xs font-semibold text-warning tabular-nums">{t("Due")} {formatMoney(row.amount_due, company.currency, locale)}</span> : null}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </Modal>
   );

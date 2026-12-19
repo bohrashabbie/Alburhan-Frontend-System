@@ -16,7 +16,6 @@ const AREAS: Record<Area, SectionGroup[]> = {
       title: "Records",
       links: [
         { href: "/pos/sales", label: "Sales", permission: "pos.sale.view" },
-        { href: "/pos/old-sales", label: "Old system sales", permission: "reports.legacy.view" },
       ],
     },
     {
@@ -32,7 +31,6 @@ const AREAS: Record<Area, SectionGroup[]> = {
       links: [
         { href: "/sales/quotations", label: "Quotations", permission: "sales.quotation.view" },
         { href: "/sales/invoices", label: "Invoices", permission: "sales.invoice.view" },
-        { href: "/sales/old-invoices", label: "Old system invoices", permission: "reports.legacy.view" },
         { href: "/sales/proforma", label: "Dummy invoice", permission: "sales.quotation.view" },
         { href: "/sales/deliveries", label: "Delivery notes", permission: "sales.delivery.view" },
         { href: "/sales/delivery-schedule", label: "Delivery schedule", permission: "sales.delivery.view" },

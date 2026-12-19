@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Badge, Button, EmptyState, ErrorBanner, Loading, Modal, PageHeader, SearchField, SelectField, TextField } from "@/components/ui";
 import { withQuery } from "@/lib/api";
@@ -11,6 +11,43 @@ import type { LegacyDocument, LegacyDocuments } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 const label = (key: string) => key.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
+
+/** One document of the previous system: its facts, payments and product lines. */
+export function LegacyDetails({ doc: open, onClose, children }: { doc: LegacyDocument | null; onClose: () => void; children?: ReactNode }) {
+  const { company, locale, t } = useWorkspace();
+  const decimals = decimalsOf(company.currency);
+  return (
+    <Modal open={open !== null} onClose={onClose} title={open ? `${open.number || t("Document")}` : ""}>
+        {open ? (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+            {([["Date", open.date ? formatDate(open.date, locale) : ""], ["Customer / supplier", open.party], ["Phone", open.phone], ["Warehouse", open.warehouse], ["Status", open.status], ["Payment status", open.payment_status], ["Total", open.total], ["Paid", open.paid], ["Due", open.due]] as [string, string | null][])
+              .filter(([, value]) => value)
+              .map(([name, value]) => (<div key={name} className="contents"><dt className="text-ink-soft">{t(name)}</dt><dd className="font-medium break-words">{value}</dd></div>))}
+            {Object.entries(open.details).filter(([, value]) => value !== "" && value !== null && !Array.isArray(value)).map(([name, value]) => (
+              <div key={name} className="contents"><dt className="text-ink-soft">{label(name)}</dt><dd className="break-words whitespace-pre-wrap">{String(value)}</dd></div>
+            ))}
+          </dl>
+        ) : null}
+        {open && Array.isArray(open.details.lines) ? (
+          <div className="mt-5 overflow-x-auto rounded-xl border border-line">
+            <table className="w-full text-sm">
+              <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
+                <tr><th className="px-3 py-2 text-start font-medium">{t("Product")}</th><th className="px-3 py-2 text-end font-medium">{t("Quantity")}</th><th className="px-3 py-2 text-end font-medium">{t("Discount")}</th><th className="px-3 py-2 text-end font-medium">{t("Subtotal")}</th></tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {open.details.lines.map((line, index) => (
+                  <tr key={index}><td className="px-3 py-2">{String(line[0] ?? "")}</td><td className="px-3 py-2 text-end tabular-nums">{String(line[1] ?? "")} {String(line[2] ?? "")}</td><td className="px-3 py-2 text-end tabular-nums">{Number(line[3]) ? String(line[3]) : "—"}</td><td className="px-3 py-2 text-end font-medium tabular-nums">{formatAmount(String(line[4] ?? 0), decimals)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : open && ["sale", "purchase", "quotation", "sale_return"].includes(open.kind) ? (
+          <p className="mt-4 text-sm text-ink-soft">{t("The product lines of this document have not been brought over yet.")}</p>
+        ) : null}
+        {children}
+      </Modal>
+  );
+}
 
 /** Documents made in the previous system: history to look up, outside the live books. */
 export function PreviousSystem({ only }: { only?: "sale" }) {
@@ -106,34 +143,7 @@ export function PreviousSystem({ only }: { only?: "sale" }) {
           ) : null}
         </>
       )}
-      <Modal open={open !== null} onClose={() => setOpen(null)} title={open ? `${open.number || t("Document")}` : ""}>
-        {open ? (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-            {([["Date", open.date ? formatDate(open.date, locale) : ""], ["Customer / supplier", open.party], ["Phone", open.phone], ["Warehouse", open.warehouse], ["Status", open.status], ["Payment status", open.payment_status], ["Total", open.total], ["Paid", open.paid], ["Due", open.due]] as [string, string | null][])
-              .filter(([, value]) => value)
-              .map(([name, value]) => (<div key={name} className="contents"><dt className="text-ink-soft">{t(name)}</dt><dd className="font-medium break-words">{value}</dd></div>))}
-            {Object.entries(open.details).filter(([, value]) => value !== "" && value !== null && !Array.isArray(value)).map(([name, value]) => (
-              <div key={name} className="contents"><dt className="text-ink-soft">{label(name)}</dt><dd className="break-words whitespace-pre-wrap">{String(value)}</dd></div>
-            ))}
-          </dl>
-        ) : null}
-        {open && Array.isArray(open.details.lines) ? (
-          <div className="mt-5 overflow-x-auto rounded-xl border border-line">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
-                <tr><th className="px-3 py-2 text-start font-medium">{t("Product")}</th><th className="px-3 py-2 text-end font-medium">{t("Quantity")}</th><th className="px-3 py-2 text-end font-medium">{t("Discount")}</th><th className="px-3 py-2 text-end font-medium">{t("Subtotal")}</th></tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {open.details.lines.map((line, index) => (
-                  <tr key={index}><td className="px-3 py-2">{String(line[0] ?? "")}</td><td className="px-3 py-2 text-end tabular-nums">{String(line[1] ?? "")} {String(line[2] ?? "")}</td><td className="px-3 py-2 text-end tabular-nums">{Number(line[3]) ? String(line[3]) : "—"}</td><td className="px-3 py-2 text-end font-medium tabular-nums">{formatAmount(String(line[4] ?? 0), decimals)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : open && ["sale", "purchase", "quotation", "sale_return"].includes(open.kind) ? (
-          <p className="mt-4 text-sm text-ink-soft">{t("The product lines of this document have not been brought over yet.")}</p>
-        ) : null}
-      </Modal>
+      <LegacyDetails doc={open} onClose={() => setOpen(null)} />
     </>
   );
 }

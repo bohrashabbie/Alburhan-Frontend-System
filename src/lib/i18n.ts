@@ -6,6 +6,8 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Still owed": "المبلغ المتبقي",
+  "Every invoice, the previous system's included. Search by invoice number, customer name or phone.": "كل الفواتير، بما فيها فواتير النظام السابق. ابحث برقم الفاتورة أو اسم العميل أو رقم الهاتف.",
   "Old system invoices": "فواتير النظام القديم",
   "records per page": "سجل في الصفحة",
   "in all": "إجمالاً",

@@ -1,13 +1,13 @@
 "use client";
 
 import { Banknote, Eye, FileText, Pencil, Trash2, Truck, Undo2, Wallet, Warehouse, XCircle } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
 import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
+import { LegacyDetails } from "@/components/previous-system";
 import { PrintLink } from "@/components/print-link";
 import { Button, Drawer, ErrorBanner, Loading, Menu, MenuDivider, MenuItem, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, withQuery } from "@/lib/api";
@@ -16,7 +16,7 @@ import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { qty, useWarehouses } from "@/lib/inventory";
 import { decimalsOf, formatAmount } from "@/lib/money";
 import { DeliveryStatus, SalesStatus, today } from "@/lib/sales";
-import type { Currency, Customer, CustomerBalance, Invoice, InvoiceLine, Page, Receipt, TakenFrom } from "@/lib/types";
+import type { Currency, Customer, CustomerBalance, Invoice, InvoiceLine, LegacyDocument, Page, Receipt, TakenFrom } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
@@ -311,9 +311,25 @@ const ITEM = "flex items-center gap-2.5";
 const METHOD_NAME: Record<string, string> = { cash: "Cash", knet: "KNET", card: "Card", bank_transfer: "Bank transfer", cheque: "Cheque", link: "Link" };
 
 /** The row's Action menu, as in the previous system: print, view, edit, payments, delete. */
-function RowActions({ row, open, reload, onPayments }: { row: Invoice; open: () => void; reload: () => void; onPayments: () => void }) {
+/** A row of the invoice list: one of this system's invoices, or one made in the previous system
+ * (`source: "old"`, a minus id). An old one that was unpaid at the move names the invoice here
+ * that takes its payment (`live_invoice`). */
+type Row = Invoice & { source?: "new" | "old"; live_invoice?: number | null; sale_status?: string; details?: LegacyDocument["details"] };
+const asLegacy = (row: Row): LegacyDocument => ({ id: -row.id, kind: "sale", number: row.number, date: row.date, party: row.customer_name, phone: row.customer_phone ?? "", warehouse: row.branch_name, status: row.sale_status ?? "", payment_status: "", total: row.total, paid: row.amount_paid, due: row.amount_due, details: row.details ?? {} });
+
+function RowActions({ row, open, reload, onPayments }: { row: Row; open: () => void; reload: () => void; onPayments: () => void }) {
   const { can, isAdmin, t } = useWorkspace();
   const router = useRouter();
+  if (row.source === "old") {
+    return (
+      <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
+        <MenuItem onClick={open}><span className={ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
+        {row.live_invoice && Number(row.amount_due) > 0 && can("sales.receipt.create") ? (
+          <MenuItem onClick={() => router.push(`/sales/receipts?invoice=${row.live_invoice}`)}><span className={ITEM}><Banknote aria-hidden className="size-4" />{t("Add Payment")}</span></MenuItem>
+        ) : null}
+      </Menu>
+    );
+  }
   const draft = row.status === "draft";
   const print = (query = "") => window.open(`/print/invoice/${row.id}${query}`, "_blank", "noopener");
   const destroy = async () => {
@@ -407,15 +423,16 @@ function Payments({ invoice, onClose }: { invoice: Invoice; onClose: () => void 
 }
 
 function InvoicesList() {
-  const { can, locale, t } = useWorkspace();
+  const { locale, t } = useWorkspace();
   const [paidBy, setPaidBy] = useState("");
   const [payments, setPayments] = useState<Invoice | null>(null);
   return (
     <>
-      <DocumentList<Invoice>
+      <DocumentList<Row>
         title="Invoices"
-        description="Post an invoice to book the sale; then deliver the goods and record the payment from the invoice itself."
-        endpoint="/sales/invoices"
+        description="Every invoice, the previous system's included. Search by invoice number, customer name or phone."
+        endpoint="/sales/invoices/all"
+        openEndpoint="/sales/invoices"
         createPermission="sales.invoice.create"
         newLabel="New invoice"
         statuses={[["draft", "Draft"], ["posted", "Unpaid"], ["partially_paid", "Partly paid"], ["paid", "Paid"], ["cancelled", "Cancelled"]]}
@@ -427,7 +444,6 @@ function InvoicesList() {
             {[["cash", "Cash"], ["knet", "KNET"], ["link", "Link"], ["card", "Card"], ["bank_transfer", "Bank transfer"], ["cheque", "Cheque"]].map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
           </SelectField>
         }
-        actions={can("reports.legacy.view") ? <Link href="/sales/old-invoices" className="inline-flex h-11 items-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-muted">{t("Old system invoices")}</Link> : undefined}
         columns={[
           { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
           { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
@@ -437,12 +453,16 @@ function InvoicesList() {
           { label: "Returned", render: (row) => (Number(row.amount_credited) ? formatAmount(row.amount_credited, decimalsOf(row.currency)) : <span className="text-ink-faint">—</span>), align: "end" },
           { label: "Paid", render: (row) => (row.status === "draft" ? <span className="text-ink-faint">—</span> : formatAmount(row.amount_paid, decimalsOf(row.currency))), align: "end" },
           { label: "Amount due", render: (row) => <span className={Number(row.amount_due) > 0 && row.status !== "draft" ? "font-medium text-warning" : ""}>{formatAmount(row.amount_due, decimalsOf(row.currency))}</span>, align: "end" },
-          { label: "Delivery", render: (row) => <DeliveryStatus status={row.delivery_status} /> },
+          { label: "Delivery", render: (row) => (row.source === "old" ? <span className="text-ink-faint">—</span> : <DeliveryStatus status={row.delivery_status} />) },
           { label: "Status", render: (row) => <SalesStatus status={row.status} posted="Unpaid" /> },
         ]}
         rowActions={(row, { open, reload }) => <RowActions row={row} open={open} reload={reload} onPayments={() => setPayments(row)} />}
         renderOpen={(open, close) =>
-          open === "new" ? <Editor onDone={close} /> : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />
+          open === "new" ? <Editor onDone={close} /> : open.source === "old" ? (
+            <LegacyDetails doc={asLegacy(open)} onClose={close}>
+              {open.live_invoice && Number(open.amount_due) > 0 ? <p className="mt-4 rounded-lg bg-warning-soft px-3 py-2 text-sm font-semibold text-warning">{t("Still owed")}: {formatAmount(open.amount_due, decimalsOf(open.currency))} {open.currency}</p> : null}
+            </LegacyDetails>
+          ) : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />
         }
       />
       {payments ? <Payments invoice={payments} onClose={() => setPayments(null)} /> : null}

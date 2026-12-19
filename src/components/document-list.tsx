@@ -25,6 +25,8 @@ type DocumentListProps<T> = {
   statuses: [string, string][];
   columns: DocColumn<T>[];
   extraFilters?: ReactNode;
+  /** Where `?open=<id>` reads the document, when the list itself comes from another path. */
+  openEndpoint?: string;
   /** A "Showroom" filter, like the previous system's Warehouse filter on its lists. */
   showroomFilter?: boolean;
   /** Fixed filters added to every request, e.g. { is_proforma: "true" }. */
@@ -60,6 +62,7 @@ function DocumentListInner<T extends { id: number; status: string }>({
   columns,
   extraFilters,
   showroomFilter = false,
+  openEndpoint,
   query,
   actions,
   rowActions,
@@ -84,7 +87,7 @@ function DocumentListInner<T extends { id: number; status: string }>({
   const pathname = usePathname();
   const linkedId = params.get("open");
   const wantsNew = params.get("new") === "1" && can(createPermission);
-  const linked = useResource<T>(linkedId ? `${endpoint}/${linkedId}` : null);
+  const linked = useResource<T>(linkedId ? `${openEndpoint ?? endpoint}/${linkedId}` : null);
   const close = () => {
     setOpen(null);
     list.mutate();

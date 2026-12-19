@@ -68,7 +68,6 @@ export const MENU: MenuGroup[] = [
     links: [
       { href: "/pos/till", label: "Sell", permission: "pos.sale.create" },
       { href: "/pos/sales", label: "POS sales", permission: "pos.sale.view" },
-      { href: "/pos/old-sales", label: "Old system sales", permission: "reports.legacy.view" },
       { href: "/pos/registers", label: "Till setup", permission: "pos.register.update" },
     ],
   },
@@ -78,7 +77,6 @@ export const MENU: MenuGroup[] = [
     icon: ReceiptText,
     links: [
       { href: "/sales/invoices", label: "Invoice list", permission: "sales.invoice.view" },
-      { href: "/sales/old-invoices", label: "Old system invoices", permission: "reports.legacy.view" },
       { href: "/sales/proforma", label: "Dummy invoice", permission: "sales.quotation.view" },
       { href: "/sales/deliveries", label: "Delivery notes", permission: "sales.delivery.view" },
       { href: "/sales/receipts", label: "Payments received", permission: "sales.receipt.view" },
