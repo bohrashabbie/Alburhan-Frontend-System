@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Donut, Spark, TrendLines } from "@/components/charts";
-import { Badge } from "@/components/ui";
+import { Badge, Segmented } from "@/components/ui";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { BestSeller, Dashboard, DashboardPeriod, RecentDocument } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -24,22 +24,7 @@ export function Panel({ title, children, action }: { title: string; children: Re
 
 /** A row of choices where one is on, like the period buttons at the top of the dashboard. */
 function Choice<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (next: T) => void }) {
-  return (
-    <span role="tablist" className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full border border-line-strong bg-surface p-0.5">
-      {options.map(([key, label]) => (
-        <button
-          key={key}
-          type="button"
-          role="tab"
-          aria-selected={value === key}
-          onClick={() => onChange(key)}
-          className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${value === key ? "bg-accent text-white" : "text-ink-soft hover:text-ink"}`}
-        >
-          {label}
-        </button>
-      ))}
-    </span>
-  );
+  return <Segmented value={value} options={options} onChange={onChange} />;
 }
 
 function Figure({ icon: Icon, label, hint, value, chip, bad }: { icon: LucideIcon; label: string; hint: string; value: string; chip: string; bad?: boolean }) {

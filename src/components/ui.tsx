@@ -43,7 +43,8 @@ export function Button({
     <button
       type="button"
       disabled={disabled || pending}
-      className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${className}`}
+      aria-busy={pending || undefined}
+      className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${pending ? "btn-busy" : ""} ${className}`}
       {...props}
     >
       {pending ? t("Working…") : children}
@@ -301,11 +302,62 @@ export function EmptyState({
   );
 }
 
+/** Shimmering placeholder rows while data loads; the content then fades in where they were. */
 export function Loading({ label = "Loading…" }: { label?: string }) {
+  const t = useT();
   return (
-    <p role="status" className="py-10 text-center text-sm text-ink-soft">
-      {label}
-    </p>
+    <div role="status" className="flex flex-col gap-3 py-6" aria-label={t(label)}>
+      <span className="sr-only">{t(label)}</span>
+      {["w-full", "w-11/12", "w-full", "w-4/5", "w-10/12"].map((width, index) => (
+        <span key={index} aria-hidden className={`skeleton h-9 rounded-lg ${width}`} style={{ animationDelay: `${index * 70}ms` }} />
+      ))}
+    </div>
+  );
+}
+
+/** A row of choices where one is on (periods, tabs). The highlight glides to the chosen one,
+ * its leading edge first and the trailing edge catching up. */
+export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (next: T) => void; label?: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [pill, setPill] = useState<{ left: number; right: number; forward: boolean } | null>(null);
+  const index = options.findIndex(([key]) => key === value);
+  useEffect(() => {
+    const place = () => {
+      const holder = box.current;
+      const chosen = holder?.querySelectorAll<HTMLButtonElement>("[role=tab]")[index];
+      if (!holder || !chosen) return;
+      const left = chosen.offsetLeft;
+      const right = holder.scrollWidth - left - chosen.offsetWidth;
+      setPill((before) => ({ left, right, forward: before ? left >= before.left : true }));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [index, options.length]);
+  const fast = "0.2s cubic-bezier(0.22, 1, 0.36, 1)";
+  const slow = "0.38s cubic-bezier(0.22, 1, 0.36, 1)";
+  return (
+    <span ref={box} role="tablist" aria-label={label} className="no-scrollbar relative inline-flex max-w-full overflow-x-auto rounded-full border border-line-strong bg-surface p-0.5">
+      {pill ? (
+        <span
+          aria-hidden
+          className="segmented-pill absolute top-0.5 bottom-0.5 rounded-full bg-accent shadow-[0_6px_14px_-6px_rgb(140_28_34/0.6)]"
+          style={{ left: pill.left, right: pill.right, transition: pill.forward ? `right ${fast}, left ${slow}` : `left ${fast}, right ${slow}` }}
+        />
+      ) : null}
+      {options.map(([key, text]) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={value === key}
+          onClick={() => onChange(key)}
+          className={`relative z-10 shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-200 ${value === key ? (pill ? "text-white" : "bg-accent text-white") : "text-ink-soft hover:text-ink"}`}
+        >
+          {text}
+        </button>
+      ))}
+    </span>
   );
 }
 
@@ -683,8 +735,11 @@ export function Menu({
       {place ? (
         <div
           role="menu"
-          style={place}
-          className={`fixed z-40 max-h-[70dvh] min-w-56 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lg ${menuClassName}`}
+          style={{
+            ...place,
+            transformOrigin: `${place.right !== undefined ? "right" : "left"} ${place.bottom !== undefined ? "bottom" : "top"}`,
+          }}
+          className={`menu-pop fixed z-40 max-h-[70dvh] min-w-56 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lg ${menuClassName}`}
           onClick={() => {
             if (!keepOpen) setPlace(null);
           }}
@@ -744,7 +799,7 @@ export function Table({ head, children, dense = false, pinned = true, lastStuck 
     return () => window.removeEventListener("resize", measure);
   }, [pinned]);
   return (
-    <div ref={box} style={pinned && room ? { maxHeight: room } : undefined} className={`soft-table ${lastStuck ? "stick-last" : ""} ${pinned ? "overflow-auto" : "overflow-x-auto"} rounded-2xl border border-line bg-surface`}>
+    <div ref={box} style={pinned && room ? { maxHeight: room } : undefined} className={`reveal soft-table ${lastStuck ? "stick-last" : ""} ${pinned ? "overflow-auto" : "overflow-x-auto"} rounded-2xl border border-line bg-surface`}>
       <table className="w-full min-w-[32rem] text-start text-sm">
         <thead className={`border-b border-line bg-surface-muted text-xs font-semibold tracking-wide text-ink-soft uppercase ${pinned ? "sticky top-0 z-10" : ""}`}>
           <tr>

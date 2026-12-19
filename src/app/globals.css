@@ -795,3 +795,138 @@ table:has(> tbody > tr:first-child > td:nth-child(14).text-end) > thead > tr > t
     overflow: visible !important;
   }
 }
+
+/* ---- Micro-interactions ---- */
+/* A menu grows out of the button that opened it (its corner is set by the menu itself). */
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+.menu-pop {
+  animation: menu-pop 0.17s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* A button at work becomes a progress bar: a band runs along its bottom edge until it is done. */
+.btn-busy {
+  position: relative;
+  overflow: hidden;
+  cursor: progress !important;
+}
+.btn-busy::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0.08;
+}
+.btn-busy::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  width: 40%;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.7;
+  animation: busy-run 1.05s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes busy-run {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+/* Loading: shimmering placeholders, and the content fades in where they were. */
+.skeleton {
+  display: block;
+  background: linear-gradient(
+    90deg,
+    var(--surface-muted) 25%,
+    color-mix(in srgb, var(--surface-muted) 35%, var(--surface)) 50%,
+    var(--surface-muted) 75%
+  );
+  background-size: 250% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.reveal,
+.list-scroll {
+  animation: reveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-pop,
+  .reveal,
+  .list-scroll {
+    animation: none;
+  }
+  .skeleton,
+  .btn-busy::after {
+    animation-duration: 3s;
+  }
+  .segmented-pill {
+    transition: none !important;
+  }
+}
+
+/* ---- Search boxes (every box with a magnifier) ---- */
+/* On focus the magnifier swings and turns maroon, and the box takes a soft maroon glow. */
+.relative:has(> svg.lucide-search) > input {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.25s ease,
+    background-color 0.2s ease;
+}
+.relative:has(> svg.lucide-search) > input:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 13%, transparent) !important;
+}
+.relative > svg.lucide-search {
+  transition:
+    color 0.2s ease,
+    scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.relative:has(> input:focus) > svg.lucide-search {
+  color: var(--accent);
+  scale: 1.12;
+  animation: search-swing 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+button:hover > svg.lucide-search {
+  animation: search-swing 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes search-swing {
+  35% {
+    rotate: -16deg;
+  }
+  70% {
+    rotate: 6deg;
+  }
+}
+/* Search results drop open from the box instead of appearing at once. */
+[role="listbox"] {
+  transform-origin: top center;
+  animation: menu-pop 0.17s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .relative:has(> input:focus) > svg.lucide-search,
+  button:hover > svg.lucide-search,
+  [role="listbox"] {
+    animation: none;
+  }
+}
