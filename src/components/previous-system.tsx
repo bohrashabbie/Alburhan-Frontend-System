@@ -37,7 +37,7 @@ export function PreviousSystem({ only }: { only?: "sale" }) {
     <>
       <PageHeader title={t(only ? "Old system sales" : "Previous system")} description={t(only ? "Sales made in the old system, before the move. Open one to see its products and payment." : "Invoices, quotations, purchases and other documents made before the move. They are kept to look up; they change neither stock nor the accounts.")} />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
-        <SearchField label={t("Search")} value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} />
+        <SearchField label={t("Search")} placeholder={t("Invoice number, customer name or phone")} value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} />
         {only ? null : (
           <SelectField label={t("Type")} value={kind} onChange={(e) => { setKind(e.target.value); reset(); }}>
             <option value="">{t("All")}</option>
@@ -81,7 +81,7 @@ export function PreviousSystem({ only }: { only?: "sale" }) {
                     <td className="px-4 py-2.5 whitespace-nowrap">{row.date ? formatDate(row.date, locale) : "—"}</td>
                     <td className="px-4 py-2.5">{t(r.kinds.find((item) => item.kind === row.kind)?.label ?? row.kind)}</td>
                     <td className="px-4 py-2.5 font-mono text-xs">{row.number || "—"}</td>
-                    <td className="max-w-[16rem] truncate px-4 py-2.5">{row.party || "—"}</td>
+                    <td className="max-w-[16rem] px-4 py-2.5"><span className="block truncate">{row.party || "—"}</span>{row.phone && row.phone !== row.party ? <span className="block text-xs text-ink-soft tabular-nums">{row.phone}</span> : null}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap text-ink-soft">{row.warehouse || "—"}</td>
                     <td className="px-4 py-2.5">{row.status ? <Badge tone="neutral">{row.status}</Badge> : null} {row.payment_status ? <Badge tone={/due|pending|partial/i.test(row.payment_status) ? "warning" : "neutral"}>{row.payment_status}</Badge> : null}</td>
                     <td className={`${cell} font-medium`}>{amount(row.total)}</td>
@@ -104,7 +104,7 @@ export function PreviousSystem({ only }: { only?: "sale" }) {
       <Modal open={open !== null} onClose={() => setOpen(null)} title={open ? `${open.number || t("Document")}` : ""}>
         {open ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-            {([["Date", open.date ? formatDate(open.date, locale) : ""], ["Customer / supplier", open.party], ["Warehouse", open.warehouse], ["Status", open.status], ["Payment status", open.payment_status], ["Total", open.total], ["Paid", open.paid], ["Due", open.due]] as [string, string | null][])
+            {([["Date", open.date ? formatDate(open.date, locale) : ""], ["Customer / supplier", open.party], ["Phone", open.phone], ["Warehouse", open.warehouse], ["Status", open.status], ["Payment status", open.payment_status], ["Total", open.total], ["Paid", open.paid], ["Due", open.due]] as [string, string | null][])
               .filter(([, value]) => value)
               .map(([name, value]) => (<div key={name} className="contents"><dt className="text-ink-soft">{t(name)}</dt><dd className="font-medium break-words">{value}</dd></div>))}
             {Object.entries(open.details).filter(([, value]) => value !== "" && value !== null && !Array.isArray(value)).map(([name, value]) => (
