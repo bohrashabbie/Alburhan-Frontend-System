@@ -58,7 +58,7 @@ function Sheet({ sheet, branch, onSaved }: { sheet: AttendanceSheet; branch: str
         {editable && unmarked ? <Button variant="secondary" onClick={allPresent}><CheckCheck aria-hidden className="size-4" />{t("Mark the rest present")}</Button> : null}
       </div>
       <ErrorBanner error={save.error} />
-      <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+      <div className="list-scroll rounded-xl border border-line bg-surface">
         <table className="w-full min-w-[60rem] text-sm">
           <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
             <tr>

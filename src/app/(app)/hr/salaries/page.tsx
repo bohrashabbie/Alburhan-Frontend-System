@@ -148,7 +148,7 @@ export default function SalariesPage() {
       ) : rows.length === 0 ? (
         <EmptyState title={t("No employees yet.")} description={t("Add employees under HR → Employees, then set their salary here.")} />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="list-scroll rounded-xl border border-line bg-surface">
           <table className="w-full min-w-[820px] text-sm">
             <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
               <tr>

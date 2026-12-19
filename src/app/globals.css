@@ -755,3 +755,43 @@ table:has(> tbody > tr:first-child > td:nth-child(14).text-end) > thead > tr > t
     background: #fff;
   }
 }
+
+/* Lists: the table fits the window, so its left-right slider is always on screen; the headings
+   stay on top while the rows scroll, and the Action column stays at the end edge. */
+.list-scroll {
+  overflow: auto;
+  max-height: max(20rem, calc(100dvh - 12rem));
+}
+.list-scroll thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--surface-muted);
+}
+.stick-last th:last-child,
+.stick-last td:last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  box-shadow: inset 1px 0 0 var(--line);
+}
+[dir="rtl"] .stick-last th:last-child,
+[dir="rtl"] .stick-last td:last-child {
+  box-shadow: inset -1px 0 0 var(--line);
+}
+.stick-last th:last-child {
+  background: var(--surface-muted);
+}
+.stick-last td:last-child {
+  background: var(--surface);
+}
+/* An open Action menu lies over the buttons of the rows below it. */
+.stick-last td:last-child:has([aria-expanded="true"]) {
+  z-index: 20;
+}
+@media print {
+  .list-scroll,
+  .soft-table {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}

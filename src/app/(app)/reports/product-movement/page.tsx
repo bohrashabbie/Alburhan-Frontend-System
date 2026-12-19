@@ -70,7 +70,7 @@ export default function ProductMovementPage() {
             ))}
           </div>
 
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-surface">
+          <div className="mt-4 list-scroll rounded-2xl border border-line bg-surface">
             {tab === "slow" ? (
               data.slow.length === 0 ? <EmptyState title={t("Everything in stock is selling.")} description={t("No product sat without a sale in this time.")} /> : (
                 <table className="w-full min-w-[52rem] text-sm">

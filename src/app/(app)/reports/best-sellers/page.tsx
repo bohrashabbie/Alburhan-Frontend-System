@@ -34,7 +34,7 @@ export default function BestSellersPage() {
             <h2 className="mb-4 text-base font-bold">{t("Top 10 by quantity")}</h2>
             <BarList points={r.rows.slice(0, 10).map((row) => ({ label: row.name, value: Number(row.quantity) }))} format={(value) => String(value)} />
           </section>
-          <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+          <div className="list-scroll rounded-2xl border border-line bg-surface">
             <table className="w-full min-w-[34rem] text-sm">
               <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
                 <tr><th className="px-4 py-2.5 text-start font-medium">#</th><th className="px-4 py-2.5 text-start font-medium">{t("Product")}</th><th className="px-4 py-2.5 text-start font-medium">{t("Brand")}</th><th className="px-4 py-2.5 text-end font-medium">{t("Quantity")}</th><th className="px-4 py-2.5 text-end font-medium">{t("Sales")}</th></tr>

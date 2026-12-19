@@ -62,7 +62,7 @@ function LedgerReport() {
       ) : !report.data ? (
         report.error ? null : <Loading label={t("Loading…")} />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="list-scroll rounded-xl border border-line bg-surface">
           <table className="w-full min-w-[48rem] text-sm">
             <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
               <tr>

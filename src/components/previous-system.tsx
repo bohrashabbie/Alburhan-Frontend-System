@@ -116,7 +116,7 @@ export function PreviousSystem({ only }: { only?: "sale" }) {
             {r.count.toLocaleString()} {t("documents")} · {t("Total")} <span className="font-medium text-ink tabular-nums">{formatAmount(r.total, decimals)}</span>
             {Number(r.due) ? <> · {t("Due")} <span className="font-medium text-warning tabular-nums">{formatAmount(r.due, decimals)}</span></> : null}
           </p>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="list-scroll rounded-xl border border-line bg-surface">
             <table className="w-full min-w-[60rem] text-sm">
               <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
                 <tr>

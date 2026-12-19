@@ -61,7 +61,7 @@ export default function TrialBalancePage() {
       ) : report.data.rows.length === 0 ? (
         <EmptyState title={t("Nothing here yet")} description="No posted entries up to this date." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="list-scroll rounded-xl border border-line bg-surface">
           <table className="w-full min-w-[44rem] text-sm">
             <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
               <tr>

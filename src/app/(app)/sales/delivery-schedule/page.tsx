@@ -150,7 +150,7 @@ export default function DeliverySchedulePage() {
             <EmptyState title={t("No deliveries here")} description={t("Delivery notes show up here as soon as they are created from an invoice.")} />
           ) : (
             <>
-              <Table head={[t("Reference"), t("Invoice"), t("Customer"), t("Warehouse"), t("Scheduled date"), t("Scheduled time"), t("Schedule status"), ""]}>
+              <Table lastStuck head={[t("Reference"), t("Invoice"), t("Customer"), t("Warehouse"), t("Scheduled date"), t("Scheduled time"), t("Schedule status"), ""]}>
                 {list.data.results.map((note) => (
                   <tr key={note.id}>
                     <td className="px-4 py-2.5"><Link href={`/sales/deliveries?open=${note.id}`} className="font-mono text-xs text-link hover:underline">{note.number || t("Draft")}</Link></td>

@@ -70,7 +70,7 @@ export default function LeaveReportPage() {
               <div key={label} className="rounded-xl border border-line bg-surface p-3"><p className="text-xs text-ink-soft">{label}</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{value}</p></div>
             ))}
           </div>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="list-scroll rounded-xl border border-line bg-surface">
             <table className="w-full min-w-[64rem] text-sm">
               <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
                 <tr>

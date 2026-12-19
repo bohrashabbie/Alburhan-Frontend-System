@@ -34,7 +34,7 @@ export default function CustomerBalancesPage() {
       {!r ? (report.error ? null : <Loading label={t("Loading…")} />) : r.rows.length === 0 ? (
         <EmptyState title={t("No customer activity yet")} description={t("Customers appear here once they have an invoice or a payment.")} />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="list-scroll rounded-xl border border-line bg-surface">
           <table className="w-full min-w-[44rem] text-sm">
             <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
               <tr>

@@ -169,7 +169,7 @@ function DocumentListInner<T extends { id: number; status: string }>({
         )
       ) : (
         <>
-          <Table dense pinned head={[...columns.map((column) => t(column.label)), ...(rowActions ? [t("Action")] : [])]}>
+          <Table dense pinned lastStuck={Boolean(rowActions)} head={[...columns.map((column) => t(column.label)), ...(rowActions ? [t("Action")] : [])]}>
             {rows.map((row) => (
               <tr key={row.id} onClick={() => setOpen(row)} className="cursor-pointer">
                 {columns.map((column) => (

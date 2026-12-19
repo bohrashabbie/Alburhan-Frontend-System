@@ -35,7 +35,7 @@ export default function AgeingPage() {
               <div key={key} className={`rounded-xl border border-line bg-surface p-3 ${index === 5 ? "bg-surface-muted/40" : ""}`}><p className="text-xs text-ink-soft">{t(label)}</p><p className={`mt-0.5 font-semibold tabular-nums ${index >= 3 && index < 5 && Number(r.totals[key]) > 0 ? "text-danger" : ""}`}>{formatAmount(r.totals[key], decimals)}</p></div>
             ))}
           </div>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="list-scroll rounded-xl border border-line bg-surface">
             <table className="w-full min-w-[48rem] text-sm">
               <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
                 <tr><th className="px-4 py-2.5 text-start font-medium">{kind === "receivable" ? t("Customer") : t("Supplier")}</th><th className="px-3 py-2.5 text-end font-medium">{t("Docs")}</th>{BUCKETS.map(([key, label]) => <th key={key} className="px-3 py-2.5 text-end font-medium">{t(label)}</th>)}<th className="px-4 py-2.5 text-end font-medium">{t("Total")}</th></tr>

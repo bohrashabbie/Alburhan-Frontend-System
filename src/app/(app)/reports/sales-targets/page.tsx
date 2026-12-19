@@ -26,7 +26,7 @@ export default function SalesTargetsPage() {
         <EmptyState title={t("No salespeople to show")} description={Number(r.unassigned) ? `${t("Sales with no salesperson")}: ${formatAmount(r.unassigned, decimals)}` : t("Give people a monthly target, or put a salesperson on invoices.")} />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+          <div className="list-scroll rounded-2xl border border-line bg-surface">
             <table className="w-full min-w-[40rem] text-sm">
               <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
                 <tr><th className="px-4 py-2.5 text-start font-medium">{t("Salesperson")}</th><th className="px-4 py-2.5 text-end font-medium">{t("Invoices")}</th><th className="px-4 py-2.5 text-end font-medium">{t("Sold")}</th><th className="px-4 py-2.5 text-end font-medium">{t("Target")}</th><th className="w-[30%] px-4 py-2.5 text-start font-medium">{t("Reached")}</th></tr>

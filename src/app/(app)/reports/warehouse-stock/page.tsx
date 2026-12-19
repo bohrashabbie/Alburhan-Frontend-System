@@ -25,7 +25,7 @@ export default function WarehouseStockPage() {
             <div className="mb-4 flex items-baseline justify-between gap-3"><h2 className="text-base font-bold">{t("Stock value")}</h2><span className="text-sm text-ink-soft">{t("Total")}: <span className="font-semibold text-ink tabular-nums">{formatAmount(r.total_value, decimals)}</span></span></div>
             <BarList points={r.rows.map((row) => ({ label: row.name, value: Number(row.value) }))} format={(value) => formatAmount(String(value), decimals)} />
           </section>
-          <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+          <div className="list-scroll rounded-2xl border border-line bg-surface">
             <table className="w-full min-w-[28rem] text-sm">
               <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
                 <tr><th className="px-4 py-2.5 text-start font-medium">{t("Warehouse")}</th><th className="px-4 py-2.5 text-end font-medium">{t("Products")}</th><th className="px-4 py-2.5 text-end font-medium">{t("Quantity")}</th><th className="px-4 py-2.5 text-end font-medium">{t("Stock value")}</th></tr>

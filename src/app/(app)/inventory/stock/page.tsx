@@ -70,7 +70,7 @@ export default function StockLevelsPage() {
               <p className={`text-xl font-semibold tabular-nums ${problems ? "text-danger" : ""}`}>{problems}</p>
             </Card>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="list-scroll rounded-xl border border-line bg-surface">
             <table className="w-full min-w-[64rem] text-sm">
               <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
                 <tr>

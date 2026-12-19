@@ -726,7 +726,7 @@ export function MenuDivider() {
 /** With `pinned`, the table never grows past the bottom of the window: its rows scroll inside it
  * under a fixed heading, so the left-right slider is always on screen and never has to be
  * scrolled down to. */
-export function Table({ head, children, dense = false, pinned = false }: { head: string[]; children: ReactNode; dense?: boolean; pinned?: boolean }) {
+export function Table({ head, children, dense = false, pinned = true, lastStuck = false }: { head: string[]; children: ReactNode; dense?: boolean; pinned?: boolean; /** Keeps the last column (the Action button) on screen. */ lastStuck?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number | null>(null);
   useEffect(() => {
@@ -744,12 +744,12 @@ export function Table({ head, children, dense = false, pinned = false }: { head:
     return () => window.removeEventListener("resize", measure);
   }, [pinned]);
   return (
-    <div ref={box} style={pinned && room ? { maxHeight: room } : undefined} className={`soft-table ${pinned ? "overflow-auto" : "overflow-x-auto"} rounded-2xl border border-line bg-surface`}>
+    <div ref={box} style={pinned && room ? { maxHeight: room } : undefined} className={`soft-table ${lastStuck ? "stick-last" : ""} ${pinned ? "overflow-auto" : "overflow-x-auto"} rounded-2xl border border-line bg-surface`}>
       <table className="w-full min-w-[32rem] text-start text-sm">
         <thead className={`border-b border-line bg-surface-muted text-xs font-semibold tracking-wide text-ink-soft uppercase ${pinned ? "sticky top-0 z-10" : ""}`}>
           <tr>
-            {head.map((label) => (
-              <th key={label} scope="col" className={`${dense ? "px-3 whitespace-nowrap" : "px-4"} py-2.5 text-start font-medium`}>
+            {head.map((label, index) => (
+              <th key={`${index}-${label}`} scope="col" className={`${dense ? "px-3 whitespace-nowrap" : "px-4"} py-2.5 text-start font-medium`}>
                 {label}
               </th>
             ))}
