@@ -6,6 +6,11 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Discount Type": "نوع الخصم",
+  "Flat": "مبلغ ثابت",
+  "Percentage": "نسبة مئوية",
+  "Discount Value": "قيمة الخصم",
+  "For the staff only. It is not printed.": "للموظفين فقط. لا تُطبع.",
   "Don't take off the minus quantity": "لا تخصم الكمية السالبة",
   "A product that shows minus in the store starts from zero: minus 2, add 10, shows 10 (not 8).": "المنتج الذي يظهر بالسالب في المخزن يبدأ من الصفر: سالب 2، أضف 10، يظهر 10 (وليس 8).",
   "Generate Dummy Bill": "إنشاء فاتورة وهمية",

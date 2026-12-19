@@ -6,7 +6,7 @@ import { Suspense, useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
 import { DocumentList, Facts } from "@/components/document-list";
-import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
+import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, totals, useSalesDefaults } from "@/components/sales-lines";
 import { LegacyDetails } from "@/components/previous-system";
 import { PrintLink } from "@/components/print-link";
 import { Button, Drawer, ErrorBanner, Loading, Menu, MenuDivider, MenuItem, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
@@ -14,7 +14,7 @@ import { api, withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { qty, useWarehouses } from "@/lib/inventory";
-import { decimalsOf, formatAmount } from "@/lib/money";
+import { decimalsOf, formatAmount, fromMinor, toMinor } from "@/lib/money";
 import { DeliveryStatus, SalesStatus, today } from "@/lib/sales";
 import type { Currency, Customer, CustomerBalance, Invoice, InvoiceLine, LegacyDocument, Page, Receipt, TakenFrom } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -39,14 +39,31 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
   const { settings, priceList } = useSalesDefaults(customer?.price_list);
   const groupDiscount = customer?.group_discount_percent ? String(Number(customer.group_discount_percent)) : "0";
   const defaultTax = settings ? String(Number(settings.default_tax_rate)) : "0";
-  const [lines, setLines] = useState<LineDraft[]>(doc?.lines.length ? fromSalesLines(doc.lines) : [newLine(defaultTax)]);
+  // The delivery charge has its own box and each line shows its own discount: the invoice
+  // discount is spread over the lines only when the invoice is saved.
+  const [lines, setLines] = useState<LineDraft[]>(() => {
+    const goods = (doc?.lines ?? []).filter((line) => line.sku !== "SHIPPING").map((line) => ({ ...line, discount_percent: line.line_discount_percent ?? line.discount_percent }));
+    return goods.length ? fromSalesLines(goods) : [newLine(defaultTax)];
+  });
+  const [discountType, setDiscountType] = useState<"flat" | "percent">(doc?.order_discount_type ?? "flat");
+  const [discountValue, setDiscountValue] = useState(Number(doc?.order_discount_value) ? qty(doc?.order_discount_value ?? "0") : "");
+  const [shipping, setShipping] = useState(Number(doc?.shipping) ? String(doc?.shipping) : "");
+  const [staffNote, setStaffNote] = useState(doc?.staff_note ?? "");
   const save = useAction();
   const remove = useAction();
   const decimals = decimalsOf(company.currency);
+  const lineDecimals = decimalsOf(currency);
+  const sums = totals(lines, lineDecimals);
+  const valid = (text: string) => /^\d*\.?\d*$/.test(text.trim()) && Number(text) > 0;
+  const off = !valid(discountValue) ? 0n : discountType === "percent" ? (sums.net * toMinor(discountValue, 2) + 5000n) / 10000n : toMinor(discountValue, lineDecimals);
+  const ship = valid(shipping) ? toMinor(shipping, lineDecimals) : 0n;
+  const taxAfter = sums.net > 0n ? (sums.tax * (sums.net - off)) / sums.net : 0n;
+  const grand = sums.net - off + taxAfter + ship;
+  const terms = { order_discount_type: discountType, order_discount_value: discountValue.trim() || "0", shipping: shipping.trim() || "0" };
 
   const payload = () => ({
     company: company.id, branch: Number(branchId), customer: customerId, date, due_date: dueDate || null, warehouse: warehouse ? Number(warehouse) : null,
-    currency, reference, notes, lines: toPayload(lines),
+    currency, reference, notes, staff_note: staffNote, ...terms, lines: toPayload(lines),
   });
   const persist = async () => (doc ? api.patch<Invoice>(`/sales/invoices/${doc.id}`, payload()) : api.post<Invoice>("/sales/invoices", payload()));
   const saveDraft = () => save.run(async () => { if (amend && doc) await api.patch<Invoice>(`/sales/invoices/${doc.id}/amend`, payload()); else await persist(); onDone(); });
@@ -62,7 +79,7 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
     const tab = window.open("", "_blank");
     return save.run(async () => {
       try {
-        const made = await api.post<{ id: number }>("/sales/quotations", { company: company.id, branch: Number(branchId), customer: customerId, date, currency, reference: doc?.number ?? reference, notes, lines: toPayload(lines), is_proforma: true });
+        const made = await api.post<{ id: number }>("/sales/quotations", { company: company.id, branch: Number(branchId), customer: customerId, date, currency, reference: doc?.number ?? reference, notes, ...terms, lines: toPayload(lines), is_proforma: true });
         if (tab) tab.location.href = `/print/quotation/${made.id}`;
       } catch (error) {
         tab?.close();
@@ -139,9 +156,28 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
             {(currencies.data?.results ?? []).map((item) => <option key={item.code} value={item.code}>{item.code} · {name(item)}</option>)}
           </SelectField>
           <TextField label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} hint="Customer PO / LPO" />
-          <div className="sm:col-span-2"><TextAreaField label={t("Notes")} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
         <SalesLinesEditor lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
+          <SelectField label={t("Discount Type")} value={discountType} onChange={(e) => setDiscountType(e.target.value as "flat" | "percent")}>
+            <option value="flat">{t("Flat")}</option>
+            <option value="percent">{t("Percentage")}</option>
+          </SelectField>
+          <TextField label={discountType === "percent" ? `${t("Discount Value")} (%)` : `${t("Discount Value")} (${currency})`} inputMode="decimal" placeholder="0" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} error={save.field("order_discount_value")} />
+          <TextField label={`${t("Shipping Cost")} (${currency})`} inputMode="decimal" placeholder="0" value={shipping} onChange={(e) => setShipping(e.target.value)} error={save.field("shipping")} />
+        </div>
+        {off > 0n || ship > 0n ? (
+          <dl className="ms-auto flex w-full max-w-sm flex-col gap-1.5 rounded-xl border border-line bg-surface-muted/40 px-4 py-3 text-sm tabular-nums">
+            <div className="flex justify-between text-ink-soft"><dt>{t("Total")}</dt><dd>{formatAmount(fromMinor(sums.net + sums.tax, lineDecimals), lineDecimals)}</dd></div>
+            {off > 0n ? <div className="flex justify-between text-ink-soft"><dt>{t("Discount")}</dt><dd>− {formatAmount(fromMinor(off + sums.tax - taxAfter, lineDecimals), lineDecimals)}</dd></div> : null}
+            {ship > 0n ? <div className="flex justify-between text-ink-soft"><dt>{t("Shipping Cost")}</dt><dd>{formatAmount(fromMinor(ship, lineDecimals), lineDecimals)}</dd></div> : null}
+            <div className="flex justify-between border-t border-line pt-1.5 text-base font-semibold"><dt>{t("Grand total")} · {currency}</dt><dd className={grand < 0n ? "text-danger" : ""}>{formatAmount(fromMinor(grand, lineDecimals), lineDecimals)}</dd></div>
+          </dl>
+        ) : null}
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+          <TextAreaField label={t("Sale Note")} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <TextAreaField label={t("Staff Note")} value={staffNote} onChange={(e) => setStaffNote(e.target.value)} />
+        </div>
       </form>
     </Drawer>
   );
@@ -183,6 +219,13 @@ function Viewer({ doc, onDone }: { doc: Invoice; onDone: () => void }) {
           {doc.reference ? <span>{t("Reference")}: <span className="text-ink">{doc.reference}</span></span> : null}
         </div>
         {doc.notes ? <p className="text-[15px]">{doc.notes}</p> : null}
+        {Number(doc.order_discount) > 0 || Number(doc.shipping) > 0 || doc.staff_note ? (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-soft">
+            {Number(doc.order_discount) > 0 ? <span>{t("Discount")}: <span className="text-ink tabular-nums">{money(doc.order_discount ?? "0")}{doc.order_discount_type === "percent" ? ` (${qty(doc.order_discount_value ?? "0")}%)` : ""}</span></span> : null}
+            {Number(doc.shipping) > 0 ? <span>{t("Shipping Cost")}: <span className="text-ink tabular-nums">{money(doc.shipping ?? "0")}</span></span> : null}
+            {doc.staff_note ? <span>{t("Staff Note")}: <span className="text-ink">{doc.staff_note}</span></span> : null}
+          </div>
+        ) : null}
         <StoresTaken lines={doc.lines} />
         <SalesLinesView
           lines={doc.lines}

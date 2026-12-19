@@ -672,10 +672,17 @@ export type TakenFrom = {
   status: "draft" | "posted";
 };
 
-export type InvoiceLine = SalesLine & { delivered_quantity?: string; returned_quantity?: string; taken_from?: TakenFrom[] };
+export type InvoiceLine = SalesLine & { /** The line's own discount, without the invoice discount spread over it. */ line_discount_percent?: string; delivered_quantity?: string; returned_quantity?: string; taken_from?: TakenFrom[] };
 
 export type Invoice = SalesHeader & {
   status: "draft" | "posted" | "partially_paid" | "paid" | "cancelled";
+  /** A discount on the whole invoice as typed; `order_discount` is what it comes to. */
+  order_discount_type?: "flat" | "percent";
+  order_discount_value?: string;
+  order_discount?: string;
+  /** The delivery charge (kept as a "SHIPPING" line). */
+  shipping?: string;
+  staff_note?: string;
   due_date: string | null;
   warehouse: number | null;
   amount_paid: string;
