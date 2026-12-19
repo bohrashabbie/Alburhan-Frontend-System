@@ -184,7 +184,7 @@ function PrintLive() {
           date={d.date}
           customer={d.customer_name}
           currency={currency}
-          lines={lines.map((line, index) => ({ key: line.id ?? index, code: line.sku ?? line.description, detail: search.get("lang") === "en" ? line.category_name || line.product_name : line.category_name_ar || line.product_name_ar || line.category_name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom ?? "", total: line.total_amount ?? "0" }))}
+          lines={lines.map((line, index) => ({ key: line.id ?? index, code: line.sku ?? line.description, name: search.get("lang") === "en" ? line.product_name : line.product_name_ar || line.product_name, detail: search.get("lang") === "en" ? line.category_name || line.product_name : line.category_name_ar || line.product_name_ar || line.category_name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom ?? "", total: line.total_amount ?? "0" }))}
           total={String(gross)}
           discount={String(discount)}
           tax={d.tax_total}

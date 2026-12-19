@@ -106,7 +106,7 @@ export function ReceiptSlip({ sale, lang = "ar" }: { sale: PosSale; lang?: Recei
       date={`${sale.date} ${formatTime(sale.created_at, locale)}`}
       customer={sale.customer_name}
       currency={sale.currency}
-      lines={sale.lines.map((line, index) => ({ key: `${line.product}-${index}`, code: line.sku, detail: lang === "ar" ? line.category_name_ar || line.name_ar || line.category_name : line.category_name || line.name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom, total: line.total_amount }))}
+      lines={sale.lines.map((line, index) => ({ key: `${line.product}-${index}`, code: line.sku, name: lang === "ar" ? line.name_ar || line.name : line.name, detail: lang === "ar" ? line.category_name_ar || line.name_ar || line.category_name : line.category_name || line.name, quantity: line.quantity, unitPrice: line.unit_price, uom: line.uom, total: line.total_amount }))}
       total={fromMinor(gross, decimals)}
       discount={fromMinor(gross > net ? gross - net : BigInt(0), decimals)}
       tax={sale.tax_total}

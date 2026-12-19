@@ -88,7 +88,7 @@ export function DocBarcode({ value, width = 1.6, height = 42 }: { value: string;
 }
 
 /** `detail` is the third line of an item: its category, in the receipt's language. */
-export type ReceiptLine = { key: string | number; code: string; detail?: string | null; quantity: string; unitPrice: string; uom: string; total: string };
+export type ReceiptLine = { key: string | number; code: string; /** The item's name, printed under its code. */ name?: string | null; detail?: string | null; quantity: string; unitPrice: string; uom: string; total: string };
 export type ReceiptLang = "ar" | "en";
 
 export type ReceiptProps = {
@@ -175,6 +175,7 @@ export function ReceiptPaper(props: ReceiptProps) {
         {props.lines.map((line) => (
           <div key={line.key} className={`py-1.5 ${rule}`}>
             <div className="flex justify-between gap-3"><span className="break-all">{line.code}</span><span className="tabular-nums">{money(line.total)}</span></div>
+            {line.name && line.name !== line.code ? <div className="font-semibold">{line.name}</div> : null}
             <div className="tabular-nums">{qty(line.quantity)} X {money(line.unitPrice)} - {line.uom}</div>
             {line.detail ? <div dir={rtl} className="text-left text-[11.5px]">{line.detail}</div> : null}
           </div>
