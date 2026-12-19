@@ -6,6 +6,10 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Old system invoices": "فواتير النظام القديم",
+  "records per page": "سجل في الصفحة",
+  "in all": "إجمالاً",
+  "Partial": "جزئي",
   "Export to Excel": "تصدير إلى إكسل",
   "Quantity in": "الكمية في",
   "Sort by": "ترتيب حسب",

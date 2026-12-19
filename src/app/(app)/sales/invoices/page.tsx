@@ -1,6 +1,7 @@
 "use client";
 
 import { Banknote, Eye, FileText, Pencil, Trash2, Truck, Undo2, Wallet, Warehouse, XCircle } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -406,7 +407,8 @@ function Payments({ invoice, onClose }: { invoice: Invoice; onClose: () => void 
 }
 
 function InvoicesList() {
-  const { locale } = useWorkspace();
+  const { can, locale, t } = useWorkspace();
+  const [paidBy, setPaidBy] = useState("");
   const [payments, setPayments] = useState<Invoice | null>(null);
   return (
     <>
@@ -417,10 +419,20 @@ function InvoicesList() {
         createPermission="sales.invoice.create"
         newLabel="New invoice"
         statuses={[["draft", "Draft"], ["posted", "Unpaid"], ["partially_paid", "Partly paid"], ["paid", "Paid"], ["cancelled", "Cancelled"]]}
+        showroomFilter
+        query={{ paid_by: paidBy || undefined }}
+        extraFilters={
+          <SelectField label={t("Paid by")} value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+            <option value="">{t("All")}</option>
+            {[["cash", "Cash"], ["knet", "KNET"], ["link", "Link"], ["card", "Card"], ["bank_transfer", "Bank transfer"], ["cheque", "Cheque"]].map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+          </SelectField>
+        }
+        actions={can("reports.legacy.view") ? <Link href="/sales/old-invoices" className="inline-flex h-11 items-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-muted">{t("Old system invoices")}</Link> : undefined}
         columns={[
           { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
           { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
-          { label: "Customer", render: (row) => <span className="font-medium">{row.customer_name}</span> },
+          { label: "Showroom", render: (row) => row.branch_name },
+          { label: "Customer", render: (row) => <span><span className="block font-medium">{row.customer_name}</span>{row.customer_phone ? <span className="block text-xs text-ink-soft tabular-nums">{row.customer_phone}</span> : null}</span> },
           { label: "Total", render: (row) => `${formatAmount(row.total, decimalsOf(row.currency))} ${row.currency}`, align: "end" },
           { label: "Returned", render: (row) => (Number(row.amount_credited) ? formatAmount(row.amount_credited, decimalsOf(row.currency)) : <span className="text-ink-faint">—</span>), align: "end" },
           { label: "Paid", render: (row) => (row.status === "draft" ? <span className="text-ink-faint">—</span> : formatAmount(row.amount_paid, decimalsOf(row.currency))), align: "end" },

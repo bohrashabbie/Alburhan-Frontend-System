@@ -18,12 +18,13 @@ export function PreviousSystem({ only }: { only?: "sale" }) {
   const [chosenKind, setKind] = useState("");
   const kind = only ?? chosenKind;
   const [store, setStore] = useState("");
+  const [payment, setPayment] = useState("");
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<LegacyDocument | null>(null);
-  const list = useResource<LegacyDocuments>(withQuery("/reports/legacy-documents", { company: company.id, kind: kind || undefined, warehouse: store || undefined, search: search.trim() || undefined, date_from: from || undefined, date_to: to || undefined, page }));
+  const list = useResource<LegacyDocuments>(withQuery("/reports/legacy-documents", { company: company.id, kind: kind || undefined, warehouse: store || undefined, payment_status: payment || undefined, search: search.trim() || undefined, date_from: from || undefined, date_to: to || undefined, page }));
   const decimals = decimalsOf(company.currency);
   const amount = (value: string | null) => (value === null ? <span className="text-ink-faint">—</span> : formatAmount(value, decimals));
   const r = list.data;
@@ -36,7 +37,7 @@ export function PreviousSystem({ only }: { only?: "sale" }) {
   return (
     <>
       <PageHeader title={t(only ? "Old system sales" : "Previous system")} description={t(only ? "Sales made in the old system, before the move. Open one to see its products and payment." : "Invoices, quotations, purchases and other documents made before the move. They are kept to look up; they change neither stock nor the accounts.")} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_1fr]">
         <SearchField label={t("Search")} placeholder={t("Invoice number, customer name or phone")} value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} />
         {only ? null : (
           <SelectField label={t("Type")} value={kind} onChange={(e) => { setKind(e.target.value); reset(); }}>
@@ -47,6 +48,10 @@ export function PreviousSystem({ only }: { only?: "sale" }) {
         <SelectField label={t("Showroom or store")} value={store} onChange={(e) => { setStore(e.target.value); reset(); }}>
           <option value="">{t("All")}</option>
           {stores.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+        </SelectField>
+        <SelectField label={t("Payment status")} value={payment} onChange={(e) => { setPayment(e.target.value); reset(); }}>
+          <option value="">{t("All")}</option>
+          {["Paid", "Pending", "Due", "Partial"].map((item) => <option key={item} value={item}>{t(item)}</option>)}
         </SelectField>
         <TextField label={t("From")} type="date" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} />
         <TextField label={t("To")} type="date" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} />
