@@ -4,14 +4,14 @@ import { ArrowRight, PackagePlus, PackageCheck, Plus, Send, Trash2 } from "lucid
 import { useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
-import { FamilyPicker } from "@/components/family-picker";
+import { ManualProduct } from "@/components/manual-product";
 import { ProductPicker } from "@/components/product-picker";
-import { Button, Drawer, ErrorBanner, IconButton, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Button, Drawer, ErrorBanner, IconButton, Menu, MenuDivider, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { onSubmit, useAction, useResource } from "@/lib/hooks";
+import { onSubmit, useAction } from "@/lib/hooks";
 import { DocStatus, LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
-import type { Page, Product, Transfer, Unit } from "@/lib/types";
+import type { Product, Transfer } from "@/lib/types";
 import { ImportTransfer } from "@/components/import-transfer";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -45,7 +45,10 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
     note,
     lines: lines.filter((line) => line.productId).map((line) => ({ product: line.productId, quantity: line.quantity || "0" })),
   });
-  const persist = async () => (doc ? api.patch<Transfer>(`/inventory/transfers/${doc.id}`, payload()) : api.post<Transfer>("/inventory/transfers", payload()));
+  // A transfer already sent or received is changed in place: its quantities go back, then it is
+  // sent (and, if it had been received, received) again under its own number.
+  const amend = Boolean(doc && doc.status !== "draft");
+  const persist = async () => (doc ? api.patch<Transfer>(`/inventory/transfers/${doc.id}${amend ? "/amend" : ""}`, payload()) : api.post<Transfer>("/inventory/transfers", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndSend = () =>
     save.run(async () => {
@@ -55,7 +58,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
     });
   const destroy = () =>
     remove.run(async () => {
-      if (!doc || !window.confirm("Delete this draft transfer?")) return;
+      if (!doc || !window.confirm(t("Delete this transfer? Its quantities go back to where they were."))) return;
       await api.delete(`/inventory/transfers/${doc.id}`);
       onDone();
     });
@@ -67,14 +70,14 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
       large
       wide
       onClose={onDone}
-      title={doc ? t("Draft transfer") : t("New transfer")}
+      title={amend ? `${t("Edit")} ${doc!.number}` : doc ? t("Draft transfer") : t("New transfer")}
       footer={
         <div className="flex items-center gap-2">
           {doc && can("inventory.transfer.delete") ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
           <span className="flex-1" />
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
-          <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>
-          {can("inventory.transfer.dispatch") ? (
+          <Button variant={amend ? "primary" : "secondary"} type="submit" form={formId} pending={save.pending}>{t(amend ? "Save changes" : "Save draft")}</Button>
+          {!amend && can("inventory.transfer.dispatch") ? (
             <Button pending={save.pending} onClick={saveAndSend}>
               <Send aria-hidden className="size-4" />
               {t("Send")}
@@ -174,55 +177,6 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
   );
 }
 
-/** A product that isn't in the catalogue yet: it is added to the catalogue, and the quantity in
- * hand is booked into the sending store so the transfer can go. */
-function ManualProduct({ warehouseId, warehouseName, onClose, onAdded }: { warehouseId: string; warehouseName: string; onClose: () => void; onAdded: (line: LineDraft) => void }) {
-  const { name, t } = useWorkspace();
-  const units = useResource<Page<Unit>>("/catalog/units?page_size=200&is_active=true");
-  const [values, setValues] = useState({ sku: "", name: "", name_ar: "", category: "", uom: "", quantity: "", unit_cost: "" });
-  const set = (field: keyof typeof values) => (value: string) => setValues((current) => ({ ...current, [field]: value }));
-  const unitList = units.data?.results ?? [];
-  const uom = values.uom || String(unitList.find((unit) => unit.code === "PCS")?.id ?? unitList[0]?.id ?? "");
-  const action = useAction();
-  const save = () =>
-    action.run(async () => {
-      const added = await api.post<{ product: { id: number; sku: string; name: string } }>("/inventory/transfers/manual-product", {
-        warehouse: Number(warehouseId),
-        sku: values.sku.trim(),
-        name: values.name.trim(),
-        name_ar: values.name_ar.trim(),
-        category: idOrNull(values.category),
-        uom: idOrNull(uom),
-        quantity: values.quantity || "0",
-        unit_cost: values.unit_cost || null,
-      });
-      onAdded({ product: null, productId: added.product.id, label: `${added.product.sku} · ${added.product.name}`, quantity: values.quantity });
-    });
-  return (
-    <Modal open onClose={onClose} title={t("Product not in the catalogue")}>
-      <form onSubmit={onSubmit(save)} className="flex flex-col gap-4">
-        <p className="text-sm text-ink-soft">{t("It is added to the product catalogue, and the quantity is booked into")} <span className="font-medium text-ink">{warehouseName}</span> {t("so it can be sent.")}</p>
-        <ErrorBanner error={action.error} />
-        <TextField label={t("Name")} autoFocus required value={values.name} onChange={(e) => set("name")(e.target.value)} error={action.field("name")} />
-        <TextField label={t("Name (Arabic)")} dir="rtl" value={values.name_ar} onChange={(e) => set("name_ar")(e.target.value)} />
-        <TextField label={t("Product code")} value={values.sku} onChange={(e) => set("sku")(e.target.value)} hint={t("The model number. Leave empty to make one from the name.")} error={action.field("sku")} />
-        <FamilyPicker label={t("Product family")} value={values.category} onChange={set("category")} error={action.field("category")} />
-        <div className="grid gap-4 sm:grid-cols-3">
-          <SelectField label={t("Unit")} value={uom} onChange={(e) => set("uom")(e.target.value)} error={action.field("uom")}>
-            {unitList.map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {name(unit)}</option>)}
-          </SelectField>
-          <TextField label={t("Quantity")} inputMode="decimal" required value={values.quantity} onChange={(e) => set("quantity")(e.target.value)} error={action.field("quantity")} />
-          <TextField label={t("Cost each")} inputMode="decimal" value={values.unit_cost} onChange={(e) => set("unit_cost")(e.target.value)} hint={t("Optional")} />
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>{t("Cancel")}</Button>
-          <Button type="submit" pending={action.pending} disabled={!values.name.trim() || !values.category || !(Number(values.quantity) > 0)}>{t("Add to transfer")}</Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
 /** A sent transfer: shows progress and lets the receiving side book quantities in. */
 function Viewer({ doc, onDone }: { doc: Transfer; onDone: () => void }) {
   const { can, locale, t } = useWorkspace();
@@ -298,35 +252,54 @@ function Viewer({ doc, onDone }: { doc: Transfer; onDone: () => void }) {
 }
 
 export default function TransfersPage() {
-  const { locale } = useWorkspace();
+  const { can, locale, t } = useWorkspace();
+  const [editing, setEditing] = useState<number | null>(null);
+  const remove = useAction();
+  const destroy = (row: Transfer, reload: () => void) =>
+    remove.run(async () => {
+      if (!window.confirm(`${row.number || t("Draft")}: ${t("Delete this transfer? Its quantities go back to where they were.")}`)) return;
+      await api.delete(`/inventory/transfers/${row.id}`);
+      reload();
+    });
   return (
-    <DocumentList<Transfer>
-      title="Transfers"
-      description="Move stock between warehouses: Send takes it out and shows it in transit; Receive books it in at the destination, in full or in parts."
-      endpoint="/inventory/transfers"
-      createPermission="inventory.transfer.create"
-      newLabel="New transfer"
-      extraFilters={<ImportTransfer />}
-      statuses={[["draft", "Draft"], ["in_transit", "In transit"], ["partial", "Partly received"], ["received", "Received"]]}
-      columns={[
-        { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
-        { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
-        {
-          label: "Route",
-          render: (row) => (
-            <span className="inline-flex items-center gap-2">
-              {row.from_warehouse_name}
-              <ArrowRight aria-hidden className="size-4 text-ink-soft rtl:-scale-x-100" />
-              {row.to_warehouse_name}
-            </span>
-          ),
-        },
-        { label: "Lines", render: (row) => row.lines.length, align: "end" },
-        { label: "Status", render: (row) => <DocStatus status={row.status} /> },
-      ]}
-      renderOpen={(open, close) =>
-        open === "new" ? <Editor onDone={close} /> : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />
-      }
-    />
+    <>
+      <ErrorBanner error={remove.error} />
+      <DocumentList<Transfer>
+        title="Transfers"
+        description="Move stock between warehouses: Send takes it out and shows it in transit; Receive books it in at the destination, in full or in parts."
+        endpoint="/inventory/transfers"
+        createPermission="inventory.transfer.create"
+        newLabel="New transfer"
+        extraFilters={<ImportTransfer />}
+        statuses={[["draft", "Draft"], ["in_transit", "In transit"], ["partial", "Partly received"], ["received", "Received"]]}
+        columns={[
+          { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
+          { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
+          {
+            label: "Route",
+            render: (row) => (
+              <span className="inline-flex items-center gap-2">
+                {row.from_warehouse_name}
+                <ArrowRight aria-hidden className="size-4 text-ink-soft rtl:-scale-x-100" />
+                {row.to_warehouse_name}
+              </span>
+            ),
+          },
+          { label: "Lines", render: (row) => row.lines.length, align: "end" },
+          { label: "Status", render: (row) => <DocStatus status={row.status} /> },
+        ]}
+        rowActions={(row, { open, reload }) => (
+          <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
+            <MenuItem onClick={() => { setEditing(null); open(); }}>{t("View")}</MenuItem>
+            {can("inventory.transfer.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}>{t("Edit")}</MenuItem> : null}
+            {can("inventory.transfer.delete") ? <><MenuDivider /><MenuItem onClick={() => destroy(row, reload)}><span className="text-danger">{t("Delete")}</span></MenuItem></> : null}
+          </Menu>
+        )}
+        renderOpen={(open, done) => {
+          const close = () => { setEditing(null); done(); };
+          return open === "new" ? <Editor onDone={close} /> : open.status === "draft" || editing === open.id ? <Editor key={`edit-${open.id}`} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />;
+        }}
+      />
+    </>
   );
 }

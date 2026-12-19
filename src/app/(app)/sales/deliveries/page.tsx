@@ -6,7 +6,7 @@ import { Suspense, useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
 import { InvoicePicker } from "@/components/invoice-picker";
-import { LooseEditor, LooseViewer, type LooseDelivery } from "@/components/loose-delivery";
+import { LooseEditor, LooseReturn, LooseViewer, type LooseDelivery } from "@/components/loose-delivery";
 import { PrintLink } from "@/components/print-link";
 import { Button, Drawer, ErrorBanner, Loading, Menu, MenuDivider, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
@@ -212,6 +212,7 @@ function DeliveriesList() {
   const preset = useResource<Invoice>(invoiceId ? `/sales/invoices/${invoiceId}` : null);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
+  const [returning, setReturning] = useState<{ doc: LooseDelivery; reload: () => void } | null>(null);
   const starter = preset.data && preset.data.id !== dismissed ? preset.data : null;
   // A row reached by a link (?open=) is the invoice's note itself, without the list's wrapping.
   const sourceOf = (row: NoteRow) => row.source ?? "invoice";
@@ -251,12 +252,14 @@ function DeliveriesList() {
           { label: "Warehouse", render: (row) => row.warehouse_name },
           { label: "Customer", render: (row) => <span><span className="block font-medium">{row.customer_name}</span>{row.customer_phone && row.customer_phone !== row.customer_name ? <span className="block text-xs text-ink-soft tabular-nums">{row.customer_phone}</span> : null}</span> },
           { label: "Products", render: (row) => <span className="tabular-nums">{row.products}</span>, align: "end" },
+          { label: "Returned", render: (row) => (row.source === "loose" && (row.doc as LooseDelivery).returns?.length ? <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">{t("Returned")}</span> : <span className="text-ink-faint">—</span>) },
         ]}
         rowActions={(row, { open, reload }) => (
           <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
             <MenuItem onClick={() => printRow(row)}>{t("Generate")}</MenuItem>
             <MenuItem onClick={() => { setEditing(null); open(); }}>{t("View")}</MenuItem>
             {editable(row) ? <MenuItem onClick={() => { setEditing(row.id); open(); }}>{t("Edit")}</MenuItem> : null}
+            {sourceOf(row) === "loose" && can("sales.delivery.create") ? <MenuItem onClick={() => setReturning({ doc: row.doc as LooseDelivery, reload })}>{t("Return")}</MenuItem> : null}
             {deletable(row) ? <><MenuDivider /><MenuItem onClick={() => destroy(row, reload)}><span className="text-danger">{t("Delete")}</span></MenuItem></> : null}
           </Menu>
         )}
@@ -273,6 +276,7 @@ function DeliveriesList() {
           return doc.status === "draft" ? <Editor key={open.id} doc={doc} onDone={close} /> : <Viewer key={open.id} doc={doc} onDone={close} />;
         }}
       />
+      {returning ? <LooseReturn key={returning.doc.id} doc={returning.doc} onDone={(changed) => { if (changed) returning.reload(); setReturning(null); }} /> : null}
       {starter ? <Editor key={`from-${starter.id}`} presetInvoice={starter} onDone={() => { setDismissed(starter.id); window.history.replaceState(null, "", "/sales/deliveries"); }} /> : null}
     </>
   );

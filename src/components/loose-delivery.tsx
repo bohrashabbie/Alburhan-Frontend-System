@@ -1,12 +1,13 @@
 "use client";
 
-import { Printer, Trash2 } from "lucide-react";
+import { PackagePlus, Printer, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
 import { Facts } from "@/components/document-list";
+import { ManualProduct } from "@/components/manual-product";
 import { ProductPicker } from "@/components/product-picker";
-import { Button, Drawer, ErrorBanner, IconButton, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Button, Drawer, ErrorBanner, IconButton, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction } from "@/lib/hooks";
@@ -15,11 +16,11 @@ import { today } from "@/lib/sales";
 import type { Customer, Product } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
-export type LooseLine = { id?: number; product: number; sku?: string; product_name?: string; uom?: string; category_name?: string | null; description: string; quantity: string };
+export type LooseLine = { id?: number; returned_quantity?: string; product: number; sku?: string; product_name?: string; uom?: string; category_name?: string | null; description: string; quantity: string };
 export type LooseDelivery = {
   id: number; status: string; company: number; number: string; date: string; reference: string; branch: number; branch_name: string;
   warehouse: number; warehouse_name: string; customer: number; customer_name: string; customer_phone?: string;
-  attention_to: string; project: string; address: string; notes: string; prepared_by_name?: string | null; lines: LooseLine[];
+  attention_to: string; project: string; address: string; notes: string; prepared_by_name?: string | null; returns?: { id: number; number: string; date: string; note: string }[]; lines: LooseLine[];
 };
 
 type Row = { productId: number; label: string; description: string; quantity: string };
@@ -53,6 +54,8 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
   };
   const save = useAction();
   const remove = useAction();
+  const [addingProduct, setAddingProduct] = useState(false);
+  const returned = Boolean(doc?.returns?.length);
   const mine = warehouses.find((item) => String(item.branch ?? "") === branchId);
   const warehouseValue = warehouse || (mine ? String(mine.id) : warehouses[0] ? String(warehouses[0].id) : "");
   const setRow = (index: number, patch: Partial<Row>) => setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -61,7 +64,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
     const payload = {
       company: company.id, branch: idOrNull(branchId), warehouse: idOrNull(warehouseValue), customer: customerId, date, reference,
       attention_to: attention, project, address, notes,
-      lines: rows.map((row) => ({ product: row.productId, description: row.description, quantity: row.quantity || "1" })),
+      ...(returned ? {} : { lines: rows.map((row) => ({ product: row.productId, description: row.description, quantity: row.quantity || "1" })) }),
     };
     return doc ? api.patch<LooseDelivery>(`/sales/loose-deliveries/${doc.id}`, payload) : api.post<LooseDelivery>("/sales/loose-deliveries", payload);
   };
@@ -126,7 +129,17 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
         </div>
         <section className="flex flex-col gap-3">
           <h3 className="text-base font-bold">{t("Products")}</h3>
-          <ProductPicker label={t("Add a product: search by name or code and pick it from the list")} value={null} onChange={addProduct} />
+          {returned ? (
+            <p className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning">{t("Goods of this note were returned; its products can't be changed.")}</p>
+          ) : (
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1"><ProductPicker label={t("Add a product: search by name or code and pick it from the list")} value={null} onChange={addProduct} /></div>
+              {/* A product bought outside that is not in the product list yet. */}
+              {can("inventory.transfer.create") ? (
+                <Button variant="secondary" disabled={!warehouseValue} onClick={() => setAddingProduct(true)}><PackagePlus aria-hidden className="size-4" />{t("Product not in the catalogue")}</Button>
+              ) : null}
+            </div>
+          )}
           {rows.length === 0 ? (
             <p className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-sm text-ink-soft">{t("No products yet. Search above and pick each product.")}</p>
           ) : (
@@ -160,7 +173,74 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
       </form>
+      {addingProduct ? (
+        <ManualProduct
+          warehouseId={warehouseValue}
+          warehouseName={name(warehouses.find((item) => String(item.id) === warehouseValue) ?? { name: "", name_ar: "" })}
+          addLabel="Add to delivery note"
+          onClose={() => setAddingProduct(false)}
+          onAdded={(line) => {
+            if (line.productId) setRows((current) => [...current, { productId: line.productId!, label: line.label, description: "", quantity: line.quantity || "1" }]);
+            setAddingProduct(false);
+          }}
+        />
+      ) : null}
     </Drawer>
+  );
+}
+
+/** Delivery note return, like a sale return: the quantities typed come back into the store. */
+export function LooseReturn({ doc, onDone }: { doc: LooseDelivery; onDone: (changed: boolean) => void }) {
+  const { t } = useWorkspace();
+  const [date, setDate] = useState(today());
+  const [note, setNote] = useState("");
+  const left = (line: LooseLine) => Number(line.quantity) - Number(line.returned_quantity ?? 0);
+  const [amounts, setAmounts] = useState<Record<number, string>>(() => Object.fromEntries(doc.lines.map((line) => [line.id!, ""])));
+  const action = useAction();
+  const save = () =>
+    action.run(async () => {
+      const quantities = Object.fromEntries(Object.entries(amounts).filter(([, value]) => Number(value) > 0));
+      await api.post(`/sales/loose-deliveries/${doc.id}/return`, { date, note, quantities });
+      onDone(true);
+    });
+  return (
+    <Modal open wide onClose={() => onDone(false)} title={`${t("Delivery note return")} · ${doc.number}`}>
+      <form onSubmit={onSubmit(save)} className="flex flex-col gap-4">
+        <p className="text-sm text-ink-soft">{t("Type what came back. It goes back into the stock of")} <span className="font-medium text-ink">{doc.warehouse_name}</span>.</p>
+        <ErrorBanner error={action.error} />
+        <div className="overflow-hidden rounded-xl border border-line">
+          <table className="w-full text-sm">
+            <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
+              <tr>
+                <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Product")}</th>
+                <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Delivered")}</th>
+                <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Returned")}</th>
+                <th scope="col" className="w-32 px-3 py-2.5 text-end font-medium">{t("Return now")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {doc.lines.map((line) => (
+                <tr key={line.id}>
+                  <td className="px-3 py-2.5"><span className="font-mono text-xs text-ink-soft">{line.sku}</span> <span className="font-medium">{line.product_name}</span></td>
+                  <td className="px-3 py-2.5 text-end tabular-nums">{qty(line.quantity)} {line.uom}</td>
+                  <td className="px-3 py-2.5 text-end tabular-nums">{qty(line.returned_quantity ?? "0")}</td>
+                  <td className="px-2 py-2"><input aria-label={`${t("Return now")} ${line.sku}`} inputMode="decimal" disabled={left(line) <= 0} value={amounts[line.id!] ?? ""} onChange={(e) => setAmounts({ ...amounts, [line.id!]: e.target.value })} placeholder={left(line) > 0 ? `0 – ${qty(String(left(line)))}` : "—"} className={`${LINE_INPUT} text-end tabular-nums`} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {action.field("lines") ? <p className="text-sm text-danger">{action.field("lines")}</p> : null}
+        <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
+          <TextField label={t("Date")} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <TextField label={t("Note")} value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => onDone(false)}>{t("Cancel")}</Button>
+          <Button type="submit" pending={action.pending} disabled={!Object.values(amounts).some((value) => Number(value) > 0)}><Undo2 aria-hidden className="size-4" />{t("Return")}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -179,15 +259,16 @@ export function LooseViewer({ doc, onDone, onEdit }: { doc: LooseDelivery; onDon
         <div className="overflow-hidden rounded-xl border border-line">
           <table className="w-full text-sm">
             <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
-              <tr><th scope="col" className="px-4 py-2.5 text-start font-medium">{t("Product")}</th><th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Quantity")}</th></tr>
+              <tr><th scope="col" className="px-4 py-2.5 text-start font-medium">{t("Product")}</th><th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Quantity")}</th><th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Returned")}</th></tr>
             </thead>
             <tbody className="divide-y divide-line">
               {doc.lines.map((line) => (
-                <tr key={line.id}><td className="px-4 py-2.5"><span className="font-mono text-xs text-ink-soft">{line.sku}</span> <span className="font-medium">{line.product_name}</span>{line.description ? <span className="block text-xs text-ink-soft">{line.description}</span> : null}</td><td className="px-4 py-2.5 text-end font-semibold tabular-nums">{qty(line.quantity)} {line.uom}</td></tr>
+                <tr key={line.id}><td className="px-4 py-2.5"><span className="font-mono text-xs text-ink-soft">{line.sku}</span> <span className="font-medium">{line.product_name}</span>{line.description ? <span className="block text-xs text-ink-soft">{line.description}</span> : null}</td><td className="px-4 py-2.5 text-end font-semibold tabular-nums">{qty(line.quantity)} {line.uom}</td><td className="px-4 py-2.5 text-end tabular-nums">{Number(line.returned_quantity ?? 0) ? <span className="font-semibold text-warning">{qty(line.returned_quantity!)}</span> : <span className="text-ink-faint">—</span>}</td></tr>
               ))}
             </tbody>
           </table>
         </div>
+        {doc.returns?.length ? <p className="text-sm text-ink-soft">{t("Returns")}: {doc.returns.map((back) => `${back.number} (${formatDate(back.date, locale)})`).join(", ")}</p> : null}
         {can("sales.delivery.update") ? <div className="flex justify-end border-t border-line pt-5"><Button variant="secondary" onClick={onEdit}>{t("Edit")}</Button></div> : null}
       </div>
     </Drawer>

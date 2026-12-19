@@ -6,6 +6,13 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Delete this transfer? Its quantities go back to where they were.": "حذف هذا التحويل؟ ستعود كمياته إلى حيث كانت.",
+  "Add to delivery note": "أضف إلى إشعار التسليم",
+  "so it can go out.": "ليتمكن من الخروج.",
+  "Delivery note return": "مرتجع إشعار التسليم",
+  "Type what came back. It goes back into the stock of": "اكتب ما عاد. يرجع إلى مخزون",
+  "Return now": "أرجِع الآن",
+  "Goods of this note were returned; its products can't be changed.": "أُرجعت بضائع من هذا الإشعار؛ لا يمكن تغيير منتجاته.",
   "Bill date": "تاريخ الفاتورة",
   "Every delivery note in one place, the previous system's included. A delivery note takes its products out of stock; it is not an invoice and is not counted in sales.": "كل إشعارات التسليم في مكان واحد، ومنها إشعارات النظام السابق. إشعار التسليم يُخرج منتجاته من المخزون؛ ليس فاتورة ولا يُحسب في المبيعات.",
   "Choose the customer and the store, add the products and print. The products leave that store's stock; no invoice is made and nothing is counted in sales. Deleting the note puts the stock back.": "اختر العميل والمخزن، أضف المنتجات واطبع. تخرج المنتجات من مخزون ذلك المخزن؛ لا تُنشأ فاتورة ولا يُحسب شيء في المبيعات. حذف الإشعار يعيد المخزون.",
