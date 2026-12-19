@@ -723,11 +723,30 @@ export function MenuDivider() {
 }
 
 /** `dense` trims the side padding of every cell, for lists with many columns (pass the same to the cells). */
-export function Table({ head, children, dense = false }: { head: string[]; children: ReactNode; dense?: boolean }) {
+/** With `pinned`, the table never grows past the bottom of the window: its rows scroll inside it
+ * under a fixed heading, so the left-right slider is always on screen and never has to be
+ * scrolled down to. */
+export function Table({ head, children, dense = false, pinned = false }: { head: string[]; children: ReactNode; dense?: boolean; pinned?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  useEffect(() => {
+    if (!pinned) return;
+    const measure = () => {
+      const node = box.current;
+      if (!node) return;
+      // From the table's top (where it sits with the page scrolled to the top) to the window's
+      // bottom, keeping room for the paging row under it.
+      const top = node.getBoundingClientRect().top + window.scrollY;
+      setRoom(Math.max(320, window.innerHeight - Math.min(top, window.innerHeight * 0.55) - 76));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [pinned]);
   return (
-    <div className="soft-table overflow-x-auto rounded-2xl border border-line bg-surface">
+    <div ref={box} style={pinned && room ? { maxHeight: room } : undefined} className={`soft-table ${pinned ? "overflow-auto" : "overflow-x-auto"} rounded-2xl border border-line bg-surface`}>
       <table className="w-full min-w-[32rem] text-start text-sm">
-        <thead className="border-b border-line bg-surface-muted text-xs font-semibold tracking-wide text-ink-soft uppercase">
+        <thead className={`border-b border-line bg-surface-muted text-xs font-semibold tracking-wide text-ink-soft uppercase ${pinned ? "sticky top-0 z-10" : ""}`}>
           <tr>
             {head.map((label) => (
               <th key={label} scope="col" className={`${dense ? "px-3 whitespace-nowrap" : "px-4"} py-2.5 text-start font-medium`}>
