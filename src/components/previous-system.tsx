@@ -64,7 +64,7 @@ export function LegacyDetails({ doc: open, onClose, children }: { doc: LegacyDoc
 }
 
 /** Documents made in the previous system: history to look up, outside the live books. */
-export function PreviousSystem({ only }: { only?: "sale" }) {
+export function PreviousSystem({ only }: { only?: "sale" | "sale_return" }) {
   const { company, locale, t } = useWorkspace();
   const [chosenKind, setKind] = useState("");
   const kind = only ?? chosenKind;
@@ -87,7 +87,7 @@ export function PreviousSystem({ only }: { only?: "sale" }) {
 
   return (
     <>
-      <PageHeader title={t(only ? "Old system sales" : "Previous system")} description={t(only ? "Sales made in the old system, before the move. Open one to see its products and payment." : "Invoices, quotations, purchases and other documents made before the move. They are kept to look up; they change neither stock nor the accounts.")} />
+      <PageHeader title={t(only === "sale_return" ? "Old system returns" : only ? "Old system sales" : "Previous system")} description={t(only === "sale_return" ? "Returns made in the old system. Search by return number, invoice number, customer or phone; open one to see its products." : only ? "Sales made in the old system, before the move. Open one to see its products and payment." : "Invoices, quotations, purchases and other documents made before the move. They are kept to look up; they change neither stock nor the accounts.")} />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_1fr]">
         <SearchField label={t("Search")} placeholder={t("Invoice number, customer name or phone")} value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} />
         {only ? null : (

@@ -1,6 +1,7 @@
 "use client";
 
 import { Banknote, Clock, CreditCard, LayoutGrid, Link2, Maximize, Minus, Package, PauseCircle, Plus, Printer, ReceiptText, ScanBarcode, Search, ShoppingBag, Star, Store, Tag, Trash2, TrendingUp, Undo2, UserRound, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useDeferredValue, useEffect, useRef, useState } from "react";
 
 import { CustomerPhone, CustomerPicker } from "@/components/customer-picker";
@@ -895,6 +896,13 @@ function SalesLookup({ register, replace, onClose, onShow }: { register: Registe
   const older = useResource<Page<OldRow>>(deferred.trim() && can("sales.invoice.view") ? withQuery("/sales/invoices/all", { company: company.id, search: deferred.trim(), page_size: 30 }) : null);
   const oldRows = (older.data?.results ?? []).filter((row) => row.source === "old");
   const [oldOpen, setOldOpen] = useState<OldRow | null>(null);
+  const bring = useAction();
+  const router = useRouter();
+  // An old invoice is brought here first; then the usual return opens on it.
+  const returnOld = (row: OldRow) => bring.run(async () => {
+    const invoice = await api.post<{ id: number }>(withQuery(`/sales/invoices/old/${Math.abs(row.id)}/adopt`, { company: company.id }));
+    router.push(`/sales/credit-notes?invoice=${invoice.id}`);
+  });
   if (oldOpen) {
     return <LegacyDetails doc={{ id: -oldOpen.id, kind: "sale", number: oldOpen.number, date: oldOpen.date, party: oldOpen.customer_name, phone: oldOpen.customer_phone ?? "", warehouse: oldOpen.branch_name, status: oldOpen.sale_status ?? "", payment_status: "", total: oldOpen.total, paid: oldOpen.amount_paid, due: oldOpen.amount_due, details: oldOpen.details ?? {} }} onClose={() => setOldOpen(null)} />;
   }
@@ -906,7 +914,7 @@ function SalesLookup({ register, replace, onClose, onShow }: { register: Registe
           <Search aria-hidden className="pointer-events-none absolute top-1/2 start-3.5 size-5 -translate-y-1/2 text-ink-faint" />
           <input type="search" autoFocus value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t("Invoice number, customer name or phone")} aria-label={t("Search Invoice")} className="h-12 w-full rounded-lg border border-line-strong bg-surface ps-11 pe-4 text-base" />
         </div>
-        <ErrorBanner error={sales.error} />
+        <ErrorBanner error={sales.error ?? bring.error} />
         {!sales.data ? <Loading label={t("Loading…")} /> : rows.length === 0 ? (oldRows.length ? null : <p className="py-6 text-center text-sm text-ink-soft">{t("No sales found.")}</p>) : (
           <ul className="max-h-[55vh] divide-y divide-line overflow-y-auto">
             {rows.map((sale) => (
@@ -925,8 +933,8 @@ function SalesLookup({ register, replace, onClose, onShow }: { register: Registe
         {oldRows.length ? (
           <ul className="max-h-[40vh] divide-y divide-line overflow-y-auto border-t border-line">
             {oldRows.map((row) => (
-              <li key={row.id}>
-                <button type="button" onClick={() => setOldOpen(row)} className="flex w-full flex-wrap items-center gap-3 py-2.5 text-start hover:bg-surface-muted/60">
+              <li key={row.id} className="flex items-center gap-2">
+                <button type="button" onClick={() => setOldOpen(row)} className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-2.5 text-start hover:bg-surface-muted/60">
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{row.number}</span>
                     <span className="block truncate text-xs text-ink-soft">{row.date} · {row.customer_name}{row.customer_phone && row.customer_phone !== row.customer_name ? ` · ${row.customer_phone}` : ""} · {row.branch_name}</span>
@@ -936,6 +944,7 @@ function SalesLookup({ register, replace, onClose, onShow }: { register: Registe
                     {Number(row.amount_due) > 0 ? <span className="block text-xs font-semibold text-warning tabular-nums">{t("Due")} {formatMoney(row.amount_due, company.currency, locale)}</span> : null}
                   </span>
                 </button>
+                {can("sales.credit_note.create") ? <Button variant={replace ? "primary" : "secondary"} className="!h-10" pending={bring.pending} onClick={() => returnOld(row)}><Undo2 aria-hidden className="size-4" />{t("Return")}</Button> : null}
               </li>
             ))}
           </ul>

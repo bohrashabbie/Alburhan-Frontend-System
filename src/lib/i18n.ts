@@ -6,6 +6,9 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Old system returns": "مرتجعات النظام القديم",
+  "Returns made in the old system. Search by return number, invoice number, customer or phone; open one to see its products.": "المرتجعات المسجلة في النظام القديم. ابحث برقم المرتجع أو رقم الفاتورة أو العميل أو الهاتف؛ افتح أي مرتجع لعرض أصنافه.",
+  "Something went wrong.": "حدث خطأ ما.",
   "Delete this transfer? Its quantities go back to where they were.": "حذف هذا التحويل؟ ستعود كمياته إلى حيث كانت.",
   "Add to delivery note": "أضف إلى إشعار التسليم",
   "so it can go out.": "ليتمكن من الخروج.",

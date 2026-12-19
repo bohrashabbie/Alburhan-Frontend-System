@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
 import { InvoicePicker } from "@/components/invoice-picker";
+import { PreviousSystem } from "@/components/previous-system";
 import { PrintLink } from "@/components/print-link";
 import { SalesLinesView } from "@/components/sales-lines";
 import { Button, Drawer, ErrorBanner, Loading, SelectField, TextField } from "@/components/ui";
@@ -80,7 +81,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
         <ErrorBanner error={save.error ?? remove.error} />
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            {doc ? <TextField label={t("Invoice")} value={`${doc.invoice_number} · ${doc.customer_name}`} disabled /> : <InvoicePicker label={t("Invoice")} value={invoice} onChange={(picked) => { setInvoice(picked); setRows(picked ? rowsFromInvoice(picked) : []); if (picked?.warehouse) setWarehouse(String(picked.warehouse)); }} error={save.field("invoice")} />}
+            {doc ? <TextField label={t("Invoice")} value={`${doc.invoice_number} · ${doc.customer_name}`} disabled /> : <InvoicePicker withOld label={t("Invoice")} value={invoice} onChange={(picked) => { setInvoice(picked); setRows(picked ? rowsFromInvoice(picked) : []); if (picked?.warehouse) setWarehouse(String(picked.warehouse)); }} error={save.field("invoice")} />}
           </div>
           <TextField label={t("Date")} type="date" required value={date} onChange={(e) => setDate(e.target.value)} error={save.field("date")} />
           <SelectField label={t("Returned goods go to")} value={warehouse} onChange={(e) => setWarehouse(e.target.value)} error={save.field("warehouse")} hint="They land in Returned status for inspection.">
@@ -150,7 +151,7 @@ function Viewer({ doc, onDone }: { doc: CreditNote; onDone: () => void }) {
 }
 
 function CreditNotesList() {
-  const { locale } = useWorkspace();
+  const { locale, canSee } = useWorkspace();
   const params = useSearchParams();
   const invoiceId = params.get("invoice");
   const preset = useResource<Invoice>(invoiceId ? `/sales/invoices/${invoiceId}` : null);
@@ -176,6 +177,7 @@ function CreditNotesList() {
         ]}
         renderOpen={(open, close) => (open === "new" ? <Editor onDone={close} /> : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />)}
       />
+      {canSee("reports.legacy.view") ? <div className="mt-10"><PreviousSystem only="sale_return" /></div> : null}
       {starter ? <Editor key={`from-${starter.id}`} presetInvoice={starter} onDone={() => { setDismissed(starter.id); window.history.replaceState(null, "", "/sales/credit-notes"); }} /> : null}
     </>
   );

@@ -21,6 +21,8 @@ async function fresh(invoice: Invoice): Promise<Invoice> {
   }
 }
 
+type OldInvoice = { source?: string; id: number; number: string; date: string | null; customer_name: string; branch_name?: string; total: string };
+
 /** Search posted invoices (paid or not) by number or customer and pick one (for deliveries and credit notes). */
 export function InvoicePicker({
   label,
@@ -29,6 +31,7 @@ export function InvoicePicker({
   error,
   disabled,
   customer,
+  withOld,
 }: {
   label: string;
   value: Invoice | null;
@@ -37,6 +40,8 @@ export function InvoicePicker({
   disabled?: boolean;
   /** Limit to one customer's invoices. */
   customer?: number | null;
+  /** Also find the previous system's invoices (for a return). Picking one brings it here. */
+  withOld?: boolean;
 }) {
   const { company, locale, t } = useWorkspace();
   const id = useId();
@@ -46,6 +51,26 @@ export function InvoicePicker({
   const results = useResource<Page<Invoice>>(
     open ? withQuery("/sales/invoices", { company: company.id, search: query.trim(), issued: "true", customer: customer ?? "", page_size: 8 }) : null,
   );
+  const older = useResource<Page<OldInvoice>>(
+    open && withOld && query.trim().length >= 3 ? withQuery("/sales/invoices/all", { company: company.id, search: query.trim(), page_size: 20 }) : null,
+  );
+  const oldRows = (older.data?.results ?? []).filter((row) => row.source === "old");
+  const [bringing, setBringing] = useState(false);
+  const [failure, setFailure] = useState("");
+  const pickOld = async (row: OldInvoice) => {
+    setBringing(true);
+    setFailure("");
+    try {
+      const invoice = await api.post<Invoice>(withQuery(`/sales/invoices/old/${Math.abs(row.id)}/adopt`, { company: company.id }));
+      setQuery("");
+      setOpen(false);
+      onChange(invoice);
+    } catch (problem) {
+      setFailure(problem instanceof Error ? problem.message : t("Something went wrong."));
+    } finally {
+      setBringing(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -95,11 +120,12 @@ export function InvoicePicker({
         </div>
       )}
       {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {failure ? <p className="text-sm text-danger">{failure}</p> : null}
       {open && !value ? (
         <ul role="listbox" className="absolute top-[4.25rem] z-30 max-h-72 w-full overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-lg">
           {!results.data ? (
             <li className="px-3 py-2 text-sm text-ink-soft">{t("Loading…")}</li>
-          ) : results.data.results.length === 0 ? (
+          ) : results.data.results.length === 0 && oldRows.length === 0 ? (
             <li className="px-3 py-2 text-sm text-ink-soft">{t("No open invoices found.")}</li>
           ) : (
             results.data.results.map((invoice) => (
@@ -128,6 +154,18 @@ export function InvoicePicker({
               </li>
             ))
           )}
+          {oldRows.map((row) => (
+            <li key={`old-${row.id}`}>
+              <button type="button" role="option" aria-selected={false} disabled={bringing} onClick={() => pickOld(row)} className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-muted disabled:opacity-60">
+                <span className="min-w-0">
+                  <span className="font-mono text-xs">{row.number}</span>
+                  <span className="ms-2 font-medium">{row.customer_name}</span>
+                  <span className="block text-xs text-ink-soft">{row.date ? formatDate(row.date, locale) : ""}{row.branch_name ? ` · ${row.branch_name}` : ""}</span>
+                </span>
+                <span className="shrink-0 text-end tabular-nums">{formatAmount(row.total, decimalsOf(company.currency))} {company.currency}</span>
+              </button>
+            </li>
+          ))}
         </ul>
       ) : null}
     </div>
