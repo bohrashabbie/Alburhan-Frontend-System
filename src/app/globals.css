@@ -450,10 +450,28 @@ select.control-select {
 
 /* Product tiles on the till. */
 .pos-tile {
-  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s;
+  box-shadow: 0 1px 1px rgb(22 26 38 / 0.03);
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s, border-color 0.15s;
+}
+.pos-tile:hover {
+  box-shadow: 0 10px 22px -14px rgb(22 26 38 / 0.35);
+  transform: translateY(-1px);
 }
 .pos-tile:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
+}
+/* In the sale already: a fine accent frame and the lightest wash of it. */
+.pos-tile-on {
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  box-shadow: 0 0 0 1px var(--accent), 0 8px 18px -14px var(--accent);
+}
+/* A product without a photo: one quiet placeholder for all, not a colour per family. */
+.pos-thumb {
+  background: linear-gradient(145deg, var(--surface-muted), color-mix(in srgb, var(--surface-muted) 55%, var(--line)));
+}
+/* The shelf the products lie on. */
+.pos-shelf {
+  background: color-mix(in srgb, var(--surface-muted) 60%, var(--surface));
 }
 
 /* The row of category chips: scrolls sideways without a scrollbar and fades out at its end. */

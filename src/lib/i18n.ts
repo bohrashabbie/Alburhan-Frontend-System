@@ -6,6 +6,9 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "You are changing a posted invoice. Stock and accounts are corrected when you save. What is already paid stays on the invoice.": "أنت تعدّل فاتورة مرحّلة. يتم تصحيح المخزون والحسابات عند الحفظ. المبلغ المدفوع يبقى على الفاتورة.",
+  "Delete this old invoice? It is removed from the list for good.": "حذف هذه الفاتورة القديمة؟ ستُزال من القائمة نهائياً.",
+  "Delete this invoice? Goods delivered on it come back into stock, and it is cancelled.": "حذف هذه الفاتورة؟ البضاعة المسلّمة تعود إلى المخزون وتُلغى الفاتورة.",
   "Returns": "المرتجعات",
   "New return": "مرتجع جديد",
   "Draft return": "مسودة مرتجع",

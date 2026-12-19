@@ -60,7 +60,7 @@ type TodayFigures = { sales_count: number; sales_total: string; profit: string }
  * height taken by whatever is above and below it), so the pay buttons never leave the screen and
  * only the two lists scroll. Used by the ERP's POS area and the stand-alone POS website (/till).
  */
-export function TillScreen({ offset = "6rem" }: { offset?: string }) {
+export function TillScreen({ offset = "6rem", fullScreenHref }: { offset?: string; fullScreenHref?: string }) {
   const { can, isAdmin, t } = useWorkspace();
   const { registers, loading, error } = useRegisters();
   const [choice, setChoice] = useState<number | null>(() => {
@@ -96,7 +96,7 @@ export function TillScreen({ offset = "6rem" }: { offset?: string }) {
 
   return (
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-var(--till-offset))] lg:min-h-[38rem]" style={{ "--till-offset": offset } as CSSProperties}>
-      <TillBar registers={registers} register={register} today={today.data ?? null} receiptLang={receiptLang} onReceiptLang={setReceiptLang} onPick={pick} onToday={() => setShowToday(true)} />
+      <TillBar fullScreenHref={fullScreenHref} registers={registers} register={register} today={today.data ?? null} receiptLang={receiptLang} onReceiptLang={setReceiptLang} onPick={pick} onToday={() => setShowToday(true)} />
       <Till key={register.id} register={register} receiptLang={receiptLang} onReceiptLang={setReceiptLang} onSold={() => today.mutate()} />
       {showToday ? <TodayModal register={register} showProfit={isAdmin} onClose={() => setShowToday(false)} /> : null}
     </div>
@@ -116,7 +116,7 @@ function Stat({ icon, label, value, tone, className = "", onClick }: { icon: Rea
   );
 }
 
-function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPick, onToday }: { registers: Register[]; register: Register; today: TodayFigures | null; receiptLang: ReceiptLang; onReceiptLang: (lang: ReceiptLang) => void; onPick: (id: number) => void; onToday: () => void }) {
+function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPick, onToday, fullScreenHref }: { fullScreenHref?: string; registers: Register[]; register: Register; today: TodayFigures | null; receiptLang: ReceiptLang; onReceiptLang: (lang: ReceiptLang) => void; onPick: (id: number) => void; onToday: () => void }) {
   const { company, locale, name, t } = useWorkspace();
   return (
     <div className="@container shrink-0">
@@ -140,6 +140,9 @@ function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPic
         ) : null}
         <span className="flex-1" />
         <span title={t("Receipt language")} className="hidden @3xl:inline-flex"><ReceiptLangToggle compact lang={receiptLang} onChange={onReceiptLang} /></span>
+        {fullScreenHref ? (
+          <a href={fullScreenHref} target="_blank" rel="noopener" className="hidden h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line-strong px-3 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted @2xl:flex"><Maximize aria-hidden className="size-4" />{t("Open full-screen till")}</a>
+        ) : null}
         <button type="button" title={t("Full screen")} aria-label={t("Full screen")} onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())} className="hidden size-10 shrink-0 items-center justify-center rounded-xl border border-line-strong text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink @lg:flex">
           <Maximize aria-hidden className="size-4.5" />
         </button>
@@ -189,15 +192,14 @@ const PAY_ICON: Record<PosMethod, typeof Banknote> = { cash: Banknote, knet: Cre
 
 /** A product's photo, or a tinted box when it has none (one tint per category, so shelves of the
  * same kind look alike). */
-const TINTS = ["bg-accent-soft text-accent", "bg-gold-soft text-gold-strong", "bg-success-soft text-success", "bg-sky text-sky-strong", "bg-surface-muted text-ink-soft"];
 function Thumb({ product, className, icon = "size-8" }: { product: PosProduct; className: string; icon?: string }) {
   if (product.image) {
     // eslint-disable-next-line @next/next/no-img-element -- signed S3 link
     return <img src={product.image} alt="" loading="lazy" className={`${className} bg-white object-contain`} />;
   }
   return (
-    <span aria-hidden className={`${className} flex items-center justify-center ${TINTS[product.category % TINTS.length]}`}>
-      <Package className={`${icon} opacity-45`} strokeWidth={1.4} />
+    <span aria-hidden className={`${className} pos-thumb flex items-center justify-center text-ink-faint`}>
+      <Package className={icon} strokeWidth={1.3} />
     </span>
   );
 }
@@ -311,7 +313,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
   const brandName = brand !== null ? name(brands.find((item) => item.id === brand) ?? { name: "" }) : "";
 
   return (
-    <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[clamp(25rem,35vw,32rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+    <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[clamp(22.5rem,29vw,28rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
       {/* The sale */}
       <section aria-label={t("Current sale")} className={`${CARD} @container flex min-h-0 min-w-0 flex-col overflow-hidden`}>
         <div className="flex items-center gap-1 px-4 pt-3 pb-1">
@@ -449,7 +451,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
         <div className="flex flex-col gap-2.5 border-b border-line p-3">
           <div className="relative">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 start-4 size-5 -translate-y-1/2 text-ink-faint" />
-            <input ref={searchBox} type="text" enterKeyHint="search" autoComplete="off" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} placeholder={t("Scan/Search product by name/code")} aria-label={t("Scan/Search product by name/code")} className="h-12 w-full rounded-xl border border-line-strong bg-surface ps-12 pe-12 text-base placeholder:text-ink-faint" />
+            <input ref={searchBox} type="text" enterKeyHint="search" autoComplete="off" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} placeholder={t("Scan/Search product by name/code")} aria-label={t("Scan/Search product by name/code")} className="h-[3.25rem] w-full rounded-2xl border border-line-strong bg-surface-muted/60 ps-12 pe-12 text-base font-medium transition-colors placeholder:font-normal placeholder:text-ink-faint focus:bg-surface" />
             {search ? (
               <button type="button" aria-label={t("Clear")} onClick={() => { setSearch(""); searchBox.current?.focus(); }} className="absolute top-1/2 end-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-soft hover:bg-surface-muted"><X aria-hidden className="size-4.5" /></button>
             ) : (
@@ -468,12 +470,12 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
             <button type="button" onClick={() => setPanel("brands")} className={pick(brand !== null)}><Tag aria-hidden className="size-4" /><span className="max-w-32 truncate">{brandName || t("Brand")}</span></button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto bg-surface-muted/50 p-3">
+        <div className="pos-shelf min-h-0 flex-1 overflow-y-auto p-3">
           <ErrorBanner error={catalog.error} />
           {!catalog.data ? (
             catalog.error ? null : (
-              <div role="status" aria-label={t("Loading…")} className="grid grid-cols-[repeat(auto-fill,minmax(9.75rem,1fr))] gap-3">
-                {Array.from({ length: 12 }, (_, index) => <span key={index} className="h-[13.5rem] animate-pulse rounded-2xl bg-surface" />)}
+              <div role="status" aria-label={t("Loading…")} className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2.5">
+                {Array.from({ length: 18 }, (_, index) => <span key={index} className="h-[5rem] animate-pulse rounded-2xl bg-surface" />)}
               </div>
             )
           ) : !catalog.data.price_list ? (
@@ -489,29 +491,32 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
               {search || category !== null || brand !== null || featured ? <Button variant="secondary" className="mt-2" onClick={() => { setSearch(""); showAll(); searchBox.current?.focus(); }}>{t("Show all products")}</Button> : null}
             </div>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(9.75rem,1fr))] gap-3">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))] gap-2.5">
               {products.map((product) => {
                 const line = inCart(product);
                 const out = product.stock !== null && Number(product.stock) <= 0;
                 const title = name(product);
                 return (
-                  <button key={product.id} type="button" onClick={() => add(product)} className={`pos-tile group relative flex flex-col overflow-hidden rounded-2xl border bg-surface text-start hover:shadow-[0_14px_28px_-16px_rgb(22_26_38/0.4)] ${line ? "border-accent/70 ring-1 ring-accent/20" : "border-line hover:border-line-strong"}`}>
-                    <span className="relative block">
-                      <Thumb product={product} className="h-28 w-full" icon="size-10" />
-                      {product.stock !== null ? (
-                        <span className={`absolute start-2 bottom-2 flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums shadow-sm ${out ? "text-warning" : "text-success"}`}>
-                          <span aria-hidden className={`size-1.5 rounded-full ${out ? "bg-warning" : "bg-success"}`} />
-                          {out ? t("Other stores") : `${trimQty(product.stock)} ${t("in stock")}`}
-                        </span>
-                      ) : null}
-                      {line ? <span className="absolute end-2 top-2 flex h-7 min-w-7 items-center justify-center rounded-full bg-accent px-1.5 text-sm font-bold text-white tabular-nums shadow">{trimQty(line.quantity)}</span> : null}
+                  <button key={product.id} type="button" onClick={() => add(product)} className={`pos-tile group relative flex min-h-[5rem] items-stretch gap-3 rounded-2xl border bg-surface p-1.5 text-start ${line ? "pos-tile-on border-accent" : "border-line hover:border-accent/40"}`}>
+                    <span className="relative shrink-0">
+                      <Thumb product={product} className="size-[4.25rem] rounded-xl" icon="size-6" />
+                      {line ? <span className="absolute -start-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-white tabular-nums ring-2 ring-surface">{trimQty(line.quantity)}</span> : null}
                     </span>
-                    <span className="flex flex-1 flex-col gap-0.5 p-2.5">
-                      <span className="line-clamp-2 min-h-10 text-[13px] leading-5 font-semibold">{title}</span>
-                      <span className="truncate font-mono text-xs text-ink-faint">{product.sku !== title ? product.sku : " "}</span>
-                      <span className="mt-1 flex items-center justify-between gap-1">
-                        {Number(product.price) > 0 ? <span className="text-base font-bold text-accent tabular-nums">{formatAmount(product.price, decimals)}</span> : <span className="text-xs font-semibold text-warning">{t("Type the price")}</span>}
-                        <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-accent-soft text-accent transition-colors group-hover:bg-accent group-hover:text-white"><Plus className="size-4" /></span>
+                    <span className="flex min-w-0 flex-1 flex-col py-0.5">
+                      <span className="line-clamp-2 text-[13.5px] leading-[1.15rem] font-semibold text-ink" title={title}>{title}</span>
+                      {product.sku !== title ? <span className="mt-0.5 truncate font-mono text-[11px] text-ink-faint">{product.sku}</span> : null}
+                      <span className="mt-auto flex items-end justify-between gap-2 pt-1">
+                        {Number(product.price) > 0 ? (
+                          <span className="flex items-baseline gap-1"><span className="text-[1.05rem] leading-5 font-bold text-ink tabular-nums">{formatAmount(product.price, decimals)}</span><span className="text-[10px] font-semibold text-ink-faint uppercase">{company.currency}</span></span>
+                        ) : (
+                          <span className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[11px] font-semibold text-warning">{t("Type the price")}</span>
+                        )}
+                        {product.stock !== null ? (
+                          <span className={`flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap tabular-nums ${out ? "text-warning" : "text-success"}`}>
+                            <span aria-hidden className={`size-1.5 rounded-full ${out ? "bg-warning" : "bg-success"}`} />
+                            {out ? t("Other stores") : `${trimQty(product.stock)} ${t("in stock")}`}
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                   </button>
