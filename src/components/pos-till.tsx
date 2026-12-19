@@ -839,7 +839,7 @@ function AddCustomer({ onClose, onCreated }: { onClose: () => void; onCreated: (
   const action = useAction();
   const list = groups.data?.results ?? [];
   const groupId = group ?? (list[0] ? String(list[0].id) : "");
-  const missing = !customerName.trim() || !phone || !address.trim() || !city.trim();
+  const missing = !customerName.trim() || !phone;
   return (
     <Modal open onClose={onClose} title={t("Add Customer")}>
       <form
@@ -864,8 +864,8 @@ function AddCustomer({ onClose, onCreated }: { onClose: () => void; onCreated: (
         <TextField label={`${t("Name")} *`} autoFocus required value={customerName} onChange={(e) => setCustomerName(e.target.value)} error={action.field("name")} />
         <TextField label={t("Email")} type="email" placeholder="example@example.com" value={email} onChange={(e) => setEmail(e.target.value)} error={action.field("email")} />
         <PhoneField label={`${t("Phone Number")} *`} required value={phone} onChange={setPhone} error={action.field("mobile")} />
-        <TextField label={`${t("Address")} *`} required value={address} onChange={(e) => setAddress(e.target.value)} error={action.field("address")} />
-        <TextField label={`${t("City")} *`} required value={city} onChange={(e) => setCity(e.target.value)} error={action.field("area")} />
+        <TextField label={t("Address")} value={address} onChange={(e) => setAddress(e.target.value)} error={action.field("address")} />
+        <TextField label={t("City")} value={city} onChange={(e) => setCity(e.target.value)} error={action.field("area")} />
         <div className="flex gap-2 pt-1">
           <Button variant="secondary" className="h-12" onClick={onClose}>{t("Cancel")}</Button>
           <Button type="submit" className="h-12 flex-1 text-base" pending={action.pending} disabled={missing}>{t("Submit")}</Button>
