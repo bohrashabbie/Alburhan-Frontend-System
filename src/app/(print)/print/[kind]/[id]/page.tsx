@@ -4,7 +4,7 @@ import { Printer } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 
-import { DesignPicker, InvoiceSheet, type InvoiceView, PRINT_AR, useInvoiceDesign } from "@/components/invoice-designs";
+import { InvoiceSheet, type InvoiceView, PRINT_AR, uomAr } from "@/components/invoice-designs";
 import { A4Sheet, DocTitle, type Firm, Letterhead, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
 import { Button, ErrorBanner, Loading } from "@/components/ui";
 import { withQuery } from "@/lib/api";
@@ -14,8 +14,12 @@ import type { CreditNote, DeliveryLine, DeliveryNote, Invoice, Quotation, SalesL
 import { amountInWords } from "@/lib/words";
 import { useWorkspace } from "@/lib/workspace";
 
-type Kind = "quotation" | "invoice" | "delivery" | "credit";
-const ENDPOINT: Record<Kind, string> = { quotation: "/sales/quotations", invoice: "/sales/invoices", delivery: "/sales/deliveries", credit: "/sales/credit-notes" };
+/** One invoice format for every shop: the Al-Burhan maroon and gold sheet. */
+const design = "maroon" as const;
+
+/** `loose` is a delivery note written without an invoice. */
+type Kind = "quotation" | "invoice" | "delivery" | "credit" | "loose";
+const ENDPOINT: Record<Kind, string> = { quotation: "/sales/quotations", invoice: "/sales/invoices", delivery: "/sales/deliveries", loose: "/sales/loose-deliveries", credit: "/sales/credit-notes" };
 
 type Line = SalesLine & { product_image?: string | null; category_name?: string | null };
 type Doc = Quotation & Invoice & CreditNote & DeliveryNote & { prepared_by_name?: string | null; attention?: string; customer_phone?: string; branch_address?: string; branch_phone?: string; project?: number | null; project_name?: string | null };
@@ -54,12 +58,21 @@ function PrintOld() {
   const search = useSearchParams();
   const arabic = search.get("lang") === "ar";
   const L = (text: string) => (arabic ? (PRINT_AR[text] ?? text) : text);
-  const [design, setDesign] = useInvoiceDesign(search.get("design"));
   const { company } = useWorkspace();
   const found = useResource<{ results: OldRow[] }>(withQuery(search.get("src") === "dummy" ? "/sales/quotations/dummy" : "/sales/invoices/all", { company: company.id, search: search.get("n") ?? "", page_size: 100 }));
   const firm = useResource<Firm>(`/organization/companies/${company.id}`);
   const row = found.data?.results.find((item) => item.id === -Number(id));
-  const ready = Boolean(row && (firm.data || firm.error));
+  // Arabic print: each item's Arabic name, or its family's, looked up by the code on the line.
+  const labels = (Array.isArray(row?.details?.lines) ? (row?.details?.lines as (string | number | null)[][]) : []).map((line) => String(line[0] ?? ""));
+  const codes = labels.map((text) => text.split(" · ")[0].trim()).filter(Boolean);
+  const names = useResource<Record<string, { name_ar: string; category_name_ar: string }>>(arabic && codes.length ? withQuery("/sales/invoices/arabic-names", { codes: codes.join(",") }) : null);
+  const inArabic = (text: string) => {
+    const [code, ...rest] = text.split(" · ");
+    const found = names.data?.[code.trim()];
+    const said = found?.name_ar || found?.category_name_ar;
+    return said ? `${said} · ${rest.join(" · ") || code} · ${rest.length ? code : ""}`.replace(/ · $/, "") : text;
+  };
+  const ready = Boolean(row && (firm.data || firm.error) && (!arabic || !codes.length || names.data || names.error));
   const printed = useRef(false);
   useEffect(() => {
     if (!ready || printed.current) return;
@@ -91,9 +104,9 @@ function PrintOld() {
     showPhotos: false,
     rows: lines.map((line, index) => ({
       key: index,
-      name: String(line[0] ?? ""),
+      name: arabic ? inArabic(String(line[0] ?? "")) : String(line[0] ?? ""),
       quantity: String(line[1] ?? ""),
-      uom: String(line[2] ?? ""),
+      uom: arabic ? uomAr(String(line[2] ?? "")) : String(line[2] ?? ""),
       unitPrice: Number(line[1]) ? money(Number(line[4] ?? 0) / Number(line[1])) : "",
       gross: money(Number(line[4] ?? 0) + Number(line[3] ?? 0)),
       total: money(line[4] as string),
@@ -117,7 +130,6 @@ function PrintOld() {
     <>
       <style>{`@page { size: A4; margin: 10mm; } @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-end gap-3 px-4">
-        <DesignPicker value={design} onChange={setDesign} />
         <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
       </div>
       <InvoiceSheet design={design} view={view} />
@@ -133,7 +145,6 @@ function PrintLive() {
   // A preview (of a draft quotation) is only looked at: the print dialog does not open by itself.
   const preview = search.get("preview") === "1";
   const L = (text: string) => (arabic ? (PRINT_AR[text] ?? text) : text);
-  const [design, setDesign] = useInvoiceDesign(search.get("design"));
   const { company } = useWorkspace();
   const doc = useResource<Doc>(ENDPOINT[kind] ? `${ENDPOINT[kind]}/${id}` : null);
   const firm = useResource<Firm>(`/organization/companies/${company.id}`);
@@ -156,17 +167,13 @@ function PrintLive() {
   const currency = d.currency ?? company.currency;
   const decimals = decimalsOf(currency);
   const money = (value: string | number | undefined) => formatAmount(String(value ?? 0), decimals);
-  const lines: Line[] = kind === "delivery" ? [] : (d.lines as Line[]);
+  const lines: Line[] = kind === "delivery" || kind === "loose" ? [] : (d.lines as Line[]);
   const page = receipt ? "@page { size: 80mm auto; margin: 3mm; }" : "@page { size: A4; margin: 10mm; }";
-  // The design buttons show on the A4 sales invoice, pro-forma and return (not on the receipt,
-  // the delivery note or the quotation, which keep their own layouts).
-  const designable = !receipt && (kind === "invoice" || kind === "credit" || (kind === "quotation" && Boolean(d.is_proforma)));
   const toolbar = (
     <>
       <style>{`${page} @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-end gap-3 px-4">
         {preview ? <span className="me-auto rounded-full bg-warning-soft px-3 py-1.5 text-sm font-semibold text-warning">Preview · {d.status === "draft" ? "saved as draft" : d.status}</span> : null}
-        {designable ? <DesignPicker value={design} onChange={setDesign} /> : null}
         <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
       </div>
     </>
@@ -201,10 +208,15 @@ function PrintLive() {
   }
 
   // --- Delivery note --------------------------------------------------------------------------
-  if (kind === "delivery") {
+  if (kind === "delivery" || kind === "loose") {
     const cell = "border border-black px-1.5 py-1 align-top";
     const label = `${cell} w-[20%] font-bold uppercase`;
-    const items = d.lines as unknown as (DeliveryLine & { category_name?: string | null })[];
+    const items = d.lines as unknown as (DeliveryLine & { category_name?: string | null; description?: string })[];
+    // A note written without an invoice carries its own customer contact, project and reference.
+    const loose = d as unknown as { attention_to?: string; project?: string; reference?: string };
+    const attention = kind === "loose" ? loose.attention_to : d.delivered_to;
+    const project = kind === "loose" ? loose.project : (d.project_name ?? "");
+    const order = kind === "loose" ? <>{d.date}{loose.reference ? <span className="text-neutral-500"> ({loose.reference})</span> : null}</> : <>{d.invoice_date} <span className="text-neutral-500">({d.invoice_number})</span></>;
     return (
       <>
         {toolbar}
@@ -214,9 +226,9 @@ function PrintLive() {
           <table className="mt-4 w-full border-collapse">
             <tbody>
               <tr><td className={label}>Delivery ref. no.:</td><td className={cell}>{d.number || "DRAFT"}</td><td className={label}>Date of delivery:</td><td className={cell}>{stamp(d.date, d.posted_at ?? undefined)}</td></tr>
-              <tr><td className={label}>Client:</td><td className={cell}>{d.customer_name}</td><td className={label}>Attention to:</td><td className={cell}>{d.delivered_to}</td></tr>
-              <tr><td className={label}>Phone:</td><td className={cell}>{d.customer_phone}</td><td className={label}>Project:</td><td className={cell}>{d.project_name ?? ""}</td></tr>
-              <tr><td className={label}>Warehouse:</td><td className={cell}>{d.warehouse_name}</td><td className={label}>Date of order:</td><td className={cell}>{d.invoice_date} <span className="text-neutral-500">({d.invoice_number})</span></td></tr>
+              <tr><td className={label}>Client:</td><td className={cell}>{d.customer_name}</td><td className={label}>Attention to:</td><td className={cell}>{attention}</td></tr>
+              <tr><td className={label}>Phone:</td><td className={cell}>{d.customer_phone}</td><td className={label}>Project:</td><td className={cell}>{project}</td></tr>
+              <tr><td className={label}>Warehouse:</td><td className={cell}>{d.warehouse_name}</td><td className={label}>Date of order:</td><td className={cell}>{order}</td></tr>
               <tr><td className={label}>Delivery address:</td><td className={cell} colSpan={3}>{d.address}</td></tr>
             </tbody>
           </table>
@@ -234,7 +246,7 @@ function PrintLive() {
                 <tr key={line.id ?? index} className="break-inside-avoid">
                   <td className={`${cell} text-center`}>{index + 1}</td>
                   <td className={cell}>{line.sku}</td>
-                  <td className={cell}>{line.product_name && line.product_name !== line.sku ? line.product_name : ""}</td>
+                  <td className={cell}>{[line.product_name && line.product_name !== line.sku ? line.product_name : "", line.category_name ?? "", line.description ?? ""].filter(Boolean).join(" · ")}</td>
                   <td className={`${cell} text-center tabular-nums`}>{qty(line.quantity)} {line.uom}</td>
                 </tr>
               ))}
@@ -303,11 +315,12 @@ function PrintLive() {
       const off = gross - Number(line.total_amount ?? 0) + Number(line.tax_amount ?? 0);
       return {
         key: line.id ?? index,
-        name: (arabic && line.product_name_ar) || (line.product_name ?? line.description),
+        // Arabic: the product's Arabic name, or its family's in Arabic in front of the model.
+        name: arabic ? line.product_name_ar || [line.category_name_ar, line.product_name ?? line.description].filter(Boolean).join(" · ") : (line.product_name ?? line.description),
         detail: line.description && line.description !== line.product_name ? line.description : undefined,
         image: showPhotos && line.product_type !== "service" ? line.product_image : null,
         quantity: qty(line.quantity),
-        uom: line.uom ?? "",
+        uom: arabic ? uomAr(line.uom ?? "") : (line.uom ?? ""),
         unitPrice: money(line.unit_price),
         gross: money(gross),
         total: money(line.total_amount),
@@ -378,7 +391,7 @@ function QuotationSheet({ doc, lines, firm, currency }: { doc: Doc; lines: Line[
           <tr className="text-[11px] font-bold" style={{ background: PALE }}>
             <th className={`${cell} w-8`}>S.N.</th>
             <th className={`${cell} w-24`}>Product Image</th>
-            <th className={`${cell} w-28`}>Product Code/No.</th>
+            <th className={`${cell} w-28`}>Model No.</th>
             <th className={cell}>Product Description</th>
             <th className={`${cell} w-12`}>Unit</th>
             <th className={`${cell} w-12`}>Qty</th>
@@ -403,8 +416,8 @@ function QuotationSheet({ doc, lines, firm, currency }: { doc: Doc; lines: Line[
                       <img src={line.product_image} alt="" className="mx-auto h-20 w-20 object-contain" />
                     ) : null}
                   </td>
-                  <td className={`${cell} text-center font-bold break-words`}>{line.sku}</td>
-                  <td className={`${cell} text-[11px] whitespace-pre-line`}>{line.product_spec || line.product_name}</td>
+                  <td className={`${cell} text-center font-bold break-words`}>{line.product_name || line.sku}</td>
+                  <td className={`${cell} text-[11px] whitespace-pre-line`}>{line.product_spec && line.product_spec.trim() !== (line.product_name ?? "").trim() ? line.product_spec : [line.category_name, line.product_name].filter(Boolean).join("\n")}</td>
                   <td className={`${cell} text-center`}>{line.uom === "PCS" ? "Nos." : line.uom}</td>
                   <td className={`${cell} text-center tabular-nums`}>{qty(line.quantity)}</td>
                   <td className={`${cell} text-center tabular-nums`}>{money(line.unit_price)}</td>

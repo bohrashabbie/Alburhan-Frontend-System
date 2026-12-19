@@ -6,6 +6,16 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "New delivery note (no invoice)": "إشعار تسليم جديد (بدون فاتورة)",
+  "Without invoice": "بدون فاتورة",
+  "Delivery notes of invoices": "إشعارات تسليم الفواتير",
+  "Save and print": "حفظ وطباعة",
+  "Reference No": "رقم المرجع",
+  "Attention To": "عناية",
+  "Product description": "وصف المنتج",
+  "Generate": "إنشاء",
+  "A delivery note without an invoice is a paper for the driver and the customer to sign. It does not change stock or accounts.": "إشعار التسليم بدون فاتورة ورقة يوقّعها السائق والعميل. لا يغيّر المخزون ولا الحسابات.",
+  "Delivery notes written without an invoice: choose the customer and the store, add the products and print. They do not change stock or accounts.": "إشعارات تسليم بدون فاتورة: اختر العميل والمخزن، أضف المنتجات واطبع. لا تغيّر المخزون ولا الحسابات.",
   "Discount Type": "نوع الخصم",
   "Flat": "مبلغ ثابت",
   "Percentage": "نسبة مئوية",

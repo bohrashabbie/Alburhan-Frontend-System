@@ -631,22 +631,15 @@ function FinalizeSale({ register, cart, total, decimals, method: firstMethod, on
   const stocked = cart.filter((line) => line.product.stock !== null);
   const stores = useResource<Record<string, StoreStock[]>>(stocked.length ? withQuery(`/pos/registers/${register.id}/stores`, { products: stocked.map((line) => line.product.id).join(",") }) : null);
   const [picked, setPicked] = useState<Record<number, Record<number, string>>>({});
-  /** Until the cashier changes it: this till's store first, then the stores with the most. */
   const freeEverywhere = (line: CartLine) => (stores.data?.[line.product.id] ?? []).reduce((sum, row) => sum + Number(row.free), 0);
   /** Not enough in all the stores together: the rest may come off one store, which goes below zero. */
   const short = (line: CartLine) => Boolean(stores.data) && Number(line.quantity || "0") > freeEverywhere(line);
+  /** Until the cashier changes it, the whole line comes from this till's own showroom, also when
+   * it has none (it goes below zero and is put right later). Another store is the cashier's choice. */
   const suggestion = (line: CartLine): Record<number, string> => {
-    let left = Number(line.quantity || "0");
-    const fill: Record<number, string> = {};
     const rows = stores.data?.[line.product.id] ?? [];
-    for (const row of rows) {
-      const take = Math.min(left, Number(row.free));
-      if (take > 0) fill[row.warehouse] = String(take);
-      left -= take;
-    }
     const home = rows.find((row) => row.is_register_store) ?? rows[0];
-    if (left > 0 && home) fill[home.warehouse] = String(Number(fill[home.warehouse] || "0") + left);
-    return fill;
+    return home ? { [home.warehouse]: String(Number(line.quantity || "0")) } : {};
   };
   const picks = (line: CartLine) => picked[line.product.id] ?? suggestion(line);
   const chosen = (line: CartLine) => Object.values(picks(line)).reduce((sum, value) => sum + Number(value || "0"), 0);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Printer } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ReceiptPaper, type ReceiptLang } from "@/components/print-parts";
 import { Badge, Button, ErrorBanner, SelectField, TextAreaField, TextField } from "@/components/ui";
@@ -92,6 +92,7 @@ export function minorToInput(minor: bigint, decimals: number) {
  * and call window.print() to print only it. */
 export function ReceiptSlip({ sale, lang = "ar" }: { sale: PosSale; lang?: ReceiptLang }) {
   const { locale, t } = useWorkspace();
+  usePrintOnlyTheSlip();
   const decimals = decimalsOf(sale.currency);
   const paid = sale.payments.filter((payment) => Number(payment.amount) > 0);
   // Change only comes out of cash, so the first cash line shows what was handed over (applied + change).
@@ -121,6 +122,45 @@ export function ReceiptSlip({ sale, lang = "ar" }: { sale: PosSale; lang?: Recei
       banner={sale.status === "voided" ? <div className="mt-3 border border-black py-1 text-center text-xs font-bold tracking-widest uppercase">{t("Voided")}</div> : null}
     />
   );
+}
+
+/**
+ * Printing a receipt from a screen (the Print button or Ctrl+P): only the slip goes to the
+ * printer, once, on a page exactly as long as the slip. Without this the hidden screen behind it
+ * still took up pages, so the receipt came out again on every one and the paper ran long.
+ */
+function usePrintOnlyTheSlip() {
+  useEffect(() => {
+    const clear = () => {
+      document.getElementById("print-root")?.remove();
+      document.getElementById("print-root-page")?.remove();
+      document.documentElement.classList.remove("print-root-on");
+    };
+    const before = () => {
+      clear();
+      const areas = document.querySelectorAll<HTMLElement>(".print-area");
+      const area = areas[areas.length - 1];
+      if (!area || !area.querySelector(".receipt-slip")) return;
+      const root = document.createElement("div");
+      root.id = "print-root";
+      root.appendChild(area.cloneNode(true));
+      document.body.appendChild(root);
+      // Screen pixels to millimetres, plus a little to tear off.
+      const height = Math.ceil((area.getBoundingClientRect().height * 25.4) / 96) + 10;
+      const page = document.createElement("style");
+      page.id = "print-root-page";
+      page.textContent = `@page { size: 80mm ${Math.max(height, 60)}mm; margin: 0; }`;
+      document.head.appendChild(page);
+      document.documentElement.classList.add("print-root-on");
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", clear);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", clear);
+      clear();
+    };
+  }, []);
 }
 
 const RECEIPT_LANG_KEY = "ab_receipt_lang";

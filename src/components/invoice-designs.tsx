@@ -31,8 +31,13 @@ export const PRINT_AR: Record<string, string> = {
   Date: "التاريخ", "Invoice Number": "رقم الفاتورة", "Quotation Number": "رقم العرض", "Return Number": "رقم المرتجع", "Due Date": "تاريخ الاستحقاق", "Valid Until": "صالح حتى",
   "Against Invoice": "مقابل الفاتورة", Reference: "المرجع", "Bill To": "العميل", Client: "العميل", Photo: "الصورة", Description: "البيان", Qty: "الكمية", "Unit Price": "سعر الوحدة",
   Total: "الإجمالي", SubTotal: "المجموع", Note: "ملاحظة", "In Words": "المبلغ كتابة", Discount: "الخصم", VAT: "الضريبة", "Grand Total": "الإجمالي النهائي", Paid: "المدفوع", Due: "المتبقي",
+  Warehouse: "المخزن", Shipping: "الشحن", "Delivery Note": "إشعار تسليم",
   Phone: "الهاتف", Project: "المشروع", "Thank you for your business": "شكراً لتعاملكم معنا", Item: "الصنف", Amount: "المبلغ", "Amount Due": "المبلغ المستحق",
 };
+
+/** Units as the Arabic invoice prints them. */
+const UOM_AR: Record<string, string> = { PCS: "قطعة", PC: "قطعة", NOS: "قطعة", BOX: "علبة", MTR: "متر", M: "متر", SET: "طقم", ROLL: "لفة", PKT: "عبوة", PACK: "عبوة", KG: "كجم", LTR: "لتر", CTN: "كرتون", PAIR: "زوج" };
+export const uomAr = (uom: string) => UOM_AR[uom.trim().toUpperCase()] ?? uom;
 
 export type InvoiceRow = {
   key: string | number;

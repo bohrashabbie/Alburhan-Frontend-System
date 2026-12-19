@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, FileCheck, FileSpreadsheet, FileText, Send, Snowflake, XCircle } from "lucide-react";
+import { Eye, FileCheck, FileSpreadsheet, FileText, Pencil, Printer, Send, Snowflake, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
 
@@ -98,19 +98,23 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
       large
       wide
       onClose={onDone}
-      title={doc ? t("Draft quotation") : t("New quotation")}
+      title={doc && doc.status !== "draft" ? `${t("Edit")} ${doc.number}` : doc ? t("Draft quotation") : t("New quotation")}
       footer={
         <div className="flex items-center gap-2">
-          {doc && can("sales.quotation.delete") ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
+          {doc && doc.status === "draft" && can("sales.quotation.delete") ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
           {doc ? <DownloadQuotation doc={doc} /> : null}
           <span className="flex-1" />
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
           <Button variant="secondary" pending={save.pending} onClick={preview}><Eye aria-hidden className="size-4" />{t("Preview")}</Button>
-          <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>
-          <Button pending={save.pending} onClick={saveAndSend}>
-            <Send aria-hidden className="size-4" />
-            {t("Send")}
-          </Button>
+          {doc && doc.status !== "draft" ? <Button type="submit" form={formId} pending={save.pending}>{t("Save changes")}</Button> : (
+            <>
+              <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>
+              <Button pending={save.pending} onClick={saveAndSend}>
+                <Send aria-hidden className="size-4" />
+                {t("Send")}
+              </Button>
+            </>
+          )}
         </div>
       }
     >
@@ -148,7 +152,10 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   );
 }
 
-function Viewer({ doc, onDone }: { doc: Quotation; onDone: () => void }) {
+/** A quotation books nothing, so it is corrected until it is invoiced or cancelled. */
+const editable = (doc: { status: string; frozen_warehouse?: number | null }) => ["draft", "sent", "accepted"].includes(doc.status) && !doc.frozen_warehouse;
+
+function Viewer({ doc, onDone, onEdit }: { doc: Quotation; onDone: () => void; onEdit?: () => void }) {
   const { can, locale, t } = useWorkspace();
   const router = useRouter();
   const action = useAction();
@@ -231,6 +238,12 @@ function Viewer({ doc, onDone }: { doc: Quotation; onDone: () => void }) {
         </details>
         <ErrorBanner error={action.error} />
         <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-5">
+          {onEdit && editable(doc) && can("sales.quotation.update") ? (
+            <Button variant="secondary" onClick={onEdit}>
+              <Pencil aria-hidden className="size-4" />
+              {t("Edit")}
+            </Button>
+          ) : null}
           {["draft", "sent", "accepted"].includes(doc.status) && can("sales.quotation.update") ? (
             <Button variant="ghost" pending={action.pending} onClick={cancel}>
               <XCircle aria-hidden className="size-4" />
@@ -261,8 +274,9 @@ const MENU_ITEM = "flex items-center gap-2.5";
  * same list. A dummy bill is made from an invoice's Edit screen ("Generate Dummy Bill").
  */
 function DummyScreen() {
-  const { locale, t } = useWorkspace();
+  const { can, locale, t } = useWorkspace();
   const [payment, setPayment] = useState("");
+  const [editing, setEditing] = useState<number | null>(null);
   const print = (row: DummyRow, arabic = false) =>
     window.open(row.source === "old" ? `/print/old/${-row.id}?src=dummy&n=${encodeURIComponent(row.number)}${arabic ? "&lang=ar" : ""}` : `/print/quotation/${row.id}${arabic ? "?lang=ar" : ""}`, "_blank", "noopener");
   const paid = (status?: string | null) => (status ? <Badge tone={/paid/i.test(status) ? "success" : "warning"}>{t(status)}</Badge> : <span className="text-ink-faint">—</span>);
@@ -298,14 +312,16 @@ function DummyScreen() {
           <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.reference || row.number}`} className="h-9 px-3.5 text-sm">
             <MenuItem onClick={() => print(row)}><span className={MENU_ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem>
             <MenuItem onClick={() => print(row, true)}><span className={MENU_ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem>
-            <MenuItem onClick={open}><span className={MENU_ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
+            <MenuItem onClick={() => { setEditing(null); open(); }}><span className={MENU_ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
+            {row.source !== "old" && editable(row) && can("sales.quotation.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}><span className={MENU_ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
           </Menu>
         )}
-        renderOpen={(open, close) =>
-          open === "new" ? <Editor onDone={close} /> : open.source === "old" ? (
+        renderOpen={(open, done) => {
+          const close = () => { setEditing(null); done(); };
+          return open === "new" ? <Editor onDone={close} /> : open.source === "old" ? (
             <LegacyDetails doc={{ id: -open.id, kind: "dummy_sale", number: open.number, date: open.date, party: open.customer_name, phone: open.customer_phone ?? "", warehouse: open.branch_name, status: open.sale_status ?? "", payment_status: open.payment_status ?? "", total: open.total, paid: open.amount_paid ?? null, due: open.amount_due ?? null, details: open.details ?? {} }} onClose={close} />
-          ) : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />
-        }
+          ) : open.status === "draft" || (editing === open.id && editable(open)) ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} onEdit={() => setEditing(open.id)} />;
+        }}
       />
     </Proforma.Provider>
   );
@@ -317,7 +333,8 @@ export function QuotationsScreen({ proforma = false }: { proforma?: boolean }) {
 
 function QuotationList() {
   const proforma = false;
-  const { locale, t } = useWorkspace();
+  const { can, locale, t } = useWorkspace();
+  const [editing, setEditing] = useState<number | null>(null);
   return (
     <Proforma.Provider value={proforma}>
     <DocumentList<Quotation>
@@ -336,9 +353,17 @@ function QuotationList() {
         { label: "Total", render: (row) => `${formatAmount(row.total, decimalsOf(row.currency))} ${row.currency}`, align: "end" },
         { label: "Status", render: (row) => <span className="inline-flex items-center gap-1.5"><SalesStatus status={row.status} />{row.frozen_warehouse ? <Badge tone="warning">{t("Stock held")}</Badge> : null}</span> },
       ]}
-      renderOpen={(open, close) =>
-        open === "new" ? <Editor onDone={close} /> : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />
-      }
+      rowActions={(row, { open }) => (
+        <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number || row.id}`} className="h-9 px-3.5 text-sm">
+          <MenuItem onClick={() => { setEditing(null); open(); }}><span className={MENU_ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
+          {editable(row) && can("sales.quotation.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}><span className={MENU_ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
+          <MenuItem onClick={() => window.open(`/print/quotation/${row.id}`, "_blank", "noopener")}><span className={MENU_ITEM}><Printer aria-hidden className="size-4" />{t("Print")}</span></MenuItem>
+        </Menu>
+      )}
+      renderOpen={(open, done) => {
+        const close = () => { setEditing(null); done(); };
+        return open === "new" ? <Editor onDone={close} /> : open.status === "draft" || (editing === open.id && editable(open)) ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} onEdit={() => setEditing(open.id)} />;
+      }}
     />
     </Proforma.Provider>
   );

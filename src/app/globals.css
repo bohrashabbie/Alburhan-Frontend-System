@@ -446,6 +446,32 @@ select.control-select {
   dialog::backdrop {
     display: none;
   }
+  /* A receipt printed from a screen: a copy of the slip is the only thing on the page (see
+     usePrintOnlyTheSlip), so it prints once and the paper stops where the slip ends. */
+  html.print-root-on,
+  html.print-root-on body {
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  html.print-root-on body > *:not(#print-root) {
+    display: none !important;
+  }
+  html.print-root-on #print-root {
+    display: block !important;
+    width: 80mm;
+    padding: 2mm 3mm 0;
+    box-sizing: border-box;
+  }
+  html.print-root-on #print-root .print-area {
+    position: static !important;
+    width: auto !important;
+  }
+}
+#print-root {
+  display: none;
 }
 
 /* Product tiles on the till. */

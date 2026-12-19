@@ -1,10 +1,11 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
 import { InvoicePicker } from "@/components/invoice-picker";
+import { LooseDeliveries } from "@/components/loose-delivery";
 import { PrintLink } from "@/components/print-link";
 import { Button, Drawer, ErrorBanner, Loading, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
@@ -159,16 +160,27 @@ function Viewer({ doc, onDone }: { doc: DeliveryNote; onDone: () => void }) {
 }
 
 function DeliveriesList() {
-  const { locale } = useWorkspace();
+  const { can, locale, t } = useWorkspace();
+  const router = useRouter();
   const params = useSearchParams();
   const invoiceId = params.get("invoice");
   const preset = useResource<Invoice>(invoiceId ? `/sales/invoices/${invoiceId}` : null);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const starter = preset.data && preset.data.id !== dismissed ? preset.data : null;
 
+  // Two lists, as on the previous system: notes made from invoices, and notes written without one.
+  if (params.get("view") === "loose") {
+    return <LooseDeliveries actions={<Button variant="secondary" onClick={() => router.push("/sales/deliveries")}>{t("Delivery notes of invoices")}</Button>} />;
+  }
   return (
     <>
       <DocumentList<DeliveryNote>
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => router.push("/sales/deliveries?view=loose")}>{t("Without invoice")}</Button>
+            {can("sales.delivery.create") ? <Button variant="secondary" onClick={() => router.push("/sales/deliveries?view=loose&new=1")}>{t("New delivery note (no invoice)")}</Button> : null}
+          </>
+        }
         title="Delivery notes"
         description="Hand goods over against a posted invoice, in full or in parts. Posting takes the stock out and books the cost of sale."
         endpoint="/sales/deliveries"
