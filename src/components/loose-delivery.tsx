@@ -4,9 +4,9 @@ import { Plus, Printer, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
-import { DocumentList, Facts } from "@/components/document-list";
+import { Facts } from "@/components/document-list";
 import { ProductPicker } from "@/components/product-picker";
-import { Button, Drawer, ErrorBanner, IconButton, Menu, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Button, Drawer, ErrorBanner, IconButton, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction } from "@/lib/hooks";
@@ -24,11 +24,11 @@ export type LooseDelivery = {
 
 type Row = { product: Product | null; productId: number | null; label: string; description: string; quantity: string };
 const blank = (): Row => ({ product: null, productId: null, label: "", description: "", quantity: "1" });
-const printNote = (id: number) => window.open(`/print/loose/${id}`, "_blank", "noopener");
+export const printLoose = (id: number) => window.open(`/print/loose/${id}`, "_blank", "noopener");
 
 /** A delivery note without an invoice, as the previous system's "New delivery note (no invoice)":
  * the customer, the store and the products are typed in, and it prints for signing. */
-function Editor({ doc, onDone }: { doc?: LooseDelivery; onDone: () => void }) {
+export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () => void }) {
   const { company, branch, branches, can, name, t } = useWorkspace();
   const warehouses = useWarehouses();
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -80,7 +80,7 @@ function Editor({ doc, onDone }: { doc?: LooseDelivery; onDone: () => void }) {
       large
       wide
       onClose={onDone}
-      title={doc ? `${t("Edit")} ${doc.number}` : t("New delivery note (no invoice)")}
+      title={doc ? `${t("Edit")} ${doc.number}` : t("New delivery note")}
       footer={
         <div className="flex items-center gap-2">
           {doc && can("sales.delivery.delete") ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
@@ -93,7 +93,7 @@ function Editor({ doc, onDone }: { doc?: LooseDelivery; onDone: () => void }) {
     >
       <form id={formId} onSubmit={onSubmit(saveOnly)} className="profile-section flex flex-col gap-5 pb-6">
         <ErrorBanner error={save.error ?? remove.error} />
-        <p className="rounded-xl bg-surface-muted/60 px-4 py-3 text-sm text-ink-soft">{t("A delivery note without an invoice is a paper for the driver and the customer to sign. It does not change stock or accounts.")}</p>
+        <p className="rounded-xl bg-surface-muted/60 px-4 py-3 text-sm text-ink-soft">{t("Choose the customer and the store, add the products and print. This paper is for the driver and the customer to sign; it does not change stock or accounts.")}</p>
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             {doc && !customer ? (
@@ -159,10 +159,10 @@ function Editor({ doc, onDone }: { doc?: LooseDelivery; onDone: () => void }) {
   );
 }
 
-function Viewer({ doc, onDone, onEdit }: { doc: LooseDelivery; onDone: () => void; onEdit: () => void }) {
+export function LooseViewer({ doc, onDone, onEdit }: { doc: LooseDelivery; onDone: () => void; onEdit: () => void }) {
   const { can, locale, t } = useWorkspace();
   return (
-    <Drawer open large wide onClose={onDone} title={doc.number} action={<Button variant="secondary" className="h-9" onClick={() => printNote(doc.id)}><Printer aria-hidden className="size-4" />{t("Print / PDF")}</Button>}>
+    <Drawer open large wide onClose={onDone} title={doc.number} action={<Button variant="secondary" className="h-9" onClick={() => printLoose(doc.id)}><Printer aria-hidden className="size-4" />{t("Print / PDF")}</Button>}>
       <div className="profile-section flex flex-col gap-6 pb-6">
         <Facts items={[[t("Customer"), doc.customer_name], [t("Date"), formatDate(doc.date, locale)], [t("Warehouse"), doc.warehouse_name], [t("Reference No"), doc.reference || "—"]]} />
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-soft">
@@ -186,41 +186,5 @@ function Viewer({ doc, onDone, onEdit }: { doc: LooseDelivery; onDone: () => voi
         {can("sales.delivery.update") ? <div className="flex justify-end border-t border-line pt-5"><Button variant="secondary" onClick={onEdit}>{t("Edit")}</Button></div> : null}
       </div>
     </Drawer>
-  );
-}
-
-/** The list of delivery notes written without an invoice, laid out as the previous system's
- * Delivery Notes list: date, reference, warehouse, customer, and Generate / View on every row. */
-export function LooseDeliveries({ actions }: { actions?: React.ReactNode }) {
-  const { can, locale, t } = useWorkspace();
-  const [editing, setEditing] = useState<number | null>(null);
-  return (
-    <DocumentList<LooseDelivery>
-      title="Delivery notes"
-      description="Delivery notes written without an invoice: choose the customer and the store, add the products and print. They do not change stock or accounts."
-      endpoint="/sales/loose-deliveries"
-      createPermission="sales.delivery.create"
-      newLabel="New delivery note (no invoice)"
-      statuses={[]}
-      actions={actions}
-      columns={[
-        { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
-        { label: "Reference", render: (row) => <span className="font-mono text-xs">{row.number}{row.reference ? ` · ${row.reference}` : ""}</span> },
-        { label: "Warehouse", render: (row) => row.warehouse_name },
-        { label: "Customer", render: (row) => <span><span className="block font-medium">{row.customer_name}</span>{row.customer_phone && row.customer_phone !== row.customer_name ? <span className="block text-xs text-ink-soft tabular-nums">{row.customer_phone}</span> : null}</span> },
-        { label: "Products", render: (row) => <span className="tabular-nums">{row.lines.length}</span>, align: "end" },
-      ]}
-      rowActions={(row, { open }) => (
-        <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
-          <MenuItem onClick={() => printNote(row.id)}>{t("Generate")}</MenuItem>
-          <MenuItem onClick={() => { setEditing(null); open(); }}>{t("View")}</MenuItem>
-          {can("sales.delivery.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}>{t("Edit")}</MenuItem> : null}
-        </Menu>
-      )}
-      renderOpen={(open, done) => {
-        const close = () => { setEditing(null); done(); };
-        return open === "new" ? <Editor onDone={close} /> : editing === open.id ? <Editor key={`edit-${open.id}`} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} onEdit={() => setEditing(open.id)} />;
-      }}
-    />
   );
 }

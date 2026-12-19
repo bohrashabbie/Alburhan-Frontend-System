@@ -47,7 +47,7 @@ function sums(lines: Line[], decimals: number) {
  */
 export default function PrintDocument() {
   const { kind } = useParams<{ kind: string }>();
-  return kind === "old" ? <PrintOld /> : <PrintLive />;
+  return kind === "old" ? <PrintOld /> : kind === "olddn" ? <PrintOldDelivery /> : <PrintLive />;
 }
 
 type OldRow = { id: number; number: string; date: string | null; customer_name: string; customer_phone?: string; branch_name: string; total: string; amount_paid: string; amount_due: string; sale_status?: string; details?: Record<string, string | number | null | (string | number | null)[][]> };
@@ -133,6 +133,77 @@ function PrintOld() {
         <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
       </div>
       <InvoiceSheet design={design} view={view} />
+    </>
+  );
+}
+
+type OldNoteRow = { id: number; number: string; date: string | null; invoice_number: string; warehouse_name: string; customer_name: string; customer_phone: string; doc: { attention_to: string; project: string; notes: string; prepared_by_name: string; lines: { sku: string; product_name: string; quantity: string; uom: string }[] } };
+
+/** A delivery note of the previous system, on the same sheet as this system's delivery notes. */
+function PrintOldDelivery() {
+  const { id } = useParams<{ id: string }>();
+  const search = useSearchParams();
+  const { company } = useWorkspace();
+  const found = useResource<{ results: OldNoteRow[] }>(withQuery("/sales/loose-deliveries/all", { company: company.id, search: search.get("n") ?? "", page_size: 100 }));
+  const firm = useResource<Firm>(`/organization/companies/${company.id}`);
+  const row = found.data?.results.find((item) => item.id === -Number(id));
+  const ready = Boolean(row && (firm.data || firm.error));
+  const printed = useRef(false);
+  useEffect(() => {
+    if (!ready || printed.current) return;
+    printed.current = true;
+    const timer = window.setTimeout(() => window.print(), 900);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
+  if (found.error) return <div className="mx-auto max-w-3xl"><ErrorBanner error={found.error} /></div>;
+  if (found.data && !row) return <div className="mx-auto max-w-3xl"><ErrorBanner error={{ message: "This delivery note was not found." } as never} /></div>;
+  if (!ready || !row) return <Loading />;
+  const cell = "border border-black px-1.5 py-1 align-top";
+  const label = `${cell} w-[20%] font-bold uppercase`;
+  return (
+    <>
+      <style>{`@page { size: A4; margin: 10mm; } @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
+      <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-end gap-3 px-4">
+        <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
+      </div>
+      <A4Sheet className="text-[12px]">
+        <Letterhead firm={firm.data} />
+        <DocTitle>Delivery Note</DocTitle>
+        <table className="mt-4 w-full border-collapse">
+          <tbody>
+            <tr><td className={label}>Delivery ref. no.:</td><td className={cell}>{row.number}</td><td className={label}>Date of delivery:</td><td className={cell}>{row.date ?? ""}</td></tr>
+            <tr><td className={label}>Client:</td><td className={cell}>{row.customer_name}</td><td className={label}>Attention to:</td><td className={cell}>{row.doc.attention_to}</td></tr>
+            <tr><td className={label}>Phone:</td><td className={cell}>{row.customer_phone !== row.customer_name ? row.customer_phone : ""}</td><td className={label}>Project:</td><td className={cell}>{row.doc.project}</td></tr>
+            <tr><td className={label}>Warehouse:</td><td className={cell}>{row.warehouse_name}</td><td className={label}>Invoice:</td><td className={cell}>{row.invoice_number}</td></tr>
+          </tbody>
+        </table>
+        <table className="mt-5 w-full border-collapse">
+          <thead>
+            <tr className="font-bold uppercase">
+              <th className={`${cell} w-12 text-center`}>Sl.No</th>
+              <th className={`${cell} text-start`}>Item name</th>
+              <th className={`${cell} text-start`}>Product description</th>
+              <th className={`${cell} w-28 text-center`}>Qty</th>
+            </tr>
+          </thead>
+          <tbody>
+            {row.doc.lines.map((line, index) => (
+              <tr key={index} className="break-inside-avoid">
+                <td className={`${cell} text-center`}>{index + 1}</td>
+                <td className={cell}>{line.sku}</td>
+                <td className={cell}>{line.product_name !== line.sku ? line.product_name : ""}</td>
+                <td className={`${cell} text-center tabular-nums`}>{qty(line.quantity)} {line.uom}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {row.doc.notes ? <p className="mt-3 whitespace-pre-line">{row.doc.notes}</p> : null}
+        <div className="mt-12 flex items-end justify-between text-[12px]">
+          <p>PREPARED BY: {row.doc.prepared_by_name}</p>
+          <p>RECEIVED BY</p>
+        </div>
+        <PrintFooter firm={firm.data} serif />
+      </A4Sheet>
     </>
   );
 }

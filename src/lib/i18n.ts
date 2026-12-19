@@ -6,6 +6,9 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Every delivery note in one place, the previous system's included. New delivery note: choose the customer and the store, add the products and print.": "كل إشعارات التسليم في مكان واحد، ومنها إشعارات النظام السابق. إشعار تسليم جديد: اختر العميل والمخزن، أضف المنتجات واطبع.",
+  "Choose the customer and the store, add the products and print. This paper is for the driver and the customer to sign; it does not change stock or accounts.": "اختر العميل والمخزن، أضف المنتجات واطبع. هذه الورقة يوقعها السائق والعميل، ولا تغيّر المخزون أو الحسابات.",
+  "Prepared by": "أعدّه",
   "New delivery note (no invoice)": "إشعار تسليم جديد (بدون فاتورة)",
   "Without invoice": "بدون فاتورة",
   "Delivery notes of invoices": "إشعارات تسليم الفواتير",

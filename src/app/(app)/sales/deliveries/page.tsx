@@ -1,13 +1,14 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { Printer } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
 import { InvoicePicker } from "@/components/invoice-picker";
-import { LooseDeliveries } from "@/components/loose-delivery";
+import { LooseEditor, LooseViewer, type LooseDelivery } from "@/components/loose-delivery";
 import { PrintLink } from "@/components/print-link";
-import { Button, Drawer, ErrorBanner, Loading, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Button, Drawer, ErrorBanner, Loading, Menu, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
@@ -159,43 +160,101 @@ function Viewer({ doc, onDone }: { doc: DeliveryNote; onDone: () => void }) {
   );
 }
 
+type OldLine = { sku: string; product_name: string; description: string; quantity: string; uom: string };
+type OldNote = { attention_to: string; project: string; notes: string; staff_note: string; prepared_by_name: string; lines: OldLine[] };
+/** One row of the single delivery-note list: a note of an invoice, one written without an
+ * invoice, or one of the previous system. `doc` is the note itself. */
+type NoteRow = {
+  id: number; source?: "invoice" | "loose" | "old"; status: string; date: string | null; number: string; reference: string; invoice_number: string;
+  warehouse_name: string; customer_name: string; customer_phone: string; products: number; doc: DeliveryNote | LooseDelivery | OldNote;
+};
+
+const printRow = (row: NoteRow) =>
+  window.open(row.source === "old" ? `/print/olddn/${-row.id}?n=${encodeURIComponent(row.number)}` : row.source === "loose" ? `/print/loose/${(row.doc as LooseDelivery).id}` : `/print/delivery/${row.id}`, "_blank", "noopener");
+
+/** A delivery note of the previous system: its products as they were written there. */
+function OldViewer({ row, onDone }: { row: NoteRow; onDone: () => void }) {
+  const { locale, t } = useWorkspace();
+  const doc = row.doc as OldNote;
+  return (
+    <Drawer open large wide onClose={onDone} title={row.number} action={<Button variant="secondary" className="h-9" onClick={() => printRow(row)}><Printer aria-hidden className="size-4" />{t("Print / PDF")}</Button>}>
+      <div className="profile-section flex flex-col gap-6 pb-6">
+        <Facts items={[[t("Customer"), row.customer_name], [t("Date"), row.date ? formatDate(row.date, locale) : "—"], [t("Warehouse"), row.warehouse_name], [t("Invoice"), row.invoice_number || "—"]]} />
+        <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-soft">
+          {doc.attention_to ? <span>{t("Attention To")}: <span className="text-ink">{doc.attention_to}</span></span> : null}
+          {doc.project ? <span>{t("Project")}: <span className="text-ink">{doc.project}</span></span> : null}
+          {doc.prepared_by_name ? <span>{t("Prepared by")}: <span className="text-ink">{doc.prepared_by_name}</span></span> : null}
+        </div>
+        {doc.notes ? <p className="text-sm whitespace-pre-line">{doc.notes}</p> : null}
+        <div className="overflow-hidden rounded-xl border border-line">
+          <table className="w-full text-sm">
+            <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
+              <tr><th scope="col" className="px-4 py-2.5 text-start font-medium">{t("Product")}</th><th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Quantity")}</th></tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {doc.lines.map((line, index) => (
+                <tr key={index}><td className="px-4 py-2.5"><span className="font-mono text-xs text-ink-soft">{line.sku}</span> <span className="font-medium">{line.product_name}</span></td><td className="px-4 py-2.5 text-end font-semibold tabular-nums">{qty(line.quantity)} {line.uom}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Drawer>
+  );
+}
+
+/** Every delivery note in one list with one "New" button, as on the previous system. */
 function DeliveriesList() {
   const { can, locale, t } = useWorkspace();
-  const router = useRouter();
   const params = useSearchParams();
   const invoiceId = params.get("invoice");
   const preset = useResource<Invoice>(invoiceId ? `/sales/invoices/${invoiceId}` : null);
   const [dismissed, setDismissed] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
   const starter = preset.data && preset.data.id !== dismissed ? preset.data : null;
+  // A row reached by a link (?open=) is the invoice's note itself, without the list's wrapping.
+  const sourceOf = (row: NoteRow) => row.source ?? "invoice";
+  const noteOf = (row: NoteRow) => (row.source ? row.doc : (row as unknown as DeliveryNote));
+  const editable = (row: NoteRow) => (sourceOf(row) === "loose" ? can("sales.delivery.update") : sourceOf(row) === "invoice" && row.status === "draft" && can("sales.delivery.update"));
 
-  // Two lists, as on the previous system: notes made from invoices, and notes written without one.
-  if (params.get("view") === "loose") {
-    return <LooseDeliveries actions={<Button variant="secondary" onClick={() => router.push("/sales/deliveries")}>{t("Delivery notes of invoices")}</Button>} />;
-  }
   return (
     <>
-      <DocumentList<DeliveryNote>
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => router.push("/sales/deliveries?view=loose")}>{t("Without invoice")}</Button>
-            {can("sales.delivery.create") ? <Button variant="secondary" onClick={() => router.push("/sales/deliveries?view=loose&new=1")}>{t("New delivery note (no invoice)")}</Button> : null}
-          </>
-        }
+      <DocumentList<NoteRow>
         title="Delivery notes"
-        description="Hand goods over against a posted invoice, in full or in parts. Posting takes the stock out and books the cost of sale."
-        endpoint="/sales/deliveries"
+        description="Every delivery note in one place, the previous system's included. New delivery note: choose the customer and the store, add the products and print."
+        endpoint="/sales/loose-deliveries/all"
+        openEndpoint="/sales/deliveries"
         createPermission="sales.delivery.create"
         newLabel="New delivery note"
-        statuses={[["draft", "Draft"], ["posted", "Delivered"]]}
+        statuses={[]}
+        showroomFilter
         columns={[
-          { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
-          { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
-          { label: "Invoice", render: (row) => <span className="font-mono text-xs">{row.invoice_number}</span> },
-          { label: "Customer", render: (row) => <span className="font-medium">{row.customer_name}</span> },
+          { label: "Date", render: (row) => <span className="tabular-nums">{row.date ? formatDate(row.date, locale) : "—"}</span> },
+          { label: "Reference", render: (row) => <span className="font-mono text-xs">{row.number || t("Draft")}{row.reference ? ` · ${row.reference}` : ""}</span> },
+          { label: "Invoice", render: (row) => (row.invoice_number ? <span className="font-mono text-xs">{row.invoice_number}</span> : <span className="text-ink-faint">—</span>) },
           { label: "Warehouse", render: (row) => row.warehouse_name },
-          { label: "Status", render: (row) => <SalesStatus status={row.status} posted="Delivered" /> },
+          { label: "Customer", render: (row) => <span><span className="block font-medium">{row.customer_name}</span>{row.customer_phone && row.customer_phone !== row.customer_name ? <span className="block text-xs text-ink-soft tabular-nums">{row.customer_phone}</span> : null}</span> },
+          { label: "Products", render: (row) => <span className="tabular-nums">{row.products}</span>, align: "end" },
         ]}
-        renderOpen={(open, close) => (open === "new" ? <Editor onDone={close} /> : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />)}
+        rowActions={(row, { open }) => (
+          <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
+            <MenuItem onClick={() => printRow(row)}>{t("Generate")}</MenuItem>
+            <MenuItem onClick={() => { setEditing(null); open(); }}>{t("View")}</MenuItem>
+            {editable(row) ? <MenuItem onClick={() => { setEditing(row.id); open(); }}>{t("Edit")}</MenuItem> : null}
+          </Menu>
+        )}
+        renderOpen={(open, done) => {
+          const close = () => { setEditing(null); done(); };
+          if (open === "new") return <LooseEditor onDone={close} />;
+          const source = sourceOf(open);
+          if (source === "old") return <OldViewer key={open.id} row={open} onDone={close} />;
+          if (source === "loose") {
+            const doc = noteOf(open) as LooseDelivery;
+            return editing === open.id ? <LooseEditor key={`edit-${open.id}`} doc={doc} onDone={close} /> : <LooseViewer key={open.id} doc={doc} onDone={close} onEdit={() => setEditing(open.id)} />;
+          }
+          const doc = noteOf(open) as DeliveryNote;
+          return doc.status === "draft" ? <Editor key={open.id} doc={doc} onDone={close} /> : <Viewer key={open.id} doc={doc} onDone={close} />;
+        }}
       />
       {starter ? <Editor key={`from-${starter.id}`} presetInvoice={starter} onDone={() => { setDismissed(starter.id); window.history.replaceState(null, "", "/sales/deliveries"); }} /> : null}
     </>
