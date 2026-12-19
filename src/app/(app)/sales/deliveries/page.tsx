@@ -1,7 +1,7 @@
 "use client";
 
 import { Printer } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { DocumentList, Facts } from "@/components/document-list";
@@ -207,6 +207,7 @@ function OldViewer({ row, onDone }: { row: NoteRow; onDone: () => void }) {
 function DeliveriesList() {
   const { can, company, isAdmin, locale, t } = useWorkspace();
   const remove = useAction();
+  const router = useRouter();
   const params = useSearchParams();
   const invoiceId = params.get("invoice");
   const preset = useResource<Invoice>(invoiceId ? `/sales/invoices/${invoiceId}` : null);
@@ -218,6 +219,19 @@ function DeliveriesList() {
   const sourceOf = (row: NoteRow) => row.source ?? "invoice";
   const noteOf = (row: NoteRow) => (row.source ? row.doc : (row as unknown as DeliveryNote));
   const editable = (row: NoteRow) => (sourceOf(row) === "loose" ? can("sales.delivery.update") : sourceOf(row) === "invoice" && row.status === "draft" && can("sales.delivery.update"));
+
+  // Return on every note. One without an invoice gets a delivery note return; one of an invoice
+  // goes back as a return on that invoice; an old-system note is brought here first.
+  const returnable = (row: NoteRow) => (sourceOf(row) === "invoice" ? row.status === "posted" && can("sales.credit_note.create") : can("sales.delivery.create"));
+  const giveBack = (row: NoteRow, reload: () => void) =>
+    remove.run(async () => {
+      const source = sourceOf(row);
+      if (source === "loose") return setReturning({ doc: row.doc as LooseDelivery, reload });
+      if (source === "invoice") return router.push(`/sales/credit-notes?invoice=${(noteOf(row) as DeliveryNote).invoice}`);
+      const made = await api.post<{ invoice?: number; doc?: LooseDelivery }>(`/sales/loose-deliveries/old/${-row.id}/adopt?company=${company.id}`);
+      if (made.invoice) router.push(`/sales/credit-notes?invoice=${made.invoice}`);
+      else if (made.doc) { reload(); setReturning({ doc: made.doc, reload }); }
+    });
 
   // Deleting gives the goods back to the store. An old-system note is history only, and only
   // the administrator removes it.
@@ -259,7 +273,7 @@ function DeliveriesList() {
             <MenuItem onClick={() => printRow(row)}>{t("Generate")}</MenuItem>
             <MenuItem onClick={() => { setEditing(null); open(); }}>{t("View")}</MenuItem>
             {editable(row) ? <MenuItem onClick={() => { setEditing(row.id); open(); }}>{t("Edit")}</MenuItem> : null}
-            {sourceOf(row) === "loose" && can("sales.delivery.create") ? <MenuItem onClick={() => setReturning({ doc: row.doc as LooseDelivery, reload })}>{t("Return")}</MenuItem> : null}
+            {returnable(row) ? <MenuItem onClick={() => giveBack(row, reload)}>{t("Return")}</MenuItem> : null}
             {deletable(row) ? <><MenuDivider /><MenuItem onClick={() => destroy(row, reload)}><span className="text-danger">{t("Delete")}</span></MenuItem></> : null}
           </Menu>
         )}
