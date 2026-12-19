@@ -13,6 +13,7 @@ import { formatMoney } from "@/lib/format";
 import { useAction, useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount, fromMinor, toMinor } from "@/lib/money";
 import { formatTime, lineTotals, POS_METHODS, PrintButton, ReceiptLangToggle, ReceiptSlip, trimQty, useReceiptLang, useRegisters } from "@/lib/pos";
+import { today } from "@/lib/sales";
 import type { Customer, CustomerGroup, LegacyDocument, Page, PosCatalog, PosMethod, PosProduct, PosSale, Register, StoreStock } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -217,6 +218,8 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [reference, setReference] = useState("");
+  // The bill's date, as on the previous system's till: today unless the cashier picks an earlier day.
+  const [billDate, setBillDate] = useState(today());
   const [discount, setDiscount] = useState<OrderDiscount>({ mode: "amount", value: "" });
   const [shipping, setShipping] = useState("");
   const [sample, setSample] = useState(false);
@@ -248,6 +251,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
     setCart([]);
     setCustomer(null);
     setReference("");
+    setBillDate(today());
     setDiscount({ mode: "amount", value: "" });
     setShipping("");
     setSample(false);
@@ -347,7 +351,14 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
           {can("partners.customer.create") ? (
             <button type="button" aria-label={t("Add customer")} title={t("Add customer")} onClick={() => setPanel("customer")} className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent transition-colors hover:bg-accent hover:text-white"><Plus aria-hidden className="size-5" /></button>
           ) : null}
-          <input aria-label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("Reference")} className="h-11 w-28 shrink-0 rounded-xl border border-line-strong bg-surface px-3 text-sm" />
+        </div>
+        {/* The bill's date and the reference, as on the previous system's till. */}
+        <div className="flex items-center gap-2 px-3 pb-3">
+          <label className={`flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border ps-3 pe-1.5 text-sm ${billDate !== today() ? "border-warning bg-warning-soft text-warning" : "border-line-strong bg-surface"}`}>
+            <span className={`shrink-0 text-xs font-semibold ${billDate !== today() ? "" : "text-ink-soft"}`}>{t("Bill date")}</span>
+            <input type="date" value={billDate} max={today()} onChange={(e) => setBillDate(e.target.value || today())} className="h-8 min-w-0 flex-1 bg-transparent text-sm font-semibold tabular-nums outline-none" />
+          </label>
+          <input aria-label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("Reference")} className="h-10 w-32 shrink-0 rounded-xl border border-line-strong bg-surface px-3 text-sm" />
         </div>
 
         <div className="min-h-[9.5rem] flex-1 overflow-y-auto border-t border-line">
@@ -540,6 +551,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
               register: register.id,
               customer: customer?.id ?? null,
               reference,
+              date: billDate,
               sample,
               shipping: fromMinor(figures.ship, decimals),
               lines: cart.map((line, index) => ({
