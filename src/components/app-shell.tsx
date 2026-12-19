@@ -88,7 +88,7 @@ export function AccountMenu() {
     ["/my-leave", t("My leave"), CalendarDays, true],
     ["/overview", t("Home"), House, true],
     ["/till", t("Full-screen till"), ShoppingCart, canSee("pos.sale.create")],
-    ["/settings/companies", t("Settings"), Settings, canSee("organization.company.view") || canSee("users.user.view")],
+    ["/settings/companies", t("Settings"), Settings, canSee("admin")],
   ];
 
   return (

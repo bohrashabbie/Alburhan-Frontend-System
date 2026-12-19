@@ -101,8 +101,11 @@ export function WorkspaceProvider({
           grant.permissions.includes(code) &&
           (grant.branch === null || (branch !== null && grant.branch === branch.id)),
       );
+    const isAdmin = me.is_superuser || grants.some((grant) => grant.role === "administrator" && grant.branch === null);
+    // "admin" is not a permission of a role: it marks what only an administrator is shown
+    // (the Settings menu), whatever the shop roles may read.
     const canSee = (code: string) =>
-      me.is_superuser || grants.some((grant) => grant.permissions.includes(code));
+      code === "admin" ? isAdmin : me.is_superuser || grants.some((grant) => grant.permissions.includes(code));
 
     const remember = (next: { company: number; branch: number | null }) => {
       writeStored(me.id, next);
@@ -117,7 +120,7 @@ export function WorkspaceProvider({
       companies,
       branches,
       companyWide,
-      isAdmin: me.is_superuser || grants.some((grant) => grant.role === "administrator" && grant.branch === null),
+      isAdmin,
       setCompany: (id) => remember({ company: id, branch: null }),
       setBranch: (id) => remember({ company: company.id, branch: id }),
       setLocale: (next) => {

@@ -6,6 +6,15 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Every delivery note in one place, the previous system's included. A delivery note takes its products out of stock; it is not an invoice and is not counted in sales.": "كل إشعارات التسليم في مكان واحد، ومنها إشعارات النظام السابق. إشعار التسليم يُخرج منتجاته من المخزون؛ ليس فاتورة ولا يُحسب في المبيعات.",
+  "Choose the customer and the store, add the products and print. The products leave that store's stock; no invoice is made and nothing is counted in sales. Deleting the note puts the stock back.": "اختر العميل والمخزن، أضف المنتجات واطبع. تخرج المنتجات من مخزون ذلك المخزن؛ لا تُنشأ فاتورة ولا يُحسب شيء في المبيعات. حذف الإشعار يعيد المخزون.",
+  "Delete this delivery note? Its products go back into stock.": "حذف إشعار التسليم هذا؟ ستعود منتجاته إلى المخزون.",
+  "Delete this old delivery note? It is history only: stock does not change.": "حذف إشعار التسليم القديم هذا؟ هو سجل فقط: المخزون لا يتغير.",
+  "Add a product: search by name or code and pick it from the list": "أضف منتجًا: ابحث بالاسم أو الرمز واختره من القائمة",
+  "No products yet. Search above and pick each product.": "لا توجد منتجات بعد. ابحث في الأعلى واختر كل منتج.",
+  "Products on this note": "المنتجات في هذا الإشعار",
+  "Settings are for the administrator": "الإعدادات للمسؤول فقط",
+  "Ask the administrator if something here needs changing.": "اطلب من المسؤول إذا احتاج شيء هنا إلى تغيير.",
   "Every delivery note in one place, the previous system's included. New delivery note: choose the customer and the store, add the products and print.": "كل إشعارات التسليم في مكان واحد، ومنها إشعارات النظام السابق. إشعار تسليم جديد: اختر العميل والمخزن، أضف المنتجات واطبع.",
   "Choose the customer and the store, add the products and print. This paper is for the driver and the customer to sign; it does not change stock or accounts.": "اختر العميل والمخزن، أضف المنتجات واطبع. هذه الورقة يوقعها السائق والعميل، ولا تغيّر المخزون أو الحسابات.",
   "Prepared by": "أعدّه",

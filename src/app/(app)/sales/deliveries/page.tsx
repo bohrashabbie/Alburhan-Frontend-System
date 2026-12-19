@@ -8,7 +8,7 @@ import { DocumentList, Facts } from "@/components/document-list";
 import { InvoicePicker } from "@/components/invoice-picker";
 import { LooseEditor, LooseViewer, type LooseDelivery } from "@/components/loose-delivery";
 import { PrintLink } from "@/components/print-link";
-import { Button, Drawer, ErrorBanner, Loading, Menu, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Button, Drawer, ErrorBanner, Loading, Menu, MenuDivider, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
@@ -205,7 +205,8 @@ function OldViewer({ row, onDone }: { row: NoteRow; onDone: () => void }) {
 
 /** Every delivery note in one list with one "New" button, as on the previous system. */
 function DeliveriesList() {
-  const { can, locale, t } = useWorkspace();
+  const { can, company, isAdmin, locale, t } = useWorkspace();
+  const remove = useAction();
   const params = useSearchParams();
   const invoiceId = params.get("invoice");
   const preset = useResource<Invoice>(invoiceId ? `/sales/invoices/${invoiceId}` : null);
@@ -217,11 +218,26 @@ function DeliveriesList() {
   const noteOf = (row: NoteRow) => (row.source ? row.doc : (row as unknown as DeliveryNote));
   const editable = (row: NoteRow) => (sourceOf(row) === "loose" ? can("sales.delivery.update") : sourceOf(row) === "invoice" && row.status === "draft" && can("sales.delivery.update"));
 
+  // Deleting gives the goods back to the store. An old-system note is history only, and only
+  // the administrator removes it.
+  const deletable = (row: NoteRow) => (sourceOf(row) === "old" ? isAdmin : can("sales.delivery.delete"));
+  const destroy = (row: NoteRow, reload: () => void) =>
+    remove.run(async () => {
+      const source = sourceOf(row);
+      const ask = source === "old" ? "Delete this old delivery note? It is history only: stock does not change." : "Delete this delivery note? Its products go back into stock.";
+      if (!window.confirm(`${row.number || t("Draft")}: ${t(ask)}`)) return;
+      if (source === "old") await api.delete(`/sales/loose-deliveries/old/${-row.id}?company=${company.id}`);
+      else if (source === "loose") await api.delete(`/sales/loose-deliveries/${(row.doc as LooseDelivery).id}`);
+      else await api.delete(`/sales/deliveries/${row.id}`);
+      reload();
+    });
+
   return (
     <>
+      <ErrorBanner error={remove.error} />
       <DocumentList<NoteRow>
         title="Delivery notes"
-        description="Every delivery note in one place, the previous system's included. New delivery note: choose the customer and the store, add the products and print."
+        description="Every delivery note in one place, the previous system's included. A delivery note takes its products out of stock; it is not an invoice and is not counted in sales."
         endpoint="/sales/loose-deliveries/all"
         openEndpoint="/sales/deliveries"
         createPermission="sales.delivery.create"
@@ -236,11 +252,12 @@ function DeliveriesList() {
           { label: "Customer", render: (row) => <span><span className="block font-medium">{row.customer_name}</span>{row.customer_phone && row.customer_phone !== row.customer_name ? <span className="block text-xs text-ink-soft tabular-nums">{row.customer_phone}</span> : null}</span> },
           { label: "Products", render: (row) => <span className="tabular-nums">{row.products}</span>, align: "end" },
         ]}
-        rowActions={(row, { open }) => (
+        rowActions={(row, { open, reload }) => (
           <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
             <MenuItem onClick={() => printRow(row)}>{t("Generate")}</MenuItem>
             <MenuItem onClick={() => { setEditing(null); open(); }}>{t("View")}</MenuItem>
             {editable(row) ? <MenuItem onClick={() => { setEditing(row.id); open(); }}>{t("Edit")}</MenuItem> : null}
+            {deletable(row) ? <><MenuDivider /><MenuItem onClick={() => destroy(row, reload)}><span className="text-danger">{t("Delete")}</span></MenuItem></> : null}
           </Menu>
         )}
         renderOpen={(open, done) => {

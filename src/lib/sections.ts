@@ -45,7 +45,7 @@ const AREAS: Record<Area, SectionGroup[]> = {
     },
     {
       title: "Setup",
-      links: [{ href: "/sales/settings", label: "Sales settings", permission: "sales.settings.view" }],
+      links: [{ href: "/sales/settings", label: "Sales settings", permission: "admin" }],
     },
   ],
   projects: [
@@ -216,21 +216,21 @@ const AREAS: Record<Area, SectionGroup[]> = {
     {
       title: "Organization",
       links: [
-        { href: "/settings/companies", label: "Companies", permission: "organization.company.view" },
-        { href: "/settings/branches", label: "Branches", permission: "organization.branch.view" },
+        { href: "/settings/companies", label: "Companies", permission: "admin" },
+        { href: "/settings/branches", label: "Branches", permission: "admin" },
         {
           href: "/settings/warehouses",
           label: "Warehouses",
-          permission: "organization.warehouse.view",
+          permission: "admin",
         },
-        { href: "/settings/exchange-rates", label: "Exchange rates" },
+        { href: "/settings/exchange-rates", label: "Exchange rates", permission: "admin" },
       ],
     },
     {
       title: "Access",
       links: [
-        { href: "/settings/users", label: "Users", permission: "users.user.view" },
-        { href: "/settings/roles", label: "Roles", permission: "access.role.view" },
+        { href: "/settings/users", label: "Users", permission: "admin" },
+        { href: "/settings/roles", label: "Roles", permission: "admin" },
       ],
     },
   ],

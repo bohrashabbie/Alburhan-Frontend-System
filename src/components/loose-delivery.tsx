@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Printer, Trash2 } from "lucide-react";
+import { Printer, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
@@ -22,8 +22,7 @@ export type LooseDelivery = {
   attention_to: string; project: string; address: string; notes: string; prepared_by_name?: string | null; lines: LooseLine[];
 };
 
-type Row = { product: Product | null; productId: number | null; label: string; description: string; quantity: string };
-const blank = (): Row => ({ product: null, productId: null, label: "", description: "", quantity: "1" });
+type Row = { productId: number; label: string; description: string; quantity: string };
 export const printLoose = (id: number) => window.open(`/print/loose/${id}`, "_blank", "noopener");
 
 /** A delivery note without an invoice, as the previous system's "New delivery note (no invoice)":
@@ -41,7 +40,17 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
   const [project, setProject] = useState(doc?.project ?? "");
   const [address, setAddress] = useState(doc?.address ?? "");
   const [notes, setNotes] = useState(doc?.notes ?? "");
-  const [rows, setRows] = useState<Row[]>(doc?.lines.length ? doc.lines.map((line) => ({ product: null, productId: line.product, label: `${line.sku} · ${line.product_name}`, description: line.description, quantity: qty(line.quantity) })) : [blank()]);
+  const [rows, setRows] = useState<Row[]>(doc?.lines.map((line) => ({ productId: line.product, label: `${line.sku} · ${line.product_name}`, description: line.description, quantity: qty(line.quantity) })) ?? []);
+  // As on the previous system: every product picked in the search box becomes a line; picking
+  // one that is already listed adds one more of it.
+  const addProduct = (product: Product | null) => {
+    if (!product) return;
+    setRows((current) =>
+      current.some((row) => row.productId === product.id && !row.description)
+        ? current.map((row) => (row.productId === product.id && !row.description ? { ...row, quantity: String((Number(row.quantity) || 0) + 1) } : row))
+        : [...current, { productId: product.id, label: `${product.sku} · ${product.name}`, description: "", quantity: "1" }],
+    );
+  };
   const save = useAction();
   const remove = useAction();
   const mine = warehouses.find((item) => String(item.branch ?? "") === branchId);
@@ -52,7 +61,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
     const payload = {
       company: company.id, branch: idOrNull(branchId), warehouse: idOrNull(warehouseValue), customer: customerId, date, reference,
       attention_to: attention, project, address, notes,
-      lines: rows.filter((row) => row.productId).map((row) => ({ product: row.productId, description: row.description, quantity: row.quantity || "1" })),
+      lines: rows.map((row) => ({ product: row.productId, description: row.description, quantity: row.quantity || "1" })),
     };
     return doc ? api.patch<LooseDelivery>(`/sales/loose-deliveries/${doc.id}`, payload) : api.post<LooseDelivery>("/sales/loose-deliveries", payload);
   };
@@ -71,7 +80,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
       }
     });
   };
-  const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this delivery note?")) return; await api.delete(`/sales/loose-deliveries/${doc.id}`); onDone(); });
+  const destroy = () => remove.run(async () => { if (!doc || !window.confirm(t("Delete this delivery note? Its products go back into stock."))) return; await api.delete(`/sales/loose-deliveries/${doc.id}`); onDone(); });
 
   const formId = "loose-delivery-form";
   return (
@@ -93,7 +102,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
     >
       <form id={formId} onSubmit={onSubmit(saveOnly)} className="profile-section flex flex-col gap-5 pb-6">
         <ErrorBanner error={save.error ?? remove.error} />
-        <p className="rounded-xl bg-surface-muted/60 px-4 py-3 text-sm text-ink-soft">{t("Choose the customer and the store, add the products and print. This paper is for the driver and the customer to sign; it does not change stock or accounts.")}</p>
+        <p className="rounded-xl bg-surface-muted/60 px-4 py-3 text-sm text-ink-soft">{t("Choose the customer and the store, add the products and print. The products leave that store's stock; no invoice is made and nothing is counted in sales. Deleting the note puts the stock back.")}</p>
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             {doc && !customer ? (
@@ -116,42 +125,38 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
           <TextAreaField label={t("Notes")} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold">{t("Products")}</h3>
-            <Button variant="secondary" onClick={() => setRows([...rows, blank()])}><Plus aria-hidden className="size-4" />{t("Add product")}</Button>
-          </div>
-          <div className="overflow-visible rounded-xl border border-line">
-            <table className="w-full table-fixed text-sm">
-              <colgroup><col className="w-[42%]" /><col /><col className="w-[16%]" /><col className="w-11" /></colgroup>
-              <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
-                <tr>
-                  <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Product")}</th>
-                  <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Product description")}</th>
-                  <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Quantity")}</th>
-                  <th scope="col" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((row, index) => (
-                  <tr key={index} className="align-top">
-                    <td className="px-2 py-2">
-                      {row.productId && !row.product ? (
-                        <div className="flex h-9 items-center justify-between gap-2 rounded-lg border border-line-strong bg-surface px-2.5 text-sm">
-                          <span className="truncate">{row.label}</span>
-                          <button type="button" className="shrink-0 text-xs text-ink-soft hover:text-ink" onClick={() => setRow(index, { productId: null, label: "", product: null })}>{t("Change")}</button>
-                        </div>
-                      ) : (
-                        <ProductPicker label="" value={row.product} onChange={(product) => setRow(index, { product, productId: product?.id ?? null, label: product ? `${product.sku} · ${product.name}` : "" })} />
-                      )}
-                    </td>
-                    <td className="px-1.5 py-2"><input aria-label={`${t("Product description")} ${index + 1}`} value={row.description} onChange={(e) => setRow(index, { description: e.target.value })} placeholder={t("Description (optional)")} className={LINE_INPUT} /></td>
-                    <td className="px-1.5 py-2"><input aria-label={`${t("Quantity")} ${index + 1}`} inputMode="decimal" value={row.quantity} onChange={(e) => setRow(index, { quantity: e.target.value })} className={`${LINE_INPUT} text-end tabular-nums`} /></td>
-                    <td className="px-1 py-2 text-center"><IconButton label={t("Remove line")} disabled={rows.length <= 1} onClick={() => setRows(rows.filter((_, i) => i !== index))}><Trash2 aria-hidden className="size-4" /></IconButton></td>
+          <h3 className="text-base font-bold">{t("Products")}</h3>
+          <ProductPicker label={t("Add a product: search by name or code and pick it from the list")} value={null} onChange={addProduct} />
+          {rows.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-sm text-ink-soft">{t("No products yet. Search above and pick each product.")}</p>
+          ) : (
+            <div className="overflow-visible rounded-xl border border-line">
+              <table className="w-full table-fixed text-sm">
+                <colgroup><col className="w-10" /><col className="w-[40%]" /><col /><col className="w-[16%]" /><col className="w-11" /></colgroup>
+                <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
+                  <tr>
+                    <th scope="col" className="px-3 py-2.5 text-start font-medium">#</th>
+                    <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Product")}</th>
+                    <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Product description")}</th>
+                    <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Quantity")}</th>
+                    <th scope="col" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((row, index) => (
+                    <tr key={index} className="align-middle">
+                      <td className="px-3 py-2 text-ink-soft tabular-nums">{index + 1}</td>
+                      <td className="px-3 py-2 font-medium break-words">{row.label}</td>
+                      <td className="px-1.5 py-2"><input aria-label={`${t("Product description")} ${index + 1}`} value={row.description} onChange={(e) => setRow(index, { description: e.target.value })} placeholder={t("Description (optional)")} className={LINE_INPUT} /></td>
+                      <td className="px-1.5 py-2"><input aria-label={`${t("Quantity")} ${index + 1}`} inputMode="decimal" value={row.quantity} onChange={(e) => setRow(index, { quantity: e.target.value })} className={`${LINE_INPUT} text-end tabular-nums`} /></td>
+                      <td className="px-1 py-2 text-center"><IconButton label={t("Remove line")} onClick={() => setRows(rows.filter((_, i) => i !== index))}><Trash2 aria-hidden className="size-4" /></IconButton></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="text-sm font-medium text-ink-soft">{t("Products on this note")}: <span className="text-ink tabular-nums">{rows.length}</span></p>
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
       </form>
