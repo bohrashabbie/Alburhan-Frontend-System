@@ -647,9 +647,7 @@ function FinalizeSale({ register, cart, total, decimals, method: firstMethod, wa
   const picks = (line: CartLine) => picked[line.product.id] ?? suggestion(line);
   const chosen = (line: CartLine) => Object.values(picks(line)).reduce((sum, value) => sum + Number(value || "0"), 0);
   const storesOk = !stocked.length || (Boolean(stores.data) && stocked.every((line) => {
-    const rows = stores.data?.[line.product.id] ?? [];
-    const over = rows.filter((row) => Number(picks(line)[row.warehouse] || "0") > Number(row.free));
-    return chosen(line) === Number(line.quantity) && (over.length === 0 || (short(line) && over.length === 1));
+    return chosen(line) === Number(line.quantity);
   }));
 
   const minorOf = (value: string) => toMinor(value, decimals);
@@ -778,7 +776,7 @@ function FinalizeSale({ register, cart, total, decimals, method: firstMethod, wa
               <p className="text-xs text-ink-soft">{t("Not printed on the receipt. The back office sees which store each item came from.")}</p>
             </div>
             {!stores.data ? <div className="p-4">{stores.error ? <ErrorBanner error={stores.error} /> : <Loading label={t("Loading…")} />}</div> : (
-              <ul className="max-h-56 divide-y divide-line overflow-y-auto">
+              <ul className="max-h-72 divide-y divide-line overflow-y-auto">
                 {stocked.map((line) => {
                   const rows = stores.data?.[line.product.id] ?? [];
                   const values = picks(line);
@@ -787,18 +785,19 @@ function FinalizeSale({ register, cart, total, decimals, method: firstMethod, wa
                     <li key={line.product.id} className="px-4 py-2.5">
                       <p className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate"><span className="font-mono text-xs text-ink-soft">{line.product.sku}</span> <span className="font-medium">{name(line.product)}</span></span><span className="shrink-0 font-bold tabular-nums">{trimQty(line.quantity)} {line.product.uom}</span></p>
                       <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {rows.filter((row) => row.is_register_store || Number(row.free) > 0 || values[row.warehouse]).map((row) => {
+                        {rows.map((row) => {
                           const over = Number(values[row.warehouse] || "0") > Number(row.free);
-                          const minus = over && short(line);
+                          const minus = over;
                           return (
                             <label key={row.warehouse} className={`store-chip flex min-w-0 items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-xs ${over ? (minus ? "bg-warning-soft" : "bg-danger-soft") : Number(values[row.warehouse] || "0") > 0 ? "bg-accent-soft" : "bg-surface-muted/70"}`}>
                               <span className="min-w-0"><span className="block truncate font-semibold" title={name(row)}>{name(row)}</span><span className="block text-ink-soft tabular-nums">{trimQty(row.free)} {t("free")}</span></span>
-                              <input aria-label={`${line.product.sku} ${name(row)}`} inputMode={line.product.allow_decimal ? "decimal" : "numeric"} value={values[row.warehouse] ?? ""} disabled={Number(row.free) <= 0 && !values[row.warehouse] && !(short(line) && row.is_register_store)} onChange={(e) => setPicked({ ...picked, [line.product.id]: { ...values, [row.warehouse]: e.target.value } })} onFocus={(e) => e.target.select()} placeholder="0" className="h-9 w-14 shrink-0 rounded-lg border border-line bg-surface px-1 text-center text-sm font-semibold tabular-nums disabled:bg-surface-muted" />
+                              <input aria-label={`${line.product.sku} ${name(row)}`} inputMode={line.product.allow_decimal ? "decimal" : "numeric"} value={values[row.warehouse] ?? ""} onChange={(e) => setPicked({ ...picked, [line.product.id]: { ...values, [row.warehouse]: e.target.value } })} onFocus={(e) => e.target.select()} placeholder="0" className="h-9 w-14 shrink-0 rounded-lg border border-line bg-surface px-1 text-center text-sm font-semibold tabular-nums disabled:bg-surface-muted" />
                             </label>
                           );
                         })}
                       </div>
                       {wrong ? <p className="mt-1 text-xs font-medium text-danger">{t("Chosen")} {trimQty(String(chosen(line)))} {t("of")} {trimQty(line.quantity)}</p> : null}
+                      {!short(line) && rows.some((row) => Number(values[row.warehouse] || "0") > Number(row.free)) ? <p className="mt-1.5 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs font-medium text-warning">{t("The highlighted store does not have this much. It will show a minus quantity until stock is added.")}</p> : null}
                       {short(line) ? <p className="mt-1.5 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs font-medium text-warning">{t("Not enough in any store. The rest is taken from the store you choose, which will show a minus quantity until stock is added.")} ({t("short by")} {trimQty(String(Number(line.quantity) - freeEverywhere(line)))})</p> : null}
                     </li>
                   );

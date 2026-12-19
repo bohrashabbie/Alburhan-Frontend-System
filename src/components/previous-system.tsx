@@ -12,18 +12,20 @@ import { useWorkspace } from "@/lib/workspace";
 
 const label = (key: string) => key.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
 
+const trim = (value: number) => String(Math.round(value * 1000) / 1000);
+
 /** One document of the previous system: its facts, payments and product lines. */
 export function LegacyDetails({ doc: open, onClose, children }: { doc: LegacyDocument | null; onClose: () => void; children?: ReactNode }) {
   const { company, locale, t } = useWorkspace();
   const decimals = decimalsOf(company.currency);
   return (
-    <Modal open={open !== null} onClose={onClose} title={open ? `${open.number || t("Document")}` : ""}>
+    <Modal open={open !== null} wide onClose={onClose} title={open ? `${open.number || t("Document")}` : ""}>
         {open ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-            {([["Date", open.date ? formatDate(open.date, locale) : ""], ["Customer / supplier", open.party], ["Phone", open.phone], ["Warehouse", open.warehouse], ["Status", open.status], ["Payment status", open.payment_status], ["Total", open.total], ["Paid", open.paid], ["Due", open.due]] as [string, string | null][])
+            {([["Date", open.date ? formatDate(open.date, locale) : ""], ["Customer / supplier", open.party], ["Phone", open.phone], ["Warehouse", open.warehouse], ["Status", open.status], ["Payment status", open.payment_status], ...(Array.isArray(open.details.lines) ? [] : [["Total", open.total], ["Paid", open.paid], ["Due", open.due]])] as [string, string | null][])
               .filter(([, value]) => value)
               .map(([name, value]) => (<div key={name} className="contents"><dt className="text-ink-soft">{t(name)}</dt><dd className="font-medium break-words">{value}</dd></div>))}
-            {Object.entries(open.details).filter(([, value]) => value !== "" && value !== null && !Array.isArray(value)).map(([name, value]) => (
+            {Object.entries(open.details).filter(([name, value]) => value !== "" && value !== null && !Array.isArray(value) && !(Array.isArray(open.details.lines) && ["order_discount", "shipping", "items"].includes(name))).map(([name, value]) => (
               <div key={name} className="contents"><dt className="text-ink-soft">{label(name)}</dt><dd className="break-words whitespace-pre-wrap">{String(value)}</dd></div>
             ))}
           </dl>
@@ -32,13 +34,25 @@ export function LegacyDetails({ doc: open, onClose, children }: { doc: LegacyDoc
           <div className="mt-5 overflow-x-auto rounded-xl border border-line">
             <table className="w-full text-sm">
               <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
-                <tr><th className="px-3 py-2 text-start font-medium">{t("Product")}</th><th className="px-3 py-2 text-end font-medium">{t("Quantity")}</th><th className="px-3 py-2 text-end font-medium">{t("Discount")}</th><th className="px-3 py-2 text-end font-medium">{t("Subtotal")}</th></tr>
+                <tr><th className="px-3 py-2 text-start font-medium">#</th><th className="px-3 py-2 text-start font-medium">{t("Product")}</th><th className="px-3 py-2 text-end font-medium">{t("Qty")}</th><th className="px-3 py-2 text-start font-medium">{t("Unit")}</th><th className="px-3 py-2 text-end font-medium">{t("Unit Price")}</th><th className="px-3 py-2 text-end font-medium">{t("Discount")}</th><th className="px-3 py-2 text-end font-medium">{t("Subtotal")}</th></tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {open.details.lines.map((line, index) => (
-                  <tr key={index}><td className="px-3 py-2">{String(line[0] ?? "")}</td><td className="px-3 py-2 text-end tabular-nums">{String(line[1] ?? "")} {String(line[2] ?? "")}</td><td className="px-3 py-2 text-end tabular-nums">{Number(line[3]) ? String(line[3]) : "—"}</td><td className="px-3 py-2 text-end font-medium tabular-nums">{formatAmount(String(line[4] ?? 0), decimals)}</td></tr>
+                  <tr key={index}><td className="px-3 py-2 text-ink-soft tabular-nums">{index + 1}</td><td className="px-3 py-2">{String(line[0] ?? "")}</td><td className="px-3 py-2 text-end tabular-nums">{String(line[1] ?? "")}</td><td className="px-3 py-2">{String(line[2] ?? "")}</td><td className="px-3 py-2 text-end tabular-nums">{Number(line[1]) ? formatAmount(String(Number(line[4] ?? 0) / Number(line[1])), decimals) : "—"}</td><td className="px-3 py-2 text-end tabular-nums">{Number(line[3]) ? formatAmount(String(line[3]), decimals) : "0"}</td><td className="px-3 py-2 text-end font-medium tabular-nums">{formatAmount(String(line[4] ?? 0), decimals)}</td></tr>
                 ))}
               </tbody>
+              <tfoot className="border-t border-line-strong font-semibold">
+                <tr className="border-b border-line"><td className="px-3 py-2" colSpan={2}>{t("Total")}</td><td className="px-3 py-2 text-end tabular-nums">{trim(open.details.lines.reduce((sum, line) => sum + Number(line[1] ?? 0), 0))}</td><td colSpan={2} /><td className="px-3 py-2 text-end tabular-nums">{formatAmount(String(open.details.lines.reduce((sum, line) => sum + Number(line[3] ?? 0), 0)), decimals)}</td><td className="px-3 py-2 text-end tabular-nums">{formatAmount(String(open.details.lines.reduce((sum, line) => sum + Number(line[4] ?? 0), 0)), decimals)}</td></tr>
+                {open.total !== null ? (
+                  <>
+                    <tr className="border-b border-line"><td className="px-3 py-2" colSpan={6}>{t("Discount")}</td><td className="px-3 py-2 text-end tabular-nums">{formatAmount(String(open.details.order_discount ?? 0), decimals)}</td></tr>
+                    <tr className="border-b border-line"><td className="px-3 py-2" colSpan={6}>{t("Shipping Cost")}</td><td className="px-3 py-2 text-end tabular-nums">{formatAmount(String(open.details.shipping ?? 0), decimals)}</td></tr>
+                    <tr className="border-b border-line bg-surface-muted/60 text-base"><td className="px-3 py-2.5" colSpan={6}>{t("Grand Total")}</td><td className="px-3 py-2.5 text-end tabular-nums">{formatAmount(open.total, decimals)} {company.currency}</td></tr>
+                    {open.paid !== null ? <tr className="border-b border-line"><td className="px-3 py-2" colSpan={6}>{t("Paid Amount")}</td><td className="px-3 py-2 text-end tabular-nums">{formatAmount(open.paid, decimals)}</td></tr> : null}
+                    {open.due !== null ? <tr><td className="px-3 py-2" colSpan={6}>{t("Due")}</td><td className={`px-3 py-2 text-end tabular-nums ${Number(open.due) > 0 ? "text-warning" : ""}`}>{formatAmount(open.due, decimals)}</td></tr> : null}
+                  </>
+                ) : null}
+              </tfoot>
             </table>
           </div>
         ) : open && ["sale", "purchase", "quotation", "sale_return"].includes(open.kind) ? (

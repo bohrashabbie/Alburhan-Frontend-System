@@ -40,7 +40,7 @@ const AREAS: Record<Area, SectionGroup[]> = {
       title: "Money",
       links: [
         { href: "/sales/receipts", label: "Receipts", permission: "sales.receipt.view" },
-        { href: "/sales/credit-notes", label: "Credit notes", permission: "sales.credit_note.view" },
+        { href: "/sales/credit-notes", label: "Returns", permission: "sales.credit_note.view" },
       ],
     },
     {

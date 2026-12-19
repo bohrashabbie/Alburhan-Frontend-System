@@ -56,7 +56,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
   const persist = async () => (doc ? api.patch<CreditNote>(`/sales/credit-notes/${doc.id}`, payload()) : api.post<CreditNote>("/sales/credit-notes", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () => save.run(async () => { const saved = await persist(); await api.post(`/sales/credit-notes/${saved.id}/post`); onDone(); });
-  const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft credit note?")) return; await api.delete(`/sales/credit-notes/${doc.id}`); onDone(); });
+  const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft return?")) return; await api.delete(`/sales/credit-notes/${doc.id}`); onDone(); });
 
   const formId = "credit-note-form";
   return (
@@ -65,7 +65,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
       large
       wide
       onClose={onDone}
-      title={doc ? t("Draft credit note") : t("New credit note")}
+      title={doc ? t("Draft return") : t("New return")}
       footer={
         <div className="flex items-center gap-2">
           {doc && can("sales.credit_note.delete") ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
@@ -160,11 +160,11 @@ function CreditNotesList() {
   return (
     <>
       <DocumentList<CreditNote>
-        title="Credit notes"
+        title="Returns"
         description="Returns and price corrections against a posted invoice. Posting reduces what the customer owes and can put goods back into stock."
         endpoint="/sales/credit-notes"
         createPermission="sales.credit_note.create"
-        newLabel="New credit note"
+        newLabel="New return"
         statuses={[["draft", "Draft"], ["posted", "Posted"]]}
         columns={[
           { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },

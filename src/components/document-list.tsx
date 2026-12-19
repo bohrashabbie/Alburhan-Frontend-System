@@ -85,6 +85,14 @@ function DocumentListInner<T extends { id: number; status: string }>({
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  // A search handed over in the link (the top search bar opens old invoices this way).
+  const asked = params.get("search") ?? "";
+  const [seen, setSeen] = useState("");
+  if (asked !== seen) {
+    setSeen(asked);
+    setSearch(asked);
+    setPage(1);
+  }
   const linkedId = params.get("open");
   const wantsNew = params.get("new") === "1" && can(createPermission);
   const linked = useResource<T>(linkedId ? `${openEndpoint ?? endpoint}/${linkedId}` : null);

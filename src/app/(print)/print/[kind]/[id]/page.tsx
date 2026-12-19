@@ -7,6 +7,7 @@ import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { DesignPicker, InvoiceSheet, type InvoiceView, PRINT_AR, useInvoiceDesign } from "@/components/invoice-designs";
 import { A4Sheet, DocTitle, type Firm, Letterhead, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
 import { Button, ErrorBanner, Loading } from "@/components/ui";
+import { withQuery } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount } from "@/lib/money";
 import type { CreditNote, DeliveryLine, DeliveryNote, Invoice, Quotation, SalesLine } from "@/lib/types";
@@ -41,10 +42,96 @@ function sums(lines: Line[], decimals: number) {
  * "Save as PDF" there gives the PDF.
  */
 export default function PrintDocument() {
+  const { kind } = useParams<{ kind: string }>();
+  return kind === "old" ? <PrintOld /> : <PrintLive />;
+}
+
+type OldRow = { id: number; number: string; date: string | null; customer_name: string; customer_phone?: string; branch_name: string; total: string; amount_paid: string; amount_due: string; sale_status?: string; details?: Record<string, string | number | null | (string | number | null)[][]> };
+
+/** An invoice of the previous system on the same A4 sheet as this system's invoices. */
+function PrintOld() {
+  const { id } = useParams<{ id: string }>();
+  const search = useSearchParams();
+  const arabic = search.get("lang") === "ar";
+  const L = (text: string) => (arabic ? (PRINT_AR[text] ?? text) : text);
+  const [design, setDesign] = useInvoiceDesign(search.get("design"));
+  const { company } = useWorkspace();
+  const found = useResource<{ results: OldRow[] }>(withQuery("/sales/invoices/all", { company: company.id, search: search.get("n") ?? "", page_size: 100 }));
+  const firm = useResource<Firm>(`/organization/companies/${company.id}`);
+  const row = found.data?.results.find((item) => item.id === -Number(id));
+  const ready = Boolean(row && (firm.data || firm.error));
+  const printed = useRef(false);
+  useEffect(() => {
+    if (!ready || printed.current) return;
+    printed.current = true;
+    const timer = window.setTimeout(() => window.print(), 900);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
+  if (found.error) return <div className="mx-auto max-w-3xl"><ErrorBanner error={found.error} /></div>;
+  if (found.data && !row) return <div className="mx-auto max-w-3xl"><ErrorBanner error={{ message: "This invoice was not found." } as never} /></div>;
+  if (!ready || !row) return <Loading />;
+  const currency = company.currency;
+  const decimals = decimalsOf(currency);
+  const money = (value: string | number | null | undefined) => formatAmount(String(value ?? 0), decimals);
+  const details = row.details ?? {};
+  const lines = Array.isArray(details.lines) ? details.lines : [];
+  const sum = lines.reduce((total, line) => total + Number(line[4] ?? 0), 0);
+  const text = (key: string) => (typeof details[key] === "string" ? (details[key] as string) : "");
+  const view: InvoiceView = {
+    firm: firm.data ?? null,
+    arabic,
+    L,
+    title: "Invoice",
+    boxTitle: "Invoice",
+    number: row.number,
+    facts: [["Date", row.date ?? ""], ["Invoice Number", row.number], ...(row.branch_name ? ([["Warehouse", row.branch_name]] as [string, ReactNode][]) : [])],
+    partyLabel: "Bill To",
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone && row.customer_phone !== row.customer_name ? row.customer_phone : undefined,
+    showPhotos: false,
+    rows: lines.map((line, index) => ({
+      key: index,
+      name: String(line[0] ?? ""),
+      quantity: String(line[1] ?? ""),
+      uom: String(line[2] ?? ""),
+      unitPrice: Number(line[1]) ? money(Number(line[4] ?? 0) / Number(line[1])) : "",
+      gross: money(Number(line[4] ?? 0) + Number(line[3] ?? 0)),
+      total: money(line[4] as string),
+      discount: Number(line[3]) ? money(line[3] as string) : undefined,
+    })),
+    totals: [
+      ["Total", money(sum)],
+      ["Discount", money(details.order_discount as string)],
+      ...(Number(details.shipping) ? ([["Shipping", money(details.shipping as string)]] as [string, string][]) : []),
+      ["Grand Total", money(row.total)],
+      ["Paid", money(row.amount_paid)],
+      ["Due", money(row.amount_due)],
+    ],
+    grandTotal: money(row.total),
+    amountDue: money(row.amount_due),
+    currency: currency === "KWD" ? "KD" : currency,
+    inWords: `${amountInWords(row.total, currency)} only`,
+    notes: text("sale_note") || undefined,
+  };
+  return (
+    <>
+      <style>{`@page { size: A4; margin: 10mm; } @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
+      <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-end gap-3 px-4">
+        <DesignPicker value={design} onChange={setDesign} />
+        <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
+      </div>
+      <InvoiceSheet design={design} view={view} />
+    </>
+  );
+}
+
+function PrintLive() {
   const { kind, id } = useParams<{ kind: Kind; id: string }>();
   const search = useSearchParams();
   const receipt = search.get("format") === "receipt";
   const arabic = search.get("lang") === "ar";
+  // A preview (of a draft quotation) is only looked at: the print dialog does not open by itself.
+  const preview = search.get("preview") === "1";
   const L = (text: string) => (arabic ? (PRINT_AR[text] ?? text) : text);
   const [design, setDesign] = useInvoiceDesign(search.get("design"));
   const { company } = useWorkspace();
@@ -55,11 +142,11 @@ export default function PrintDocument() {
   const ready = Boolean(doc.data && (firm.data || firm.error));
 
   useEffect(() => {
-    if (!ready || printed.current) return;
+    if (!ready || printed.current || preview) return;
     printed.current = true;
     const timer = window.setTimeout(() => window.print(), 900);
     return () => window.clearTimeout(timer);
-  }, [ready]);
+  }, [ready, preview]);
 
   if (!ENDPOINT[kind]) return <ErrorBanner error={{ message: "Unknown document." } as never} />;
   if (doc.error) return <div className="mx-auto max-w-3xl"><ErrorBanner error={doc.error} /></div>;
@@ -78,6 +165,7 @@ export default function PrintDocument() {
     <>
       <style>{`${page} @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-end gap-3 px-4">
+        {preview ? <span className="me-auto rounded-full bg-warning-soft px-3 py-1.5 text-sm font-semibold text-warning">Preview · {d.status === "draft" ? "saved as draft" : d.status}</span> : null}
         {designable ? <DesignPicker value={design} onChange={setDesign} /> : null}
         <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
       </div>

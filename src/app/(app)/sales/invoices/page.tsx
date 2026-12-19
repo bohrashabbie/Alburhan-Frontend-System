@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, Eye, FileText, Pencil, Trash2, Truck, Undo2, Wallet, Warehouse, XCircle } from "lucide-react";
+import { Banknote, Eye, FileText, Pencil, Trash2, Truck, Undo2, Wallet, Warehouse, XCircle, Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -180,7 +180,7 @@ function Viewer({ doc, onDone }: { doc: Invoice; onDone: () => void }) {
             {can("sales.credit_note.create") ? (
               <Button variant="secondary" onClick={() => { onDone(); router.push(`/sales/credit-notes?invoice=${doc.id}`); }}>
                 <Undo2 aria-hidden className="size-4" />
-                {t("Credit note")}
+                {t("Return")}
               </Button>
             ) : null}
             {can("sales.delivery.create") && (doc.delivery_status === "pending" || doc.delivery_status === "partial") ? (
@@ -321,9 +321,13 @@ function RowActions({ row, open, reload, onPayments }: { row: Row; open: () => v
   const { can, isAdmin, t } = useWorkspace();
   const router = useRouter();
   if (row.source === "old") {
+    const printOld = (query = "") => window.open(`/print/old/${-row.id}?n=${encodeURIComponent(row.number)}${query}`, "_blank", "noopener");
     return (
       <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
+        <MenuItem onClick={() => printOld()}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem>
+        <MenuItem onClick={() => printOld("&lang=ar")}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem>
         <MenuItem onClick={open}><span className={ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
+        <MenuItem onClick={onPayments}><span className={ITEM}><Wallet aria-hidden className="size-4" />{t("View Payment")}</span></MenuItem>
         {row.live_invoice && Number(row.amount_due) > 0 && can("sales.receipt.create") ? (
           <MenuItem onClick={() => router.push(`/sales/receipts?invoice=${row.live_invoice}`)}><span className={ITEM}><Banknote aria-hidden className="size-4" />{t("Add Payment")}</span></MenuItem>
         ) : null}
@@ -364,6 +368,43 @@ function RowActions({ row, open, reload, onPayments }: { row: Row; open: () => v
 }
 
 /** What has been paid against one invoice. */
+/** Payments of an invoice made in the previous system, as that system recorded them; what is
+ * still owed is paid here against the invoice that carries the debt. */
+function OldPayments({ row, onClose }: { row: Row; onClose: () => void }) {
+  const { can, t } = useWorkspace();
+  const router = useRouter();
+  const decimals = decimalsOf(row.currency);
+  const taken = String(row.details?.payments ?? "").split("\n").map((text) => text.trim()).filter(Boolean);
+  const owed = Number(row.amount_due) > 0;
+  return (
+    <Modal open onClose={onClose} title={`${t("Payments")} · ${row.number}`}>
+      <div className="flex flex-col gap-4">
+        {taken.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">{t("No payment has been taken for this invoice yet.")}</p>
+        ) : (
+          <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+            {taken.map((text, index) => <li key={index} className="px-3 py-2.5 tabular-nums">{text}</li>)}
+          </ul>
+        )}
+        <dl className="grid grid-cols-3 gap-3 text-sm">
+          {[[t("Total"), row.total], [t("Paid"), row.amount_paid], [t("Amount due"), row.amount_due]].map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-line p-3">
+              <dt className="text-xs text-ink-soft">{label}</dt>
+              <dd className="mt-0.5 font-semibold tabular-nums">{formatAmount(value, decimals)} {row.currency}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>{t("Close")}</Button>
+          {row.live_invoice && owed && can("sales.receipt.create") ? (
+            <Button onClick={() => router.push(`/sales/receipts?invoice=${row.live_invoice}`)}><Banknote aria-hidden className="size-4" />{t("Add Payment")}</Button>
+          ) : null}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function Payments({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
   const { company, can, locale, t } = useWorkspace();
   const router = useRouter();
@@ -425,7 +466,7 @@ function Payments({ invoice, onClose }: { invoice: Invoice; onClose: () => void 
 function InvoicesList() {
   const { locale, t } = useWorkspace();
   const [paidBy, setPaidBy] = useState("");
-  const [payments, setPayments] = useState<Invoice | null>(null);
+  const [payments, setPayments] = useState<Row | null>(null);
   return (
     <>
       <DocumentList<Row>
@@ -460,12 +501,16 @@ function InvoicesList() {
         renderOpen={(open, close) =>
           open === "new" ? <Editor onDone={close} /> : open.source === "old" ? (
             <LegacyDetails doc={asLegacy(open)} onClose={close}>
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" onClick={() => window.open(`/print/old/${-open.id}?n=${encodeURIComponent(open.number)}`, "_blank", "noopener")}><Printer aria-hidden className="size-4" />{t("Print")}</Button>
+                <Button variant="secondary" onClick={() => window.open(`/print/old/${-open.id}?n=${encodeURIComponent(open.number)}&lang=ar`, "_blank", "noopener")}><Printer aria-hidden className="size-4" />{t("Print (Ar)")}</Button>
+              </div>
               {open.live_invoice && Number(open.amount_due) > 0 ? <p className="mt-4 rounded-lg bg-warning-soft px-3 py-2 text-sm font-semibold text-warning">{t("Still owed")}: {formatAmount(open.amount_due, decimalsOf(open.currency))} {open.currency}</p> : null}
             </LegacyDetails>
           ) : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />
         }
       />
-      {payments ? <Payments invoice={payments} onClose={() => setPayments(null)} /> : null}
+      {payments ? (payments.source === "old" ? <OldPayments row={payments} onClose={() => setPayments(null)} /> : <Payments invoice={payments} onClose={() => setPayments(null)} />) : null}
     </>
   );
 }

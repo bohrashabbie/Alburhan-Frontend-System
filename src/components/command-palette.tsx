@@ -102,7 +102,7 @@ function useRecords(term: string, enabled: boolean) {
     on && canSee(permission) ? withQuery(path, { company: company.id, search, page_size: size }) : null;
   const customers = useResource<Page<Customer>>(query("/partners/customers", "partners.customer.view"));
   const products = useResource<Page<Product>>(on && canSee("catalog.product.view") ? withQuery("/catalog/products", { search, page_size: 4 }) : null);
-  const invoices = useResource<Page<Invoice>>(query("/sales/invoices", "sales.invoice.view"));
+  const invoices = useResource<Page<Invoice & { source?: string; customer_phone?: string }>>(query("/sales/invoices/all", "sales.invoice.view", 8));
   const orders = useResource<Page<PurchaseOrder>>(query("/purchasing/orders", "purchasing.order.view", 3));
   const projects = useResource<Page<Project>>(query("/projects/projects", "projects.project.view", 3));
   const loading = on && [customers, products, invoices, orders, projects].some((item) => item.isLoading);
@@ -152,7 +152,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const recent = recentHrefs.map((href) => pages.find((entry) => entry.href === href) ?? creates.find((entry) => entry.href === href)).filter(Boolean).map((entry) => ({ ...entry!, key: `recent-${entry!.key}`, group: "Recent", icon: Clock }));
   const found: Entry[] = [
     ...records.customers.map((c) => ({ key: `c${c.id}`, group: "Customers", label: name(c), hint: `${c.code}${c.mobile ? ` · ${c.mobile}` : ""}`, href: `/partners/customers?open=${c.id}`, icon: UserRound })),
-    ...records.invoices.map((inv) => ({ key: `i${inv.id}`, group: "Invoices", label: inv.number || t("Draft invoice"), hint: `${inv.customer_name} · ${inv.total} ${inv.currency}`, href: `/sales/invoices?open=${inv.id}`, icon: FileText })),
+    ...records.invoices.map((inv) => ({ key: `i${inv.id}`, group: "Invoices", label: inv.number || t("Draft invoice"), hint: `${inv.customer_name}${inv.customer_phone && inv.customer_phone !== inv.customer_name ? ` · ${inv.customer_phone}` : ""} · ${inv.total} ${inv.currency}`, href: inv.source === "old" ? `/sales/invoices?search=${encodeURIComponent(inv.number)}` : `/sales/invoices?open=${inv.id}`, icon: FileText })),
     ...records.products.map((p) => ({ key: `p${p.id}`, group: "Products", label: name(p), hint: p.sku, href: canSee("inventory.stock.view") ? `/inventory/items/${p.id}` : `/catalog/products?open=${p.id}`, icon: Lightbulb })),
     ...records.orders.map((o) => ({ key: `o${o.id}`, group: "Purchase orders", label: o.number || t("Draft order"), hint: `${o.supplier_name} · ${o.total} ${o.currency}`, href: `/purchasing/orders?open=${o.id}`, icon: Truck })),
     ...records.projects.map((p) => ({ key: `r${p.id}`, group: "Projects", label: name(p), hint: `${p.number} · ${p.customer_name}`, href: `/projects/list?open=${p.id}`, icon: FolderKanban })),

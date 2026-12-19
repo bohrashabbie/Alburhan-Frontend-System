@@ -1,6 +1,6 @@
 "use client";
 
-import { FileCheck, FileSpreadsheet, Send, Snowflake, XCircle } from "lucide-react";
+import { Eye, FileCheck, FileSpreadsheet, Send, Snowflake, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
 
@@ -62,6 +62,21 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   });
   const persist = async () => (doc ? api.patch<Quotation>(`/sales/quotations/${doc.id}`, payload()) : api.post<Quotation>("/sales/quotations", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
+  // Preview: the quotation is saved as a draft and its sheet opens in a new tab to look over.
+  // The tab is opened before saving, or the browser would block it as a pop-up.
+  const preview = () => {
+    const tab = window.open("", "_blank");
+    return save.run(async () => {
+      try {
+        const saved = await persist();
+        if (tab) tab.location.href = `/print/quotation/${saved.id}?preview=1`;
+        onDone();
+      } catch (error) {
+        tab?.close();
+        throw error;
+      }
+    });
+  };
   const saveAndSend = () =>
     save.run(async () => {
       const saved = await persist();
@@ -89,6 +104,7 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
           {doc ? <DownloadQuotation doc={doc} /> : null}
           <span className="flex-1" />
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
+          <Button variant="secondary" pending={save.pending} onClick={preview}><Eye aria-hidden className="size-4" />{t("Preview")}</Button>
           <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>
           <Button pending={save.pending} onClick={saveAndSend}>
             <Send aria-hidden className="size-4" />

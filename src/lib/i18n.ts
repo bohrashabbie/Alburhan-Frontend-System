@@ -6,6 +6,17 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Returns": "المرتجعات",
+  "New return": "مرتجع جديد",
+  "Draft return": "مسودة مرتجع",
+  "To take these goods back now, make a return under Sales.": "لاسترجاع هذه البضاعة الآن، أنشئ مرتجعاً من قسم المبيعات.",
+  "The highlighted store does not have this much. It will show a minus quantity until stock is added.": "المخزن المظلل لا يحتوي على هذه الكمية. ستظهر الكمية بالسالب حتى يُضاف المخزون.",
+  "Unit Price": "سعر الوحدة",
+  "Shipping Cost": "تكلفة الشحن",
+  "Paid Amount": "المبلغ المدفوع",
+  "Preview": "معاينة",
+  "Print (Ar)": "طباعة (عربي)",
+  "Qty": "الكمية",
   "Still owed": "المبلغ المتبقي",
   "Every invoice, the previous system's included. Search by invoice number, customer name or phone.": "كل الفواتير، بما فيها فواتير النظام السابق. ابحث برقم الفاتورة أو اسم العميل أو رقم الهاتف.",
   "Old system invoices": "فواتير النظام القديم",

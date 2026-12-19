@@ -87,7 +87,7 @@ function SaleDrawer({ sale: initial, onDone }: { sale: PosSale; onDone: () => vo
               </section>
             ) : (
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
-                <p className="text-sm text-ink-soft">{sale.shift_status === "closed" ? t("To take these goods back now, issue a credit note under Sales.") : null}</p>
+                <p className="text-sm text-ink-soft">{sale.shift_status === "closed" ? t("To take these goods back now, make a return under Sales.") : null}</p>
                 <span className="flex gap-2"><ReceiptLangToggle lang={receiptLang} onChange={setReceiptLang} /><PrintButton className="h-12" /></span>
               </section>
             )}
