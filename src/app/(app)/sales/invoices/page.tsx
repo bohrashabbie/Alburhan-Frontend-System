@@ -23,6 +23,7 @@ import { useWorkspace } from "@/lib/workspace";
  * back, it is booked again under its own number and the stores are updated. */
 function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean; onDone: () => void }) {
   const { company, branch, branches, can, isAdmin, name, t } = useWorkspace();
+  const router = useRouter();
   const warehouses = useWarehouses();
   const currencies = useResource<Page<Currency>>("/organization/currencies?page_size=500&is_active=true");
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -55,6 +56,25 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
       await api.post(`/sales/invoices/${saved.id}/post`);
       onDone();
     });
+  // As on the previous system's Update Sale: a dummy bill is a copy of what is on the screen
+  // (the invoice's own number as its reference) that books nothing; the invoice is not changed.
+  const dummyBill = () => {
+    const tab = window.open("", "_blank");
+    return save.run(async () => {
+      try {
+        const made = await api.post<{ id: number }>("/sales/quotations", { company: company.id, branch: Number(branchId), customer: customerId, date, currency, reference: doc?.number ?? reference, notes, lines: toPayload(lines), is_proforma: true });
+        if (tab) tab.location.href = `/print/quotation/${made.id}`;
+      } catch (error) {
+        tab?.close();
+        throw error;
+      }
+    });
+  };
+  const noteId = doc?.lines.flatMap((line) => (line as InvoiceLine).taken_from ?? []).find((row) => row.status === "posted")?.delivery;
+  const deliveryNote = () => {
+    if (noteId) window.open(`/print/delivery/${noteId}`, "_blank", "noopener");
+    else if (doc) router.push(`/sales/deliveries?invoice=${doc.id}`);
+  };
   const destroy = () =>
     remove.run(async () => {
       if (!doc || !window.confirm("Delete this draft invoice?")) return;
@@ -73,6 +93,8 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
       footer={
         <div className="flex items-center gap-2">
           {doc && isAdmin && !amend ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
+          {amend ? <Button variant="secondary" pending={save.pending} onClick={dummyBill}><FileText aria-hidden className="size-4" />{t("Generate Dummy Bill")}</Button> : null}
+          {amend ? <Button variant="secondary" onClick={deliveryNote}><Truck aria-hidden className="size-4" />{t("Generate Delivery Note")}</Button> : null}
           <span className="flex-1" />
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
           {amend ? <Button type="submit" form={formId} pending={save.pending}>{t("Save changes")}</Button> : <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>}

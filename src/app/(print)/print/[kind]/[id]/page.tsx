@@ -56,7 +56,7 @@ function PrintOld() {
   const L = (text: string) => (arabic ? (PRINT_AR[text] ?? text) : text);
   const [design, setDesign] = useInvoiceDesign(search.get("design"));
   const { company } = useWorkspace();
-  const found = useResource<{ results: OldRow[] }>(withQuery("/sales/invoices/all", { company: company.id, search: search.get("n") ?? "", page_size: 100 }));
+  const found = useResource<{ results: OldRow[] }>(withQuery(search.get("src") === "dummy" ? "/sales/quotations/dummy" : "/sales/invoices/all", { company: company.id, search: search.get("n") ?? "", page_size: 100 }));
   const firm = useResource<Firm>(`/organization/companies/${company.id}`);
   const row = found.data?.results.find((item) => item.id === -Number(id));
   const ready = Boolean(row && (firm.data || firm.error));
@@ -263,8 +263,10 @@ function PrintLive() {
 
   // --- A4 invoice / quotation / sale return ----------------------------------------------------
   const isProject = kind === "invoice" && Boolean(d.project);
-  const title = kind === "quotation" ? (d.is_proforma ? "Pro-forma Invoice" : "Quotation") : kind === "credit" ? "Sale Return" : isProject ? "Cash/Credit - Invoice" : "Invoice";
-  const numberLabel = kind === "quotation" ? "Quotation Number" : kind === "credit" ? "Return Number" : "Invoice Number";
+  // A dummy bill made from an invoice prints as that invoice, under its number.
+  const dummyOf = kind === "quotation" && d.is_proforma && d.reference ? d.reference : "";
+  const title = dummyOf ? "Invoice" : kind === "quotation" ? (d.is_proforma ? "Pro-forma Invoice" : "Quotation") : kind === "credit" ? "Sale Return" : isProject ? "Cash/Credit - Invoice" : "Invoice";
+  const numberLabel = dummyOf ? "Invoice Number" : kind === "quotation" ? "Quotation Number" : kind === "credit" ? "Return Number" : "Invoice Number";
   const { gross, discount } = sums(lines, decimals);
   const anyTax = Number(d.tax_total ?? 0) > 0;
   const showPhotos = kind === "quotation" && lines.some((line) => line.product_image && line.product_type !== "service");
@@ -277,19 +279,19 @@ function PrintLive() {
   ];
   const facts: [string, ReactNode][] = [
     ["Date", stamp(d.date, d.created_at)],
-    [numberLabel, d.number],
+    [numberLabel, dummyOf || d.number],
     ...(kind === "invoice" && d.due_date && d.due_date !== d.date ? ([["Due Date", d.due_date]] as [string, ReactNode][]) : []),
     ...(kind === "quotation" && d.valid_until ? ([["Valid Until", d.valid_until]] as [string, ReactNode][]) : []),
     ...(kind === "credit" ? ([["Against Invoice", d.invoice_number]] as [string, ReactNode][]) : []),
-    ...(d.reference ? ([["Reference", d.reference]] as [string, ReactNode][]) : []),
+    ...(d.reference && !dummyOf ? ([["Reference", d.reference]] as [string, ReactNode][]) : []),
   ];
   const view: InvoiceView = {
     firm: firm.data ?? null,
     arabic,
     L,
     title,
-    boxTitle: kind === "quotation" ? "Quotation" : kind === "credit" ? "Return" : "Invoice",
-    number: d.number,
+    boxTitle: dummyOf ? "Invoice" : kind === "quotation" ? "Quotation" : kind === "credit" ? "Return" : "Invoice",
+    number: dummyOf || d.number,
     facts,
     partyLabel: isProject ? "Client" : "Bill To",
     customerName: d.customer_name,

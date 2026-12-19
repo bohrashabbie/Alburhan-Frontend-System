@@ -6,6 +6,13 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Don't take off the minus quantity": "لا تخصم الكمية السالبة",
+  "A product that shows minus in the store starts from zero: minus 2, add 10, shows 10 (not 8).": "المنتج الذي يظهر بالسالب في المخزن يبدأ من الصفر: سالب 2، أضف 10، يظهر 10 (وليس 8).",
+  "Generate Dummy Bill": "إنشاء فاتورة وهمية",
+  "Generate Delivery Note": "إنشاء إشعار تسليم",
+  "Payment Status": "حالة الدفع",
+  "Sale Status": "حالة البيع",
+  "Dummy bills: they print like the invoice, under its number, and book no sale, stock or accounts. Make one from an invoice: Invoice list → Action → Edit → Generate Dummy Bill.": "الفواتير الوهمية: تُطبع مثل الفاتورة وبرقمها، ولا تسجّل بيعاً ولا مخزوناً ولا حسابات. أنشئها من الفاتورة: قائمة الفواتير ← إجراء ← تعديل ← إنشاء فاتورة وهمية.",
   "You are changing a posted invoice. Stock and accounts are corrected when you save. What is already paid stays on the invoice.": "أنت تعدّل فاتورة مرحّلة. يتم تصحيح المخزون والحسابات عند الحفظ. المبلغ المدفوع يبقى على الفاتورة.",
   "Delete this old invoice? It is removed from the list for good.": "حذف هذه الفاتورة القديمة؟ ستُزال من القائمة نهائياً.",
   "Delete this invoice? Goods delivered on it come back into stock, and it is cancelled.": "حذف هذه الفاتورة؟ البضاعة المسلّمة تعود إلى المخزون وتُلغى الفاتورة.",

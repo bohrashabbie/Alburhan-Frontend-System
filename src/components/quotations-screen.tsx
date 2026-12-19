@@ -1,20 +1,21 @@
 "use client";
 
-import { Eye, FileCheck, FileSpreadsheet, Send, Snowflake, XCircle } from "lucide-react";
+import { Eye, FileCheck, FileSpreadsheet, FileText, Send, Snowflake, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
 import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
+import { LegacyDetails } from "@/components/previous-system";
 import { PrintLink } from "@/components/print-link";
-import { Badge, Button, Drawer, ErrorBanner, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Badge, Button, Drawer, ErrorBanner, Menu, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, downloadFile, idOrNull, withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount } from "@/lib/money";
 import { SalesStatus, today } from "@/lib/sales";
-import type { Currency, Customer, Page, Quotation, Warehouse } from "@/lib/types";
+import type { Currency, Customer, LegacyDocument, Page, Quotation, Warehouse } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 /** The quotation as an Excel file in Al-Burhan's own quotation layout (photos, specs, terms). */
@@ -248,7 +249,74 @@ function Viewer({ doc, onDone }: { doc: Quotation; onDone: () => void }) {
   );
 }
 
+/** A row of the Dummy Invoice list: a dummy bill made here, or one of the previous system's
+ * (`source: "old"`, a minus id). `reference` is the invoice it was made from. */
+type DummyRow = Quotation & { source?: "new" | "old"; paid?: string | null; payment_status?: string | null; sale_status?: string; customer_phone?: string; amount_paid?: string; amount_due?: string; details?: LegacyDocument["details"] };
+const MENU_ITEM = "flex items-center gap-2.5";
+
+/**
+ * Dummy Invoice, laid out as the previous system had it: date, reference (the invoice number),
+ * showroom, customer, sale and payment status, grand total and paid, with Generate Invoice,
+ * Generate Invoice (Ar) and View on every row. The previous system's dummy bills are in the
+ * same list. A dummy bill is made from an invoice's Edit screen ("Generate Dummy Bill").
+ */
+function DummyScreen() {
+  const { locale, t } = useWorkspace();
+  const [payment, setPayment] = useState("");
+  const print = (row: DummyRow, arabic = false) =>
+    window.open(row.source === "old" ? `/print/old/${-row.id}?src=dummy&n=${encodeURIComponent(row.number)}${arabic ? "&lang=ar" : ""}` : `/print/quotation/${row.id}${arabic ? "?lang=ar" : ""}`, "_blank", "noopener");
+  const paid = (status?: string | null) => (status ? <Badge tone={/paid/i.test(status) ? "success" : "warning"}>{t(status)}</Badge> : <span className="text-ink-faint">—</span>);
+  return (
+    <Proforma.Provider value>
+      <DocumentList<DummyRow>
+        title="Dummy invoice"
+        description="Dummy bills: they print like the invoice, under its number, and book no sale, stock or accounts. Make one from an invoice: Invoice list → Action → Edit → Generate Dummy Bill."
+        endpoint="/sales/quotations/dummy"
+        openEndpoint="/sales/quotations"
+        createPermission="sales.quotation.create"
+        newLabel="New dummy invoice"
+        statuses={[]}
+        showroomFilter
+        query={{ payment_status: payment || undefined }}
+        extraFilters={
+          <SelectField label={t("Payment Status")} value={payment} onChange={(e) => setPayment(e.target.value)}>
+            <option value="">{t("All")}</option>
+            {["Paid", "Partial", "Due", "Pending"].map((status) => <option key={status} value={status}>{t(status)}</option>)}
+          </SelectField>
+        }
+        columns={[
+          { label: "Date", render: (row) => <span className="tabular-nums">{row.date ? formatDate(row.date, locale) : "—"}</span> },
+          { label: "Reference", render: (row) => <span className="font-mono text-xs">{row.reference || row.number || "—"}</span> },
+          { label: "Showroom", render: (row) => row.branch_name },
+          { label: "Customer", render: (row) => <span><span className="block font-medium">{row.customer_name}</span>{row.customer_phone && row.customer_phone !== row.customer_name ? <span className="block text-xs text-ink-soft tabular-nums">{row.customer_phone}</span> : null}</span> },
+          { label: "Sale Status", render: (row) => (row.source === "old" ? <Badge tone="success">{row.sale_status || t("Completed")}</Badge> : row.status === "draft" ? <Badge tone="neutral">{t("Draft")}</Badge> : <Badge tone="success">{t("Completed")}</Badge>) },
+          { label: "Payment Status", render: (row) => paid(row.payment_status) },
+          { label: "Grand Total", render: (row) => formatAmount(row.total, decimalsOf(row.currency)), align: "end" },
+          { label: "Paid", render: (row) => (row.paid == null ? "—" : formatAmount(row.paid, decimalsOf(row.currency))), align: "end" },
+        ]}
+        rowActions={(row, { open }) => (
+          <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.reference || row.number}`} className="h-9 px-3.5 text-sm">
+            <MenuItem onClick={() => print(row)}><span className={MENU_ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem>
+            <MenuItem onClick={() => print(row, true)}><span className={MENU_ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem>
+            <MenuItem onClick={open}><span className={MENU_ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
+          </Menu>
+        )}
+        renderOpen={(open, close) =>
+          open === "new" ? <Editor onDone={close} /> : open.source === "old" ? (
+            <LegacyDetails doc={{ id: -open.id, kind: "dummy_sale", number: open.number, date: open.date, party: open.customer_name, phone: open.customer_phone ?? "", warehouse: open.branch_name, status: open.sale_status ?? "", payment_status: open.payment_status ?? "", total: open.total, paid: open.amount_paid ?? null, due: open.amount_due ?? null, details: open.details ?? {} }} onClose={close} />
+          ) : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />
+        }
+      />
+    </Proforma.Provider>
+  );
+}
+
 export function QuotationsScreen({ proforma = false }: { proforma?: boolean }) {
+  return proforma ? <DummyScreen /> : <QuotationList />;
+}
+
+function QuotationList() {
+  const proforma = false;
   const { locale, t } = useWorkspace();
   return (
     <Proforma.Provider value={proforma}>

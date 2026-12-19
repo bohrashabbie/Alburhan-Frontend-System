@@ -231,10 +231,11 @@ function Viewer({ doc, onDone }: { doc: Transfer; onDone: () => void }) {
   const [received, setReceived] = useState<Record<number, string>>(() =>
     Object.fromEntries(doc.lines.map((line) => [line.id!, receivable ? qty(String(Number(line.quantity) - Number(line.received_quantity ?? 0))) : ""])),
   );
+  const [ignoreMinus, setIgnoreMinus] = useState(false);
   const action = useAction();
   const receive = () =>
     action.run(async () => {
-      await api.post(`/inventory/transfers/${doc.id}/receive`, { date, quantities: received });
+      await api.post(`/inventory/transfers/${doc.id}/receive`, { date, quantities: received, ignore_minus: ignoreMinus });
       onDone();
     });
   const canReceive = receivable && can("inventory.transfer.receive");
@@ -278,6 +279,10 @@ function Viewer({ doc, onDone }: { doc: Transfer; onDone: () => void }) {
             <h3 className="text-base font-bold">{t("Receive")}</h3>
             <p className="mt-1 text-sm text-ink-soft">Enter what arrived. Anything not yet received stays in transit; you can receive the rest later.</p>
             <div className="mt-3"><ErrorBanner error={action.error} /></div>
+            <div className="mt-3"><label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line-strong bg-surface-muted/40 px-3 py-2.5 text-sm">
+            <input type="checkbox" checked={ignoreMinus} onChange={(e) => setIgnoreMinus(e.target.checked)} className="mt-0.5 size-4 shrink-0" />
+            <span><span className="font-semibold">{t("Don't take off the minus quantity")}</span><span className="block text-xs text-ink-soft">{t("A product that shows minus in the store starts from zero: minus 2, add 10, shows 10 (not 8).")}</span></span>
+          </label></div>
             <div className="mt-3 flex items-end gap-3">
               <div className="w-48"><TextField label={t("Date")} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
               <Button pending={action.pending} onClick={receive}>

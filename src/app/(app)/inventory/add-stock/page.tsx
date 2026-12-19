@@ -45,6 +45,7 @@ function StockGrid({ grid, picked, onSaved }: { grid: Grid; picked: Picked[]; on
   const [date, setDate] = useState(today());
   const [reason, setReason] = useState<"opening" | "correction">("opening");
   const [note, setNote] = useState("");
+  const [ignoreMinus, setIgnoreMinus] = useState(false);
   const save = useAction();
   const allStores = grid.countries.flatMap((country) => country.stores.map((store) => store.id));
   const toggle = (ids: number[], on: boolean) => setChosen((now) => { const next = new Set(now); ids.forEach((id) => (on ? next.add(id) : next.delete(id))); return next; });
@@ -67,7 +68,7 @@ function StockGrid({ grid, picked, onSaved }: { grid: Grid; picked: Picked[]; on
   const storeCount = new Set(entries.map((entry) => entry.store.id)).size;
   const submit = () => save.run(async () => {
     const done = await api.post<{ adjustments: { number: string; warehouse: string }[] }>("/inventory/stock-entry", {
-      date, reason, note,
+      date, reason, note, ignore_minus: ignoreMinus,
       entries: entries.map((entry) => ({ warehouse: entry.store.id, product: entry.product.id, quantity: String(entry.quantity), unit_cost: costs[`${entry.country.id}:${entry.product.id}`] || null })),
     });
     onSaved(`${t("Stock added")}: ${done.adjustments.map((row) => `${row.warehouse} (${row.number})`).join(", ")}`);
@@ -83,6 +84,10 @@ function StockGrid({ grid, picked, onSaved }: { grid: Grid; picked: Picked[]; on
         </SelectField>
         <TextField label={`${t("Note")} (${t("optional")})`} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
+      <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line-strong bg-surface-muted/40 px-3 py-2.5 text-sm">
+            <input type="checkbox" checked={ignoreMinus} onChange={(e) => setIgnoreMinus(e.target.checked)} className="mt-0.5 size-4 shrink-0" />
+            <span><span className="font-semibold">{t("Don't take off the minus quantity")}</span><span className="block text-xs text-ink-soft">{t("A product that shows minus in the store starts from zero: minus 2, add 10, shows 10 (not 8).")}</span></span>
+          </label>
 
       <div className="flex flex-wrap items-end gap-2 rounded-xl border border-line bg-surface-muted/40 p-3">
         <Button variant="secondary" onClick={() => toggle(allStores, chosen.size !== allStores.length)}><CheckCheck aria-hidden className="size-4" />{chosen.size === allStores.length ? t("Clear all stores") : t("All stores, every country")}</Button>

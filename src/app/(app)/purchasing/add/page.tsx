@@ -65,6 +65,7 @@ export default function AddPurchasePage() {
   };
   const change = (key: number, patch: Partial<Row>) => setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
+  const [ignoreMinus, setIgnoreMinus] = useState(false);
   const submit = () =>
     save.run(async () => {
       const saved = await api.post<Done>("/purchasing/orders/quick", {
@@ -73,6 +74,7 @@ export default function AddPurchasePage() {
         supplier: supplier?.id ?? null,
         status,
         notes,
+        ignore_minus: ignoreMinus,
         discount: discount || "0",
         shipping: shipping || "0",
         paid_amount: paidNow > 0n ? fromMinor(paidNow, decimals) : "0",
@@ -198,6 +200,10 @@ export default function AddPurchasePage() {
               <TextField label={`${t("Shipping cost")} (${company.currency})`} inputMode="decimal" placeholder="0" value={shipping} onChange={(e) => setShipping(e.target.value)} error={save.field("shipping")} hint={t("Delivery you paid on top. It is added to the cost of the goods.")} />
               <div className="sm:col-span-2">
                 <TextAreaField label={t("Note")} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line-strong bg-surface-muted/40 px-3 py-2.5 text-sm">
+            <input type="checkbox" checked={ignoreMinus} onChange={(e) => setIgnoreMinus(e.target.checked)} className="mt-0.5 size-4 shrink-0" />
+            <span><span className="font-semibold">{t("Don't take off the minus quantity")}</span><span className="block text-xs text-ink-soft">{t("A product that shows minus in the store starts from zero: minus 2, add 10, shows 10 (not 8).")}</span></span>
+          </label>
               </div>
             </div>
           </Card>

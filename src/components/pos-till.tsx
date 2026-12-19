@@ -470,7 +470,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
             <button type="button" onClick={() => setPanel("brands")} className={pick(brand !== null)}><Tag aria-hidden className="size-4" /><span className="max-w-32 truncate">{brandName || t("Brand")}</span></button>
           </div>
         </div>
-        <div className="pos-shelf min-h-0 flex-1 overflow-y-auto p-3">
+        <div className="pos-shelf min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3">
           <ErrorBanner error={catalog.error} />
           {!catalog.data ? (
             catalog.error ? null : (
@@ -497,7 +497,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
                 const out = product.stock !== null && Number(product.stock) <= 0;
                 const title = name(product);
                 return (
-                  <button key={product.id} type="button" onClick={() => add(product)} className={`pos-tile group relative flex min-h-[5rem] items-stretch gap-3 rounded-2xl border bg-surface p-1.5 text-start ${line ? "pos-tile-on border-accent" : "border-line hover:border-accent/40"}`}>
+                  <button key={product.id} type="button" onClick={() => add(product)} className={`pos-tile group relative flex min-h-[5rem] min-w-0 items-stretch gap-2.5 rounded-2xl border bg-surface p-1.5 pe-2.5 text-start ${line ? "pos-tile-on border-accent" : "border-line hover:border-accent/40"}`}>
                     <span className="relative shrink-0">
                       <Thumb product={product} className="size-[4.25rem] rounded-xl" icon="size-6" />
                       {line ? <span className="absolute -start-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-white tabular-nums ring-2 ring-surface">{trimQty(line.quantity)}</span> : null}
@@ -505,14 +505,14 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
                     <span className="flex min-w-0 flex-1 flex-col py-0.5">
                       <span className="line-clamp-2 text-[13.5px] leading-[1.15rem] font-semibold text-ink" title={title}>{title}</span>
                       {product.sku !== title ? <span className="mt-0.5 truncate font-mono text-[11px] text-ink-faint">{product.sku}</span> : null}
-                      <span className="mt-auto flex items-end justify-between gap-2 pt-1">
+                      <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-1">
                         {Number(product.price) > 0 ? (
-                          <span className="flex items-baseline gap-1"><span className="text-[1.05rem] leading-5 font-bold text-ink tabular-nums">{formatAmount(product.price, decimals)}</span><span className="text-[10px] font-semibold text-ink-faint uppercase">{company.currency}</span></span>
+                          <span className="flex shrink-0 items-baseline gap-1"><span className="text-[1.05rem] leading-5 font-bold text-ink tabular-nums">{formatAmount(product.price, decimals)}</span><span className="text-[10px] font-semibold text-ink-faint uppercase">{company.currency}</span></span>
                         ) : (
-                          <span className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[11px] font-semibold text-warning">{t("Type the price")}</span>
+                          <span className="shrink-0 rounded-md bg-warning-soft px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-warning">{t("Type the price")}</span>
                         )}
                         {product.stock !== null ? (
-                          <span className={`flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap tabular-nums ${out ? "text-warning" : "text-success"}`}>
+                          <span className={`ms-auto flex min-w-0 items-center gap-1 text-[11px] font-semibold whitespace-nowrap tabular-nums ${out ? "text-warning" : "text-success"}`}>
                             <span aria-hidden className={`size-1.5 rounded-full ${out ? "bg-warning" : "bg-success"}`} />
                             {out ? t("Other stores") : `${trimQty(product.stock)} ${t("in stock")}`}
                           </span>
@@ -534,7 +534,6 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
           total={figures.total}
           decimals={decimals}
           method={paying}
-          walkIn={!customer}
           onCancel={() => setPaying(null)}
           onSubmit={async (details) => {
             const sale = await api.post<PosSale>("/pos/sales/checkout", {
@@ -618,7 +617,7 @@ type PayRow = { id: number; method: PosMethod; amount: string; reference: string
 type Finalized = { payments: { method: PosMethod; amount: string; reference: string }[]; sources: Record<number, { warehouse: number; quantity: string }[]>; saleNote: string; staffNote: string; paymentNote: string };
 const QUICK_CASH = [1, 5, 10, 20, 50, 100];
 
-function FinalizeSale({ register, cart, total, decimals, method: firstMethod, walkIn, onCancel, onSubmit }: { register: Register; cart: CartLine[]; total: bigint; decimals: number; method: PosMethod; walkIn: boolean; onCancel: () => void; onSubmit: (details: Finalized) => Promise<void> }) {
+function FinalizeSale({ register, cart, total, decimals, method: firstMethod, onCancel, onSubmit }: { register: Register; cart: CartLine[]; total: bigint; decimals: number; method: PosMethod; onCancel: () => void; onSubmit: (details: Finalized) => Promise<void> }) {
   const { company, name, t } = useWorkspace();
   const money = (minor: bigint) => formatAmount(fromMinor(minor, decimals), decimals);
   // One payment row to start with; "Split payment" adds more (part cash, part KNET and so on).
@@ -664,9 +663,7 @@ function FinalizeSale({ register, cart, total, decimals, method: firstMethod, wa
     ? t("KNET, card and Link can't be more than the total.")
     : change > cashIn
       ? t("Only cash can be more than the total (the change).")
-      : due > 0n && walkIn
-        ? t("Choose the customer to leave a balance due.")
-        : "";
+      : "";
   const update = (id: number, patch: Partial<PayRow>) => {
     setRows((current) => {
       const next = current.map((row) => (row.id === id ? { ...row, ...patch } : row));
