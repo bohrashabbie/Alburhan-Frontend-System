@@ -54,6 +54,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
   // The store answering a showroom's request: it sees what was asked, and says why when it sends less.
   const answering = maySend && lines.some((line) => line.requested != null);
   const [remark, setRemark] = useState("");
+  const [keepRest, setKeepRest] = useState(true);
   const shortLines = answering ? lines.filter((line) => line.requested != null && Number(line.quantity || 0) < Number(line.requested)) : [];
   const short = shortLines.length > 0;
   const persist = async () => (doc ? api.patch<Transfer>(`/inventory/transfers/${doc.id}${amend ? "/amend" : ""}`, payload()) : api.post<Transfer>("/inventory/transfers", payload()));
@@ -61,7 +62,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
   const saveAndSend = () =>
     save.run(async () => {
       const saved = await persist();
-      await api.post(`/inventory/transfers/${saved.id}/dispatch`, { remark });
+      await api.post(`/inventory/transfers/${saved.id}/dispatch`, { remark, keep_rest: keepRest });
       onDone();
     });
   const destroy = () =>
@@ -96,6 +97,9 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
     >
       <form id={formId} onSubmit={onSubmit(saveDraft)} className="profile-section flex flex-col gap-5 pb-6">
         <ErrorBanner error={save.error ?? remove.error} />
+        {doc?.rest_of_number ? (
+          <p className="rounded-xl border border-line bg-surface-muted/50 px-4 py-3 text-sm">{t("The rest of")} <strong className="font-mono">{doc.rest_of_number}</strong>: {t("what the store could not send then.")}</p>
+        ) : null}
         {!amend && !maySend && sending ? (
           <p className="rounded-xl border border-accent/25 bg-accent-soft/60 px-4 py-3 text-sm text-ink">
             <strong>{name(sending)}</strong> {t("releases these goods itself: your transfer is sent to it as a request, and it shows as Requested until the store sends it.")}
@@ -183,6 +187,15 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
                 )}
               </p>
               <TextAreaField label={t("Remark")} required={short} value={remark} onChange={(e) => setRemark(e.target.value)} placeholder={t("e.g. only 70 in stock, the rest next week")} error={save.field("remark")} />
+              {short ? (
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                  <input type="checkbox" checked={keepRest} onChange={(e) => setKeepRest(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]" />
+                  <span>
+                    <span className="font-semibold">{t("Keep the rest as a request")}</span>
+                    <span className="block text-xs text-ink-soft">{t("What is not sent now stays in the list as Requested, so the store sends it when the stock comes. Untick if it will not be sent.")}</span>
+                  </span>
+                </label>
+              ) : null}
             </div>
           ) : null}
         </section>
@@ -227,6 +240,14 @@ function Viewer({ doc, onDone }: { doc: Transfer; onDone: () => void }) {
       <div className="profile-section flex flex-col gap-6 pb-6">
         <Facts items={[[t("Date"), formatDate(doc.date, locale)], [t("From"), doc.from_warehouse_name], [t("To"), doc.to_warehouse_name], [t("Received"), doc.received_at ? formatDate(doc.received_at, locale) : "—"]]} />
         {doc.note ? <p className="text-[15px]">{doc.note}</p> : null}
+        {doc.rest_of_number ? (
+          <p className="rounded-xl border border-line bg-surface-muted/50 px-4 py-3 text-sm">{t("The rest of")} <strong className="font-mono">{doc.rest_of_number}</strong>: {t("what the store could not send then.")}</p>
+        ) : null}
+        {doc.rests?.length ? (
+          <p className="rounded-xl border border-accent/25 bg-accent-soft/50 px-4 py-3 text-sm">
+            {doc.rests.some((rest) => rest.status === "draft") ? t("The rest is still requested from") : t("The rest was sent later by")} <strong>{doc.from_warehouse_name}</strong>{doc.rests.some((rest) => rest.number) ? ` (${doc.rests.map((rest) => rest.number).filter(Boolean).join(", ")})` : ""}.
+          </p>
+        ) : null}
         {doc.dispatch_note ? (
           <div className="rounded-xl border border-warning/40 bg-warning-soft/40 px-4 py-3">
             <p className="text-xs font-semibold tracking-wide text-warning uppercase">{t("Remark from")} {doc.from_warehouse_name}</p>
@@ -310,7 +331,7 @@ export default function TransfersPage() {
         statuses={[["draft", "Requested"], ["in_transit", "In transit"], ["partial", "Partly received"], ["received", "Received"]]}
         columns={[
           { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
-          { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
+          { label: "Number", render: (row) => (row.number ? <span className="font-mono text-xs">{row.number}</span> : row.rest_of_number ? <span className="text-xs text-ink-soft">{t("The rest of")} <span className="font-mono">{row.rest_of_number}</span></span> : <span className="font-mono text-xs">—</span>) },
           {
             label: "Route",
             render: (row) => (

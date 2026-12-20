@@ -6,6 +6,12 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Keep the rest as a request": "إبقاء الباقي كطلب",
+  "What is not sent now stays in the list as Requested, so the store sends it when the stock comes. Untick if it will not be sent.": "ما لا يُرسل الآن يبقى في القائمة بحالة «مطلوب» ليرسله المخزن عند توفر البضاعة. ألغِ التحديد إذا لن يُرسل.",
+  "The rest of": "باقي",
+  "what the store could not send then.": "ما لم يستطع المخزن إرساله حينها.",
+  "The rest is still requested from": "الباقي ما زال مطلوبًا من",
+  "The rest was sent later by": "أُرسل الباقي لاحقًا من",
   "Remark": "ملاحظة",
   "Remark from": "ملاحظة من",
   "Fewer than requested.": "أقل من المطلوب.",

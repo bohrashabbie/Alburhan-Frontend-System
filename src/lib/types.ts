@@ -518,6 +518,11 @@ export type Transfer = Audited & {
   note: string;
   /** The sending store's remark, e.g. why fewer were sent than requested. */
   dispatch_note?: string;
+  /** This request is for what an earlier transfer could not bring. */
+  rest_of?: number | null;
+  rest_of_number?: string | null;
+  /** Requests opened for what this transfer could not bring. */
+  rests?: { id: number; number: string; status: string }[];
   status: "draft" | "in_transit" | "partial" | "received";
   dispatched_at: string | null;
   received_at: string | null;
