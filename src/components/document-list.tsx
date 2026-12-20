@@ -7,6 +7,7 @@ import { type ReactNode, Suspense, useState } from "react";
 import { Button, EmptyState, ErrorBanner, Loading, PageHeader, SearchField, SelectField, Table, TextField } from "@/components/ui";
 import { withQuery } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
+import { decimalsOf } from "@/lib/money";
 import type { Page } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -14,7 +15,30 @@ import { useWorkspace } from "@/lib/workspace";
  * One column of a document list. Cells stay on one line (dates, numbers and amounts never break);
  * set `wrap` for a column of longer text, such as a job title with its address.
  */
-export type DocColumn<T> = { label: string; render: (row: T) => ReactNode; align?: "start" | "end"; wrap?: boolean };
+export type DocColumn<T> = {
+  label: string;
+  render: (row: T) => ReactNode;
+  align?: "start" | "end";
+  wrap?: boolean;
+  /** Adds the column up in a Total row under the list: the amount of one row. */
+  sum?: (row: T) => string | number;
+  /** The name of this column's figure in the list's own totals of every page, when it sends them. */
+  sumKey?: string;
+};
+
+/** Page numbers as the previous system showed them: 1 2 3 4 5 … 116, around the current page. */
+function pageNumbers(page: number, pages: number): (number | "…")[] {
+  const near = new Set([1, pages, page - 1, page, page + 1]);
+  if (page <= 4) [2, 3, 4, 5].forEach((n) => near.add(n));
+  if (page >= pages - 3) [pages - 4, pages - 3, pages - 2, pages - 1].forEach((n) => near.add(n));
+  const list = [...near].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+  const out: (number | "…")[] = [];
+  list.forEach((n, index) => {
+    if (index && n - list[index - 1] > 1) out.push("…");
+    out.push(n);
+  });
+  return out;
+}
 
 type DocumentListProps<T> = {
   title: string;
@@ -77,10 +101,14 @@ function DocumentListInner<T extends { id: number; status: string }>({
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<T | "new" | null>(null);
-  const list = useResource<Page<T>>(
+  const list = useResource<Page<T> & { totals?: Record<string, string> }>(
     withQuery(endpoint, { company: company.id, ...query, search: search.trim(), status, branch: showroomFilter ? showroom : undefined, date_from: from, date_to: to, page, page_size: size === "50" ? undefined : size }),
   );
   const rows = list.data?.results ?? [];
+  const summed = columns.some((column) => column.sum);
+  const money = (value: number) => value.toLocaleString("en-US", { minimumFractionDigits: decimalsOf(company.currency), maximumFractionDigits: decimalsOf(company.currency) });
+  const shownFrom = list.data && list.data.count ? (page - 1) * Number(size) + 1 : 0;
+  const shownTo = list.data ? Math.min(list.data.count, page * Number(size)) : 0;
   const pages = list.data ? Math.max(1, Math.ceil(list.data.count / Number(size))) : 1;
   const params = useSearchParams();
   const router = useRouter();
@@ -169,7 +197,36 @@ function DocumentListInner<T extends { id: number; status: string }>({
         )
       ) : (
         <>
-          <Table dense pinned lastStuck={Boolean(rowActions)} head={[...columns.map((column) => t(column.label)), ...(rowActions ? [t("Action")] : [])]}>
+          <Table
+            dense
+            pinned
+            lastStuck={Boolean(rowActions)}
+            head={[...columns.map((column) => t(column.label)), ...(rowActions ? [t("Action")] : [])]}
+            foot={
+              summed ? (
+                <>
+                  <tr>
+                    {columns.map((column, index) => (
+                      <td key={column.label} className={`px-3 py-2.5 whitespace-nowrap ${column.sum ? "text-end tabular-nums" : ""}`}>
+                        {index === 0 ? t("Total") : column.sum ? money(rows.reduce((total, row) => total + (Number(column.sum!(row)) || 0), 0)) : null}
+                      </td>
+                    ))}
+                    {rowActions ? <td /> : null}
+                  </tr>
+                  {list.data.totals && pages > 1 ? (
+                    <tr className="border-t border-line text-ink-soft">
+                      {columns.map((column, index) => (
+                        <td key={column.label} className={`px-3 py-2 whitespace-nowrap ${column.sumKey ? "text-end tabular-nums" : ""}`}>
+                          {index === 0 ? `${t("All pages")} (${list.data!.count.toLocaleString()})` : column.sumKey && list.data!.totals?.[column.sumKey] !== undefined ? money(Number(list.data!.totals[column.sumKey])) : null}
+                        </td>
+                      ))}
+                      {rowActions ? <td /> : null}
+                    </tr>
+                  ) : null}
+                </>
+              ) : undefined
+            }
+          >
             {rows.map((row) => (
               <tr key={row.id} onClick={() => setOpen(row)} className="cursor-pointer">
                 {columns.map((column) => (
@@ -190,18 +247,32 @@ function DocumentListInner<T extends { id: number; status: string }>({
               <select aria-label={t("records per page")} value={size} onChange={set(setSize)} className="control-select h-10 rounded-xl border border-line-strong bg-surface ps-3 pe-8 text-sm text-ink">
                 {["10", "25", "50", "100", "500"].map((option) => <option key={option} value={option}>{option}</option>)}
               </select>
-              {t("records per page")} · {list.data.count.toLocaleString()} {t("in all")}
+              <span className="tabular-nums">{t("Showing")} {shownFrom.toLocaleString()} - {shownTo.toLocaleString()} ({list.data.count.toLocaleString()})</span>
             </label>
           {pages > 1 ? (
-            <div className="flex items-center justify-end gap-2">
-              <Button variant="secondary" aria-label={t("Previous")} disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            <nav aria-label={t("Pages")} className="flex flex-wrap items-center justify-end gap-1.5">
+              <Button variant="secondary" className="!h-10 !px-3" aria-label={t("Previous")} disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 <ChevronLeft aria-hidden className="size-4 rtl:-scale-x-100" />
               </Button>
-              <span className="tabular-nums">{page} / {pages}</span>
-              <Button variant="secondary" aria-label={t("Next")} disabled={page >= pages} onClick={() => setPage(page + 1)}>
+              {pageNumbers(page, pages).map((item, index) =>
+                item === "…" ? (
+                  <span key={`gap-${index}`} className="px-1 text-ink-faint">…</span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-current={item === page ? "page" : undefined}
+                    onClick={() => setPage(item)}
+                    className={`h-10 min-w-10 rounded-xl px-2.5 text-sm font-semibold tabular-nums transition-colors ${item === page ? "bg-accent text-white shadow-[0_6px_14px_-6px_rgb(140_28_34/0.6)]" : "border border-line-strong bg-surface text-ink hover:bg-surface-muted"}`}
+                  >
+                    {item.toLocaleString()}
+                  </button>
+                ),
+              )}
+              <Button variant="secondary" className="!h-10 !px-3" aria-label={t("Next")} disabled={page >= pages} onClick={() => setPage(page + 1)}>
                 <ChevronRight aria-hidden className="size-4 rtl:-scale-x-100" />
               </Button>
-            </div>
+            </nav>
           ) : null}
           </div>
         </>

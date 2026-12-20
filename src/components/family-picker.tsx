@@ -17,8 +17,8 @@ const GROUP_NAMES: Record<string, string> = {
 };
 
 /** Every active product family, shared by the catalogue screens. */
-export function useFamilies() {
-  const { data } = useResource<Page<ProductCategory>>("/catalog/categories?page_size=500&is_active=true");
+export function useFamilies(source = "/catalog/categories?page_size=500&is_active=true") {
+  const { data } = useResource<Page<ProductCategory>>(source);
   return data?.results ?? [];
 }
 
@@ -30,6 +30,7 @@ export function FamilyPicker({
   error,
   disabled,
   inline = true,
+  source,
 }: {
   label: string;
   value: string;
@@ -39,6 +40,8 @@ export function FamilyPicker({
   /** Opens in place, pushing what follows down, so it never hangs out of the form or the panel
    * it sits in. `false` floats it over what follows instead. */
   inline?: boolean;
+  /** Where the families come from, for a screen whose users can't open the catalogue (the till). */
+  source?: string;
 }) {
   const { name, t } = useWorkspace();
   const id = useId();
@@ -46,7 +49,7 @@ export function FamilyPicker({
   const search = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const families = useFamilies();
+  const families = useFamilies(source);
   const selected = families.find((item) => String(item.id) === value);
 
   const groups = useMemo(() => {

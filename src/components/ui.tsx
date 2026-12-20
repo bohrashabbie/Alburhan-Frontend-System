@@ -781,7 +781,7 @@ export function MenuDivider() {
 /** With `pinned`, the table never grows past the bottom of the window: its rows scroll inside it
  * under a fixed heading, so the left-right slider is always on screen and never has to be
  * scrolled down to. */
-export function Table({ head, children, dense = false, pinned = true, lastStuck = false }: { head: string[]; children: ReactNode; dense?: boolean; pinned?: boolean; /** Keeps the last column (the Action button) on screen. */ lastStuck?: boolean }) {
+export function Table({ head, children, foot, dense = false, pinned = true, lastStuck = false }: { head: string[]; children: ReactNode; /** Total rows under the list; they stay in sight at the bottom while the rows scroll. */ foot?: ReactNode; dense?: boolean; pinned?: boolean; /** Keeps the last column (the Action button) on screen. */ lastStuck?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number | null>(null);
   useEffect(() => {
@@ -813,6 +813,7 @@ export function Table({ head, children, dense = false, pinned = true, lastStuck 
         <tbody className="divide-y divide-line [&>tr]:transition-colors [&>tr:hover]:bg-surface-muted/50">
           {children}
         </tbody>
+        {foot ? <tfoot className={`border-t-2 border-line-strong bg-surface-muted text-sm font-semibold text-ink ${pinned ? "sticky bottom-0 z-10" : ""}`}>{foot}</tfoot> : null}
       </table>
     </div>
   );

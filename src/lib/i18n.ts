@@ -6,6 +6,13 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Showing": "عرض",
+  "All pages": "كل الصفحات",
+  "Pages": "الصفحات",
+  "Selling price": "سعر البيع",
+  "Pieces in hand": "الكمية المتوفرة",
+  "Add to sale": "أضف إلى البيع",
+  "Saved on the till's price list, so it is priced next time too.": "يُحفظ في قائمة أسعار نقطة البيع ليظهر سعره في المرة القادمة أيضًا.",
   "Old system returns": "مرتجعات النظام القديم",
   "Returns made in the old system. Search by return number, invoice number, customer or phone; open one to see its products.": "المرتجعات المسجلة في النظام القديم. ابحث برقم المرتجع أو رقم الفاتورة أو العميل أو الهاتف؛ افتح أي مرتجع لعرض أصنافه.",
   "Something went wrong.": "حدث خطأ ما.",

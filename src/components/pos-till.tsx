@@ -1,11 +1,12 @@
 "use client";
 
-import { Banknote, Clock, CreditCard, LayoutGrid, Link2, Maximize, Minus, Package, PauseCircle, Plus, Printer, ReceiptText, ScanBarcode, Search, ShoppingBag, Star, Store, Tag, Trash2, TrendingUp, Undo2, UserRound, X } from "lucide-react";
+import { Banknote, Clock, CreditCard, LayoutGrid, Link2, Maximize, Minus, Package, PauseCircle, Plus, Printer, ReceiptText, ScanBarcode, Search, PackagePlus, ShoppingBag, Star, Store, Tag, Trash2, TrendingUp, Undo2, UserRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useDeferredValue, useEffect, useRef, useState } from "react";
 
 import { CustomerPhone, CustomerPicker } from "@/components/customer-picker";
 import { PhoneField } from "@/components/phone-field";
+import { ManualProduct } from "@/components/manual-product";
 import { LegacyDetails } from "@/components/previous-system";
 import type { ReceiptLang } from "@/components/print-parts";
 import { Button, ButtonLink, ErrorBanner, IconButton, Loading, Modal, SelectField, TextField } from "@/components/ui";
@@ -32,6 +33,20 @@ function readHeld(register: number): HeldSale[] {
     return JSON.parse(window.localStorage.getItem(heldKey(register)) ?? "[]") as HeldSale[];
   } catch {
     return [];
+  }
+}
+
+/** The sale on the screen, kept on this computer as it is made, so leaving the till (another
+ * page, a refresh, the computer closing) and coming back finds it as it was. */
+type Draft = { savedOn: string; cart: CartLine[]; customer: Customer | null; reference: string; billDate: string; discount: OrderDiscount; shipping: string; sample: boolean };
+const draftKey = (register: number) => `ab_till_draft_${register}`;
+function readDraft(register: number): Draft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const draft = JSON.parse(window.localStorage.getItem(draftKey(register)) ?? "null") as Draft | null;
+    return draft && Array.isArray(draft.cart) ? draft : null;
+  } catch {
+    return null;
   }
 }
 
@@ -216,14 +231,26 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
   const [featured, setFeatured] = useState(false);
   const catalog = useResource<PosCatalog>(withQuery(`/pos/registers/${register.id}/catalog`, { search: deferred.trim(), category, brand, featured: featured ? "1" : undefined, limit: 120 }));
   const taxRate = catalog.data?.tax_rate ?? "0";
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [reference, setReference] = useState("");
-  // The bill's date, as on the previous system's till: today unless the cashier picks an earlier day.
-  const [billDate, setBillDate] = useState(today());
-  const [discount, setDiscount] = useState<OrderDiscount>({ mode: "amount", value: "" });
-  const [shipping, setShipping] = useState("");
-  const [sample, setSample] = useState(false);
+  // An unfinished sale left on this computer comes back as it was.
+  const [draft] = useState(() => readDraft(register.id));
+  const [cart, setCart] = useState<CartLine[]>(draft?.cart ?? []);
+  const [customer, setCustomer] = useState<Customer | null>(draft?.customer ?? null);
+  const [reference, setReference] = useState(draft?.reference ?? "");
+  // The bill's date, as on the previous system's till: today unless the cashier picks an earlier
+  // day. A sale left yesterday on "today" comes back on today, not on yesterday.
+  const [billDate, setBillDate] = useState(draft && draft.billDate !== draft.savedOn ? draft.billDate : today());
+  const [discount, setDiscount] = useState<OrderDiscount>(draft?.discount ?? { mode: "amount", value: "" });
+  const [shipping, setShipping] = useState(draft?.shipping ?? "");
+  const [sample, setSample] = useState(draft?.sample ?? false);
+  useEffect(() => {
+    try {
+      if (!cart.length && !customer && !reference) window.localStorage.removeItem(draftKey(register.id));
+      else window.localStorage.setItem(draftKey(register.id), JSON.stringify({ savedOn: today(), cart, customer, reference, billDate, discount, shipping, sample } satisfies Draft));
+    } catch {
+      // Private window: the sale lives until the page closes.
+    }
+  }, [register.id, cart, customer, reference, billDate, discount, shipping, sample]);
+  const [newProduct, setNewProduct] = useState<string | null>(null);
   const [paying, setPaying] = useState<"cash" | "knet" | "link" | null>(null);
   const [done, setDone] = useState<PosSale | null>(null);
   const [lastSale, setLastSale] = useState<PosSale | null>(null);
@@ -461,7 +488,8 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
       {/* Products */}
       <section aria-label={t("Products")} className={`${CARD} flex min-h-0 min-w-0 flex-col overflow-hidden`}>
         <div className="flex flex-col gap-2.5 border-b border-line p-3">
-          <div className="relative">
+          <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 start-4 size-5 -translate-y-1/2 text-ink-faint" />
             <input ref={searchBox} type="text" enterKeyHint="search" autoComplete="off" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} placeholder={t("Scan/Search product by name/code")} aria-label={t("Scan/Search product by name/code")} className="h-[3.25rem] w-full rounded-2xl border border-line-strong bg-surface-muted/60 ps-12 pe-12 text-base font-medium transition-colors placeholder:font-normal placeholder:text-ink-faint focus:bg-surface" />
             {search ? (
@@ -469,6 +497,10 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
             ) : (
               <ScanBarcode aria-hidden className="pointer-events-none absolute top-1/2 end-4 size-5 -translate-y-1/2 text-ink-faint" />
             )}
+          </div>
+          <button type="button" onClick={() => setNewProduct("")} title={t("Product not in the catalogue")} className="flex h-[3.25rem] shrink-0 items-center gap-2 rounded-2xl border border-dashed border-accent/50 bg-accent-soft/50 px-3.5 text-sm font-semibold text-accent transition-colors hover:bg-accent hover:text-white">
+            <PackagePlus aria-hidden className="size-5" /><span className="hidden xl:inline">{t("New product")}</span>
+          </button>
           </div>
           <div className="flex items-center gap-2">
             <div ref={rail} className="chip-rail flex min-w-0 flex-1 gap-1.5 overflow-x-auto pe-6" onWheel={(e) => { if (e.deltaY) e.currentTarget.scrollLeft += e.deltaY * (getComputedStyle(e.currentTarget).direction === "rtl" ? -1 : 1); }}>
@@ -500,7 +532,10 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
               <span className="flex size-16 items-center justify-center rounded-2xl bg-surface text-ink-faint"><Search aria-hidden className="size-8" strokeWidth={1.5} /></span>
               <p className="font-semibold">{t("No products match.")}</p>
               <p className="max-w-sm text-sm text-ink-soft">{search ? "Try another word, the SKU or scan the barcode again." : "Add prices to the register's price list to sell products here."}</p>
-              {search || category !== null || brand !== null || featured ? <Button variant="secondary" className="mt-2" onClick={() => { setSearch(""); showAll(); searchBox.current?.focus(); }}>{t("Show all products")}</Button> : null}
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
+                {search || category !== null || brand !== null || featured ? <Button variant="secondary" onClick={() => { setSearch(""); showAll(); searchBox.current?.focus(); }}>{t("Show all products")}</Button> : null}
+                <Button onClick={() => setNewProduct(search.trim())}><PackagePlus aria-hidden className="size-4" />{t("Product not in the catalogue")}</Button>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))] gap-2.5">
@@ -582,6 +617,26 @@ function Till({ register, receiptLang, onReceiptLang, onSold }: { register: Regi
             })}
           </div>
         </Modal>
+      ) : null}
+      {newProduct !== null ? (
+        <ManualProduct
+          warehouseId={String(register.warehouse)}
+          warehouseName={register.warehouse_name}
+          endpoint={`/pos/registers/${register.id}/manual-product`}
+          askPrice
+          startName={newProduct}
+          addLabel="Add to sale"
+          onClose={() => setNewProduct(null)}
+          onSaved={(answer) => {
+            const product = (answer as { product: PosProduct | null }).product;
+            if (product) {
+              setCart((lines) => [...lines, { product, quantity: "1" }]);
+              setSearch("");
+            }
+            setNewProduct(null);
+            catalog.mutate();
+          }}
+        />
       ) : null}
       {panel === "customer" ? <AddCustomer onClose={() => setPanel(null)} onCreated={(created) => { setCustomer(created); setPanel(null); }} /> : null}
       {panel === "sales" || panel === "replace" ? <SalesLookup register={register} replace={panel === "replace"} onClose={() => setPanel(null)} onShow={(sale) => { setPanel(null); setDone(sale); }} /> : null}
