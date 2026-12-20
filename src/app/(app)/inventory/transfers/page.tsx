@@ -20,7 +20,7 @@ type LineDraft = { product: Product | null; productId: number | null; label: str
 const newLine = (): LineDraft => ({ product: null, productId: null, label: "", quantity: "" });
 
 function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
-  const { company, can, name, t } = useWorkspace();
+  const { company, can, canAt, name, t } = useWorkspace();
   const warehouses = useWarehouses();
   const [source, setSource] = useState(doc ? String(doc.from_warehouse) : "");
   const [target, setTarget] = useState(doc ? String(doc.to_warehouse) : "");
@@ -48,6 +48,9 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
   // A transfer already sent or received is changed in place: its quantities go back, then it is
   // sent (and, if it had been received, received) again under its own number.
   const amend = Boolean(doc && doc.status !== "draft");
+  // The keeper of the sending warehouse releases the goods: from a store a showroom only asks.
+  const sending = warehouses.find((item) => String(item.id) === sourceValue);
+  const maySend = can("inventory.transfer.dispatch") && (!sending || canAt("inventory.transfer.dispatch", sending.branch ?? null));
   const persist = async () => (doc ? api.patch<Transfer>(`/inventory/transfers/${doc.id}${amend ? "/amend" : ""}`, payload()) : api.post<Transfer>("/inventory/transfers", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndSend = () =>
@@ -70,14 +73,14 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
       large
       wide
       onClose={onDone}
-      title={amend ? `${t("Edit")} ${doc!.number}` : doc ? t("Draft transfer") : t("New transfer")}
+      title={amend ? `${t("Edit")} ${doc!.number}` : doc ? t("Transfer request") : t("New transfer")}
       footer={
         <div className="flex items-center gap-2">
           {doc && can("inventory.transfer.delete") ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
           <span className="flex-1" />
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
-          <Button variant={amend ? "primary" : "secondary"} type="submit" form={formId} pending={save.pending}>{t(amend ? "Save changes" : "Save draft")}</Button>
-          {!amend && can("inventory.transfer.dispatch") ? (
+          <Button variant={amend || !maySend ? "primary" : "secondary"} type="submit" form={formId} pending={save.pending}>{amend ? t("Save changes") : maySend ? t("Save draft") : <><Send aria-hidden className="size-4" />{t("Send request")}</>}</Button>
+          {!amend && maySend ? (
             <Button pending={save.pending} onClick={saveAndSend}>
               <Send aria-hidden className="size-4" />
               {t("Send")}
@@ -88,6 +91,11 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
     >
       <form id={formId} onSubmit={onSubmit(saveDraft)} className="profile-section flex flex-col gap-5 pb-6">
         <ErrorBanner error={save.error ?? remove.error} />
+        {!amend && !maySend && sending ? (
+          <p className="rounded-xl border border-accent/25 bg-accent-soft/60 px-4 py-3 text-sm text-ink">
+            <strong>{name(sending)}</strong> {t("releases these goods itself: your transfer is sent to it as a request, and it shows as Requested until the store sends it.")}
+          </p>
+        ) : null}
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <SelectField label={t("From warehouse")} value={sourceValue} onChange={(e) => setSource(e.target.value)} error={save.field("from_warehouse")}>
             {warehouses.map((item) => <option key={item.id} value={item.id}>{name(item)}</option>)}
@@ -195,7 +203,7 @@ function Viewer({ doc, onDone }: { doc: Transfer; onDone: () => void }) {
   const canReceive = receivable && can("inventory.transfer.receive");
 
   return (
-    <Drawer open large wide onClose={onDone} title={doc.number} action={<DocStatus status={doc.status} />}>
+    <Drawer open large wide onClose={onDone} title={doc.number} action={<DocStatus status={doc.status} draft="Requested" />}>
       <div className="profile-section flex flex-col gap-6 pb-6">
         <Facts items={[[t("Date"), formatDate(doc.date, locale)], [t("From"), doc.from_warehouse_name], [t("To"), doc.to_warehouse_name], [t("Received"), doc.received_at ? formatDate(doc.received_at, locale) : "—"]]} />
         {doc.note ? <p className="text-[15px]">{doc.note}</p> : null}
@@ -271,7 +279,7 @@ export default function TransfersPage() {
         createPermission="inventory.transfer.create"
         newLabel="New transfer"
         extraFilters={<ImportTransfer />}
-        statuses={[["draft", "Draft"], ["in_transit", "In transit"], ["partial", "Partly received"], ["received", "Received"]]}
+        statuses={[["draft", "Requested"], ["in_transit", "In transit"], ["partial", "Partly received"], ["received", "Received"]]}
         columns={[
           { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
           { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
@@ -286,7 +294,7 @@ export default function TransfersPage() {
             ),
           },
           { label: "Lines", render: (row) => row.lines.length, align: "end" },
-          { label: "Status", render: (row) => <DocStatus status={row.status} /> },
+          { label: "Status", render: (row) => <DocStatus status={row.status} draft="Requested" /> },
         ]}
         rowActions={(row, { open, reload }) => (
           <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">

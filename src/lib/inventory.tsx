@@ -39,7 +39,7 @@ export function qty(value: string | number | null | undefined) {
   return trimmed === "" || trimmed === "-" ? "0" : trimmed;
 }
 
-export function DocStatus({ status }: { status: string }) {
+export function DocStatus({ status, draft = "Draft" }: { status: string; /** What a draft is called here (a transfer's is a request). */ draft?: string }) {
   const { t } = useWorkspace();
   const tone =
     status === "posted" || status === "received" || status === "active"
@@ -48,7 +48,7 @@ export function DocStatus({ status }: { status: string }) {
         ? "warning"
         : "neutral";
   const label: Record<string, string> = {
-    draft: "Draft",
+    draft,
     posted: "Posted",
     in_transit: "In transit",
     partial: "Partly received",

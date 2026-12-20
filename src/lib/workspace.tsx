@@ -29,6 +29,9 @@ type Workspace = {
   setLocale: (locale: Locale) => void;
   /** May the user do `code` in the current company (and branch, if one is chosen)? */
   can: (code: string) => boolean;
+  /** May the user do `code` for a branch's stock (null = a store of the whole company), as the
+   * server checks it: a role for the whole company, or one for exactly that branch. */
+  canAt: (code: string, branchId: number | null) => boolean;
   /** Holds `code` anywhere in the current company: used to show menus. */
   canSee: (code: string) => boolean;
   t: (text: string) => string;
@@ -129,6 +132,8 @@ export function WorkspaceProvider({
         router.refresh();
       },
       can,
+      canAt: (code: string, branchId: number | null) =>
+        me.is_superuser || grants.some((grant) => grant.permissions.includes(code) && (grant.branch === null || grant.branch === branchId)),
       canSee,
       t: (text) => translate(locale, text),
       name: (item) => localName(locale, item),
