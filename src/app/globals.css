@@ -930,3 +930,10 @@ button:hover > svg.lucide-search {
     animation: none;
   }
 }
+
+/* Till: a line slides into the sale when it is added. */
+@keyframes cart-in {
+  from { opacity: 0; transform: translateY(-4px); background-color: var(--accent-soft); }
+}
+.cart-in { animation: cart-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .cart-in { animation: none; } }
