@@ -6,6 +6,9 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Products returned": "المنتجات المرتجعة",
+  "Return qty": "كمية الإرجاع",
+  "Type how many pieces come back. To give back money only (a price correction), untick Return to stock — then part of a piece, like 0.5, is allowed.": "اكتب عدد القطع المرتجعة. لإرجاع مبلغ فقط (تصحيح سعر)، ألغِ تحديد «إرجاع إلى المخزون» — وعندها يُسمح بجزء من القطعة مثل 0.5.",
   "Showing": "عرض",
   "All pages": "كل الصفحات",
   "Pages": "الصفحات",

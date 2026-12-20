@@ -92,7 +92,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
         </div>
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">
-            <h3 className="text-base font-bold">{t("Lines to credit")}</h3>
+            <h3 className="text-base font-bold">{t("Products returned")}</h3>
             <span className="text-sm font-semibold tabular-nums">{t("Total")}: {formatAmount(total, decimals)} {currency}</span>
           </div>
           {rows.length === 0 ? (
@@ -106,7 +106,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
                     <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Product")}</th>
                     <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Invoiced")}</th>
                     <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Delivered")}</th>
-                    <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Credit")}</th>
+                    <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Return qty")}</th>
                     <th scope="col" className="px-3 py-2.5 text-center font-medium">{t("Return to stock")}</th>
                   </tr>
                 </thead>
@@ -119,7 +119,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
                       </td>
                       <td className="px-3 py-2.5 text-end tabular-nums">{row.invoiced ? qty(row.invoiced) : "—"}</td>
                       <td className="px-3 py-2.5 text-end text-ink-soft tabular-nums">{row.delivered ? qty(row.delivered) : "—"}</td>
-                      <td className="px-2 py-2"><input aria-label={`${t("Credit")} ${row.sku}`} inputMode="decimal" value={row.quantity} onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, quantity: e.target.value } : r)))} className={`${LINE_INPUT} text-end tabular-nums`} /></td>
+                      <td className="px-2 py-2"><input aria-label={`${t("Return qty")} ${row.sku}`} inputMode="decimal" placeholder="0" value={row.quantity} onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, quantity: e.target.value } : r)))} className={`${LINE_INPUT} text-end tabular-nums`} /></td>
                       <td className="px-3 py-2.5 text-center">
                         {row.type === "stock" ? <input type="checkbox" aria-label={`${t("Return to stock")} ${row.sku}`} className="size-4 accent-[var(--accent)]" checked={row.restock} onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, restock: e.target.checked } : r)))} /> : <span className="text-ink-faint">—</span>}
                       </td>
@@ -129,6 +129,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
               </table>
             </div>
           )}
+          {rows.length ? <p className="text-xs text-ink-soft">{t("Type how many pieces come back. To give back money only (a price correction), untick Return to stock — then part of a piece, like 0.5, is allowed.")}</p> : null}
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
       </form>
