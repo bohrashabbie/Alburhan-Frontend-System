@@ -43,7 +43,7 @@ export function ManualProduct({ warehouseId, warehouseName, onClose, onAdded, ad
         <TextField label={t("Name")} autoFocus required value={values.name} onChange={(e) => set("name")(e.target.value)} error={action.field("name")} />
         <TextField label={t("Name (Arabic)")} dir="rtl" value={values.name_ar} onChange={(e) => set("name_ar")(e.target.value)} />
         <TextField label={t("Product code")} value={values.sku} onChange={(e) => set("sku")(e.target.value)} hint={t("The model number. Leave empty to make one from the name.")} error={action.field("sku")} />
-        <FamilyPicker label={t("Product family")} value={values.category} onChange={set("category")} error={action.field("category")} />
+        <FamilyPicker inline label={t("Product family")} value={values.category} onChange={set("category")} error={action.field("category")} />
         <div className="grid gap-4 sm:grid-cols-3">
           <SelectField label={t("Unit")} value={uom} onChange={(e) => set("uom")(e.target.value)} error={action.field("uom")}>
             {unitList.map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {name(unit)}</option>)}

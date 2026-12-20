@@ -29,12 +29,16 @@ export function FamilyPicker({
   onChange,
   error,
   disabled,
+  inline = true,
 }: {
   label: string;
   value: string;
   onChange: (id: string) => void;
   error?: string;
   disabled?: boolean;
+  /** Opens in place, pushing what follows down, so it never hangs out of the form or the panel
+   * it sits in. `false` floats it over what follows instead. */
+  inline?: boolean;
 }) {
   const { name, t } = useWorkspace();
   const id = useId();
@@ -58,6 +62,8 @@ export function FamilyPicker({
   useEffect(() => {
     if (!open) return;
     search.current?.focus();
+    // The whole list in sight, also when the field sits low in a form or panel.
+    box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     const outside = (event: Event) => {
       if (!box.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -114,7 +120,7 @@ export function FamilyPicker({
       ) : null}
 
       {open ? (
-        <div className="absolute top-[4.25rem] z-40 w-[min(34rem,calc(100vw-3rem))] rounded-xl border border-line bg-surface p-2 shadow-lg">
+        <div className={`${inline ? "mt-1 w-full" : "absolute start-0 top-[4.25rem] z-40 w-full min-w-[min(24rem,calc(100vw-3rem))]"} menu-pop rounded-xl border border-line bg-surface p-2 shadow-lg`} style={{ transformOrigin: "top" }}>
           <div className="relative mb-2">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-ink-faint" />
             <input
@@ -127,7 +133,7 @@ export function FamilyPicker({
               className="h-9 w-full rounded-lg border border-line-strong bg-canvas ps-9 pe-3 text-sm placeholder:text-ink-faint"
             />
           </div>
-          <div role="listbox" aria-label={label} className="max-h-80 overflow-y-auto">
+          <div role="listbox" aria-label={label} className={`${inline ? "max-h-64" : "max-h-80"} overflow-x-hidden overflow-y-auto`}>
             {groups.length === 0 ? (
               <p className="px-3 py-2 text-sm text-ink-soft">{t("No families found.")}</p>
             ) : (
@@ -136,7 +142,7 @@ export function FamilyPicker({
                   <p className="px-2 pt-1 pb-1.5 text-xs font-semibold tracking-wide text-ink-soft uppercase">
                     {t(GROUP_NAMES[group])}
                   </p>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5">
                     {items.map((family) => {
                       const active = String(family.id) === value;
                       return (
@@ -146,12 +152,12 @@ export function FamilyPicker({
                           role="option"
                           aria-selected={active}
                           onClick={() => choose(family)}
-                          className={`flex items-center gap-2.5 rounded-lg border p-1.5 text-start text-sm transition-colors ${
+                          className={`flex min-w-0 items-center gap-2.5 rounded-lg border p-1.5 text-start text-sm transition-colors ${
                             active ? "border-accent bg-accent-soft font-medium" : "border-transparent hover:bg-surface-muted"
                           }`}
                         >
-                          <PhotoThumb url={family.image_url} name={family.name} size="size-12" rounded="rounded-md" />
-                          <span className="min-w-0 flex-1 leading-tight">{name(family)}</span>
+                          <PhotoThumb url={family.image_url} name={family.name} size="size-10" rounded="rounded-md" />
+                          <span className="min-w-0 flex-1 leading-tight break-words">{name(family)}</span>
                           {active ? <Check aria-hidden className="size-4 shrink-0 text-accent" /> : null}
                         </button>
                       );

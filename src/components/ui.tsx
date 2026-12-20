@@ -419,7 +419,7 @@ export function Modal({
       ref={ref}
       aria-label={title}
       onClose={onClose}
-      className={`m-auto w-[calc(100vw-2rem)] ${wide ? "max-w-3xl" : "max-w-lg"} rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl`}
+      className={`m-auto w-[calc(100vw-2rem)] overflow-x-hidden ${wide ? "max-w-3xl" : "max-w-lg"} rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl`}
     >
       {open ? (
         <div className="p-5">
