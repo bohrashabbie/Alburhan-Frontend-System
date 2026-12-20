@@ -500,6 +500,8 @@ export type TransferLine = {
   sku?: string;
   product_name?: string;
   uom?: string;
+  /** What a showroom asked the store for (empty when whoever sends it made the transfer). */
+  requested_quantity?: string | null;
   quantity: string;
   received_quantity?: string;
 };
@@ -514,6 +516,8 @@ export type Transfer = Audited & {
   to_warehouse: number;
   to_warehouse_name: string;
   note: string;
+  /** The sending store's remark, e.g. why fewer were sent than requested. */
+  dispatch_note?: string;
   status: "draft" | "in_transit" | "partial" | "received";
   dispatched_at: string | null;
   received_at: string | null;

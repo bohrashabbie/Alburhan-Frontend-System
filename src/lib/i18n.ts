@@ -6,6 +6,12 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Remark": "ملاحظة",
+  "Remark from": "ملاحظة من",
+  "Fewer than requested.": "أقل من المطلوب.",
+  "Write the reason before sending — the showroom sees it next to what it asked for.": "اكتب السبب قبل الإرسال — يراه المعرض بجانب ما طلبه.",
+  "Sending what was requested. Change a quantity if the store can't give all of it.": "يتم إرسال الكمية المطلوبة. غيّر الكمية إذا لم يستطع المخزن صرفها كلها.",
+  "e.g. only 70 in stock, the rest next week": "مثال: المتوفر 70 فقط، والباقي الأسبوع القادم",
   "Transfer request": "طلب تحويل",
   "releases these goods itself: your transfer is sent to it as a request, and it shows as Requested until the store sends it.": "يصرف هذه البضاعة بنفسه: يُرسل تحويلك إليه كطلب، ويظهر بحالة «مطلوب» حتى يرسله المخزن.",
   "Products returned": "المنتجات المرتجعة",

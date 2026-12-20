@@ -16,7 +16,7 @@ import { ImportTransfer } from "@/components/import-transfer";
 import { useWorkspace } from "@/lib/workspace";
 
 const today = () => new Date().toLocaleDateString("en-CA");
-type LineDraft = { product: Product | null; productId: number | null; label: string; quantity: string };
+type LineDraft = { product: Product | null; productId: number | null; label: string; quantity: string; requested?: string | null };
 const newLine = (): LineDraft => ({ product: null, productId: null, label: "", quantity: "" });
 
 function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
@@ -28,7 +28,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
   const [note, setNote] = useState(doc?.note ?? "");
   const [lines, setLines] = useState<LineDraft[]>(
     doc?.lines.length
-      ? doc.lines.map((line) => ({ product: null, productId: line.product, label: `${line.sku} · ${line.product_name}`, quantity: line.quantity.replace(/\.?0+$/, "") }))
+      ? doc.lines.map((line) => ({ product: null, productId: line.product, label: `${line.sku} · ${line.product_name}`, quantity: line.quantity.replace(/\.?0+$/, ""), requested: line.requested_quantity ?? null }))
       : [newLine()],
   );
   const save = useAction();
@@ -51,12 +51,17 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
   // The keeper of the sending warehouse releases the goods: from a store a showroom only asks.
   const sending = warehouses.find((item) => String(item.id) === sourceValue);
   const maySend = can("inventory.transfer.dispatch") && (!sending || canAt("inventory.transfer.dispatch", sending.branch ?? null));
+  // The store answering a showroom's request: it sees what was asked, and says why when it sends less.
+  const answering = maySend && lines.some((line) => line.requested != null);
+  const [remark, setRemark] = useState("");
+  const shortLines = answering ? lines.filter((line) => line.requested != null && Number(line.quantity || 0) < Number(line.requested)) : [];
+  const short = shortLines.length > 0;
   const persist = async () => (doc ? api.patch<Transfer>(`/inventory/transfers/${doc.id}${amend ? "/amend" : ""}`, payload()) : api.post<Transfer>("/inventory/transfers", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndSend = () =>
     save.run(async () => {
       const saved = await persist();
-      await api.post(`/inventory/transfers/${saved.id}/dispatch`);
+      await api.post(`/inventory/transfers/${saved.id}/dispatch`, { remark });
       onDone();
     });
   const destroy = () =>
@@ -81,7 +86,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
           <Button variant={amend || !maySend ? "primary" : "secondary"} type="submit" form={formId} pending={save.pending}>{amend ? t("Save changes") : maySend ? t("Save draft") : <><Send aria-hidden className="size-4" />{t("Send request")}</>}</Button>
           {!amend && maySend ? (
-            <Button pending={save.pending} onClick={saveAndSend}>
+            <Button pending={save.pending} disabled={short && !remark.trim()} onClick={saveAndSend}>
               <Send aria-hidden className="size-4" />
               {t("Send")}
             </Button>
@@ -131,11 +136,12 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
           </div>
           <div className="overflow-visible rounded-xl border border-line">
             <table className="w-full table-fixed text-sm">
-              <colgroup><col className="w-[70%]" /><col /><col className="w-12" /></colgroup>
+              <colgroup><col className={answering ? "w-[56%]" : "w-[70%]"} />{answering ? <col className="w-[16%]" /> : null}<col /><col className="w-12" /></colgroup>
               <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
                 <tr>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Product")}</th>
-                  <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Quantity")}</th>
+                  {answering ? <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("Requested")}</th> : null}
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium">{t(answering ? "Send" : "Quantity")}</th>
                   <th scope="col" />
                 </tr>
               </thead>
@@ -152,8 +158,9 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
                         <ProductPicker label="" value={line.product} onChange={(product) => setLine(index, { product, productId: product?.id ?? null, label: product ? `${product.sku} · ${product.name}` : "" })} />
                       )}
                     </td>
+                    {answering ? <td className="px-3 py-2 text-end font-semibold tabular-nums">{line.requested != null ? qty(line.requested) : "—"}</td> : null}
                     <td className="px-2 py-2">
-                      <input aria-label={`${t("Quantity")} ${index + 1}`} inputMode="decimal" value={line.quantity} onChange={(e) => setLine(index, { quantity: e.target.value })} className={`${LINE_INPUT} text-end tabular-nums`} />
+                      <input aria-label={`${t("Quantity")} ${index + 1}`} inputMode="decimal" value={line.quantity} onChange={(e) => setLine(index, { quantity: e.target.value })} className={`${LINE_INPUT} text-end tabular-nums ${shortLines.includes(line) ? "border-warning bg-warning-soft/40" : ""}`} />
                     </td>
                     <td className="px-1 py-2 text-center">
                       <IconButton label={t("Remove line")} disabled={lines.length <= 1} onClick={() => setLines(lines.filter((_, i) => i !== index))}>
@@ -166,6 +173,18 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
             </table>
           </div>
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
+          {answering ? (
+            <div className={`flex flex-col gap-2 rounded-xl border px-4 py-3 ${short ? "border-warning/50 bg-warning-soft/40" : "border-line bg-surface-muted/40"}`}>
+              <p className="text-sm">
+                {short ? (
+                  <><strong className="text-warning">{t("Fewer than requested.")}</strong> {t("Write the reason before sending — the showroom sees it next to what it asked for.")}</>
+                ) : (
+                  t("Sending what was requested. Change a quantity if the store can't give all of it.")
+                )}
+              </p>
+              <TextAreaField label={t("Remark")} required={short} value={remark} onChange={(e) => setRemark(e.target.value)} placeholder={t("e.g. only 70 in stock, the rest next week")} error={save.field("remark")} />
+            </div>
+          ) : null}
         </section>
       </form>
       {addingProduct ? (
@@ -201,18 +220,26 @@ function Viewer({ doc, onDone }: { doc: Transfer; onDone: () => void }) {
       onDone();
     });
   const canReceive = receivable && can("inventory.transfer.receive");
+  const requested = doc.lines.some((line) => line.requested_quantity != null);
 
   return (
     <Drawer open large wide onClose={onDone} title={doc.number} action={<DocStatus status={doc.status} draft="Requested" />}>
       <div className="profile-section flex flex-col gap-6 pb-6">
         <Facts items={[[t("Date"), formatDate(doc.date, locale)], [t("From"), doc.from_warehouse_name], [t("To"), doc.to_warehouse_name], [t("Received"), doc.received_at ? formatDate(doc.received_at, locale) : "—"]]} />
         {doc.note ? <p className="text-[15px]">{doc.note}</p> : null}
+        {doc.dispatch_note ? (
+          <div className="rounded-xl border border-warning/40 bg-warning-soft/40 px-4 py-3">
+            <p className="text-xs font-semibold tracking-wide text-warning uppercase">{t("Remark from")} {doc.from_warehouse_name}</p>
+            <p className="mt-1 text-[15px] whitespace-pre-line">{doc.dispatch_note}</p>
+          </div>
+        ) : null}
         <div className="overflow-hidden rounded-xl border border-line">
           <table className="w-full text-sm">
             <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
               <tr>
                 <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("Product")}</th>
-                <th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Sent")}</th>
+                {requested ? <th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Requested")}</th> : null}
+                <th scope="col" className="px-4 py-2.5 text-end font-medium">{t(doc.status === "draft" ? "Quantity" : "Sent")}</th>
                 <th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Received")}</th>
                 {canReceive ? <th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Receive now")}</th> : null}
               </tr>
@@ -223,7 +250,8 @@ function Viewer({ doc, onDone }: { doc: Transfer; onDone: () => void }) {
                 return (
                   <tr key={line.id}>
                     <td className="px-4 py-2.5"><span className="font-mono text-xs text-ink-soft">{line.sku}</span> <span className="font-medium">{line.product_name}</span></td>
-                    <td className="px-4 py-2.5 text-end tabular-nums">{qty(line.quantity)} {line.uom}</td>
+                    {requested ? <td className="px-4 py-2.5 text-end tabular-nums">{line.requested_quantity != null ? `${qty(line.requested_quantity)} ${line.uom ?? ""}` : "—"}</td> : null}
+                    <td className={`px-4 py-2.5 text-end tabular-nums ${line.requested_quantity != null && Number(line.quantity) < Number(line.requested_quantity) ? "font-semibold text-warning" : ""}`}>{qty(line.quantity)} {line.uom}</td>
                     <td className="px-4 py-2.5 text-end tabular-nums">{qty(line.received_quantity ?? "0")}</td>
                     {canReceive ? (
                       <td className="px-4 py-2.5 text-end">
