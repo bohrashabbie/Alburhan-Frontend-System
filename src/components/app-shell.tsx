@@ -238,7 +238,10 @@ function Shell({ children }: { children: ReactNode }) {
   const { can, t } = useWorkspace();
   const [palette, setPalette] = useState(false);
   // null = the screen decides: shown on wide screens, tucked away on small ones.
-  const [menu, setMenu] = useState<boolean | null>(null);
+  const [picked, setMenu] = useState<boolean | null>(null);
+  // The till gets the whole window: its side menu stays put away until the menu button is pressed.
+  const till = pathname === "/pos/till";
+  const menu = picked === null && till ? false : picked;
 
   // Ctrl/⌘+K anywhere, or "/" when not typing, opens the search.
   useEffect(() => {
@@ -254,7 +257,7 @@ function Shell({ children }: { children: ReactNode }) {
   }, []);
 
   const wide = () => window.matchMedia("(min-width: 1024px)").matches;
-  const toggleMenu = () => setMenu((state) => !(state ?? wide()));
+  const toggleMenu = () => setMenu((state) => !(state ?? (till ? false : wide())));
   // On a small screen the menu covers the page, so picking a page puts it away again.
   const afterPick = useCallback(() => {
     if (!wide()) setMenu(null);
@@ -264,16 +267,16 @@ function Shell({ children }: { children: ReactNode }) {
   const shown = menu === null ? "max-lg:-translate-x-full rtl:max-lg:translate-x-full" : menu ? "" : "-translate-x-full rtl:translate-x-full";
 
   return (
-    <div className={`min-h-dvh transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${menu === false ? "" : "lg:ps-60"}`}>
+    <div className={`min-h-dvh transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${menu === false ? "" : "lg:ps-56"}`}>
       <aside
         inert={menu === false ? true : undefined}
-        className={`fixed top-16 bottom-0 start-0 z-40 w-60 bg-canvas text-ink lg:bg-transparent transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shown}`}
+        className={`fixed top-12 bottom-0 start-0 z-40 w-56 bg-canvas text-ink lg:bg-transparent transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shown}`}
       >
         <Sidebar pathname={pathname} onNavigate={afterPick} />
       </aside>
-      {menu ? <button type="button" aria-label={t("Close menu")} onClick={() => setMenu(null)} className="fixed inset-0 top-16 z-[39] bg-black/30 lg:hidden" /> : null}
+      {menu ? <button type="button" aria-label={t("Close menu")} onClick={() => setMenu(null)} className="fixed inset-0 top-12 z-[39] bg-black/30 lg:hidden" /> : null}
 
-      <header className={`sticky top-0 z-40 flex frame-dark h-16 items-center justify-between gap-3 border-b border-line ps-3 pe-4 transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pe-6 ${menu === false ? "" : "lg:-ms-60"}`}>
+      <header className={`sticky top-0 z-40 flex frame-dark h-12 items-center justify-between gap-3 border-b border-line ps-3 pe-4 transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pe-6 ${menu === false ? "" : "lg:-ms-56"}`}>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -281,7 +284,7 @@ function Shell({ children }: { children: ReactNode }) {
             title={t("Menu")}
             aria-expanded={menu ?? undefined}
             onClick={toggleMenu}
-            className="inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface-muted"
+            className="inline-flex size-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface-muted"
           >
             <PanelLeft aria-hidden className="size-5 rtl:-scale-x-100" strokeWidth={1.75} />
           </button>
@@ -293,7 +296,7 @@ function Shell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setPalette(true)}
           aria-label={t("Search or jump to…")}
-          className="mx-auto flex h-11 min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-surface text-sm text-ink-faint shadow-[0_1px_2px_rgb(23_19_13/0.04)] transition-colors hover:border-ink-faint hover:bg-surface max-sm:me-0 max-sm:w-11 max-sm:shrink-0 max-sm:justify-center sm:w-full sm:max-w-md sm:px-4"
+          className="mx-auto flex h-9 min-w-0 items-center gap-2.5 rounded-xl border border-line bg-surface text-sm text-ink-faint shadow-[0_1px_2px_rgb(23_19_13/0.04)] transition-colors hover:border-ink-faint hover:bg-surface max-sm:me-0 max-sm:w-9 max-sm:shrink-0 max-sm:justify-center sm:w-full sm:max-w-md sm:px-4"
         >
           {/* On a phone only the magnifier shows: a squeezed "S…" helps nobody. */}
           <Search aria-hidden className="size-4 shrink-0 max-sm:size-5 max-sm:text-ink-soft" />
@@ -302,7 +305,7 @@ function Shell({ children }: { children: ReactNode }) {
         </button>
         <div className="flex shrink-0 items-center gap-2">
           {can("pos.sale.create") ? (
-            <Link href="/till" title={t("Open the till")} className="inline-flex h-11 items-center gap-2 rounded-2xl bg-accent px-4 text-sm font-bold text-on-accent shadow-[0_6px_16px_-6px_rgb(194_143_50/0.55)] transition-[background-color,transform] hover:bg-accent-strong active:scale-[0.98]">
+            <Link href="/till" title={t("Open the till")} className="inline-flex h-9 items-center gap-2 rounded-xl bg-accent px-3.5 text-sm font-bold text-on-accent shadow-[0_6px_16px_-6px_rgb(194_143_50/0.55)] transition-[background-color,transform] hover:bg-accent-strong active:scale-[0.98]">
               <ShoppingCart aria-hidden className="size-[18px]" />
               <span className="hidden sm:inline">POS</span>
             </Link>
@@ -314,8 +317,8 @@ function Shell({ children }: { children: ReactNode }) {
       </header>
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
 
-      <main key={inSection ? "area" : pathname} className={inSection ? "px-3 pt-1 pb-5 sm:px-5" : "page-in mx-auto max-w-[100rem] px-3 pt-1 pb-5 sm:px-5"}>
-        <div className="page-sheet">{children}</div>
+      <main key={inSection ? "area" : pathname} className={inSection ? "p-2" : "page-in mx-auto max-w-[110rem] p-2"}>
+        {till ? children : <div className="page-sheet">{children}</div>}
       </main>
     </div>
   );

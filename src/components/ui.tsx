@@ -272,12 +272,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+    <header className="mb-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       {/* Grows beside the actions and wraps under them only when the row is too narrow, so a long
           description never pushes the buttons onto a line of their own on a wide screen. */}
       <div className="min-w-0 flex-[1_1_22rem]">
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-ink">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-ink-soft">{description}</p> : null}
+        <h1 className="text-xl leading-tight font-bold tracking-tight text-ink">{title}</h1>
+        {description ? <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">{description}</p> : null}
       </div>
       {actions ? <div className="page-actions">{actions}</div> : null}
     </header>
@@ -792,7 +792,7 @@ export function Table({ head, children, foot, dense = false, pinned = true, last
       // From the table's top (where it sits with the page scrolled to the top) to the window's
       // bottom, keeping room for the paging row under it.
       const top = node.getBoundingClientRect().top + window.scrollY;
-      setRoom(Math.max(320, window.innerHeight - Math.min(top, window.innerHeight * 0.55) - 76));
+      setRoom(Math.max(320, window.innerHeight - Math.min(top, window.innerHeight * 0.55) - 58));
     };
     measure();
     window.addEventListener("resize", measure);

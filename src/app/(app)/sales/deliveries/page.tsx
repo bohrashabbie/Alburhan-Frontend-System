@@ -269,7 +269,7 @@ function DeliveriesList() {
           { label: "Returned", render: (row) => (row.source === "loose" && (row.doc as LooseDelivery).returns?.length ? <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">{t("Returned")}</span> : <span className="text-ink-faint">—</span>) },
         ]}
         rowActions={(row, { open, reload }) => (
-          <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
+          <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-8 px-3 text-[13px]">
             <MenuItem onClick={() => printRow(row)}>{t("Generate")}</MenuItem>
             <MenuItem onClick={() => { setEditing(null); open(); }}>{t("View")}</MenuItem>
             {editable(row) ? <MenuItem onClick={() => { setEditing(row.id); open(); }}>{t("Edit")}</MenuItem> : null}

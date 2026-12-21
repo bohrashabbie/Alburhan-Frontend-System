@@ -346,7 +346,7 @@ export default function TransfersPage() {
           { label: "Status", render: (row) => <DocStatus status={row.status} draft="Requested" /> },
         ]}
         rowActions={(row, { open, reload }) => (
-          <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
+          <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-8 px-3 text-[13px]">
             <MenuItem onClick={() => { setEditing(null); open(); }}>{t("View")}</MenuItem>
             {can("inventory.transfer.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}>{t("Edit")}</MenuItem> : null}
             {can("inventory.transfer.delete") ? <><MenuDivider /><MenuItem onClick={() => destroy(row, reload)}><span className="text-danger">{t("Delete")}</span></MenuItem></> : null}

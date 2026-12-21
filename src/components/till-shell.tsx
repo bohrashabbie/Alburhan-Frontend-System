@@ -43,11 +43,11 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
           const href = link?.getAttribute("href");
           if (href?.startsWith("/")) toBackOffice(event, href);
         }}
-        className={`fixed top-16 bottom-0 start-0 z-50 w-64 border-e border-line bg-canvas shadow-xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${open ? "" : "-translate-x-full rtl:translate-x-full"}`}
+        className={`fixed top-12 bottom-0 start-0 z-50 w-64 border-e border-line bg-canvas shadow-xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${open ? "" : "-translate-x-full rtl:translate-x-full"}`}
       >
         <Sidebar pathname={pathname} onNavigate={onClose} />
       </aside>
-      {open ? <button type="button" aria-label={t("Close menu")} onClick={onClose} className="fixed inset-0 top-16 z-[49] bg-black/30" /> : null}
+      {open ? <button type="button" aria-label={t("Close menu")} onClick={onClose} className="fixed inset-0 top-12 z-[49] bg-black/30" /> : null}
     </>
   );
 }
@@ -57,7 +57,7 @@ function Bar() {
   const backOffice = BACK_OFFICE.some((code) => canSee(code));
   const [menu, setMenu] = useState(false);
   return (
-    <header className="sticky top-0 z-40 flex frame-dark h-16 items-center gap-3 border-b border-line px-4 sm:px-6">
+    <header className="sticky top-0 z-40 flex frame-dark h-12 items-center gap-3 border-b border-line px-3">
       <span className="flex shrink-0 items-center gap-2.5 text-ink">
         <Brand large />
         <span className="hidden rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold tracking-wide text-on-accent uppercase sm:inline">POS</span>
@@ -117,7 +117,7 @@ export function TillShell({ locale, children }: { locale: Locale; children: Reac
     <WorkspaceProvider me={me} locale={locale}>
       <div className="min-h-dvh bg-canvas">
         <Bar />
-        <main className="px-4 py-4 sm:px-6">{children}</main>
+        <main className="p-2">{children}</main>
       </div>
     </WorkspaceProvider>
   );

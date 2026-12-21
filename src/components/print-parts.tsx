@@ -31,7 +31,7 @@ export function Letterhead({ firm, compact = false }: { firm?: Firm | null; comp
   const src = firm?.logo_url || LETTERHEAD_SRC;
   const alt = firm?.legal_name || firm?.name || "Al-Burhan Regional Co.";
   // eslint-disable-next-line @next/next/no-img-element -- a static file or a signed S3 link
-  if (compact) return <img src={src} alt={alt} className="mx-auto block h-auto w-[58mm]" />;
+  if (compact) return <img src={src} alt={alt} className="mx-auto block h-auto w-[52mm]" />;
   return (
     <header className="pb-2">
       {/* eslint-disable-next-line @next/next/no-img-element -- a static file or a signed S3 link */}
@@ -160,20 +160,20 @@ export function ReceiptPaper(props: ReceiptProps) {
   const w = RECEIPT_WORDS[lang];
   const rtl = lang === "ar" ? "rtl" : "ltr";
   return (
-    <div className="receipt-slip mx-auto w-full max-w-[80mm] bg-white px-3 py-4 text-[12.5px] leading-[1.6] text-black" dir="ltr">
+    <div className="receipt-slip mx-auto w-full max-w-[80mm] bg-white px-3 py-2 text-[12.5px] leading-[1.35] text-black" dir="ltr">
       <div className="text-center">
         <Letterhead compact />
       </div>
       {props.banner}
-      <div className="mt-3">
+      <div className="mt-1.5">
         <Labelled lang={lang} label={w.date}>{dayFirst(props.date)}</Labelled>
         <Labelled lang={lang} label={w.reference}>{props.number}</Labelled>
         <Labelled lang={lang} label={w.customer}>{props.customer || "—"}</Labelled>
         {props.paymentNote ? <p>{props.paymentNote}</p> : null}
       </div>
-      <div className="mt-2">
+      <div className="mt-1">
         {props.lines.map((line) => (
-          <div key={line.key} className={`py-1.5 ${rule}`}>
+          <div key={line.key} className={`py-1 ${rule}`}>
             <div className="flex justify-between gap-3"><span className="break-all">{line.code}</span><span className="tabular-nums">{money(line.total)}</span></div>
             {line.name && line.name !== line.code ? <div className="font-semibold">{line.name}</div> : null}
             <div className="tabular-nums">{qty(line.quantity)} X {money(line.unitPrice)} - {line.uom}</div>
@@ -182,14 +182,14 @@ export function ReceiptPaper(props: ReceiptProps) {
         ))}
       </div>
       <dl className="tabular-nums">
-        <div className={`flex justify-between py-1.5 font-bold ${rule}`}><dt>{w.total}</dt><dd>{money(props.total)}</dd></div>
-        {Number(props.discount) > 0 ? <div className={`flex justify-between py-1.5 ${rule}`}><dt>{w.discount}</dt><dd>{money(props.discount ?? 0)}</dd></div> : null}
-        {Number(props.tax) > 0 ? <div className={`flex justify-between py-1.5 ${rule}`}><dt>{w.vat}</dt><dd>{money(props.tax ?? 0)}</dd></div> : null}
-        <div className={`flex justify-between py-1.5 font-bold ${rule}`}><dt>{w.grand}</dt><dd>{money(props.grandTotal)}</dd></div>
+        <div className={`flex justify-between py-0.5 font-bold ${rule}`}><dt>{w.total}</dt><dd>{money(props.total)}</dd></div>
+        {Number(props.discount) > 0 ? <div className={`flex justify-between py-0.5 ${rule}`}><dt>{w.discount}</dt><dd>{money(props.discount ?? 0)}</dd></div> : null}
+        {Number(props.tax) > 0 ? <div className={`flex justify-between py-0.5 ${rule}`}><dt>{w.vat}</dt><dd>{money(props.tax ?? 0)}</dd></div> : null}
+        <div className={`flex justify-between py-0.5 font-bold ${rule}`}><dt>{w.grand}</dt><dd>{money(props.grandTotal)}</dd></div>
       </dl>
-      <p dir={rtl} className={`py-1.5 text-center font-bold ${rule}`}>{w.words} : <bdi dir="ltr">{amountInWords(props.grandTotal, props.currency)}</bdi></p>
+      <p dir={rtl} className={`py-0.5 text-center font-bold ${rule}`}>{w.words} : <bdi dir="ltr">{amountInWords(props.grandTotal, props.currency)}</bdi></p>
       {payments.length ? (
-        <div className={`py-1.5 text-[12px] ${rule}`}>
+        <div className={`py-0.5 text-[12px] ${rule}`}>
           {payments.map((payment, index) => (
             <div key={payment.label + payment.amount} className="grid grid-cols-3 items-center gap-1 tabular-nums">
               <span dir={rtl} className="text-left">{w.paidBy}: <bdi dir="ltr" className="block">{payment.label}</bdi></span>
@@ -199,17 +199,18 @@ export function ReceiptPaper(props: ReceiptProps) {
           ))}
         </div>
       ) : null}
-      <p className={`py-1.5 ${rule}`}>{w.saleNote}: {props.saleNote}</p>
-      <p className={`py-1.5 ${rule}`}>{w.staffNote}: {props.staffNote ?? ""}</p>
-      <p dir={rtl} className={`py-1.5 ${rule}`}>{w.policy}</p>
-      <p dir={rtl} className={`py-1.5 text-center ${rule}`}>{w.thanks}</p>
+      {/* A note that was not written takes no paper. */}
+      {props.saleNote ? <p className={`py-0.5 ${rule}`}>{w.saleNote}: {props.saleNote}</p> : null}
+      {props.staffNote ? <p className={`py-0.5 ${rule}`}>{w.staffNote}: {props.staffNote}</p> : null}
+      <p dir={rtl} className={`py-0.5 text-[11.5px] ${rule}`}>{w.policy}</p>
+      <p dir={rtl} className={`py-0.5 text-center ${rule}`}>{w.thanks}</p>
       {props.address || props.phone ? (
-        <div dir={rtl} className={`py-1.5 text-center ${rule}`}>
+        <div dir={rtl} className={`py-0.5 text-center ${rule}`}>
           {props.address ? <p>{w.address} : <bdi dir="ltr">{props.address.replace(/\n/g, ", ")}</bdi></p> : null}
           {props.phone ? <p>{w.phone} : <bdi dir="ltr">{props.phone}</bdi></p> : null}
         </div>
       ) : null}
-      <div className="pt-2"><DocBarcode value={props.number} width={1.3} height={40} /></div>
+      <div className="pt-1.5"><DocBarcode value={props.number} width={1.3} height={30} /></div>
     </div>
   );
 }

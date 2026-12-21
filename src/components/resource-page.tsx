@@ -200,7 +200,7 @@ function ResourcePageInner<T extends { id: number }>({
         }
       />
       {/* Two filters a row on a phone (search gets its own), as in the document lists. */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-2.5 grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
         <div className={filters.length ? "col-span-2 lg:col-span-1" : "col-span-2"}>
           <SearchField
             label={t("Search")}
@@ -266,7 +266,7 @@ function ResourcePageInner<T extends { id: number }>({
             ))}
           </Table>
           {pages > 1 ? (
-            <div className="mt-4 flex items-center justify-end gap-2 text-sm text-ink-soft">
+            <div className="mt-2 flex items-center justify-end gap-2 text-sm text-ink-soft">
               <Button variant="secondary" aria-label={t("Previous")} disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 <ChevronLeft aria-hidden className="size-4 rtl:-scale-x-100" />
               </Button>

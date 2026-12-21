@@ -401,7 +401,7 @@ function RowActions({ row, open, reload, onPayments, onEdit }: { row: Row; open:
     };
     const printOld = (query = "") => window.open(`/print/old/${-row.id}?n=${encodeURIComponent(row.number)}${query}`, "_blank", "noopener");
     return (
-      <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
+      <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-8 px-3 text-[13px]">
         <MenuItem onClick={() => printOld()}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem>
         <MenuItem onClick={() => printOld("&lang=ar")}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem>
         <MenuItem onClick={open}><span className={ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
@@ -433,7 +433,7 @@ function RowActions({ row, open, reload, onPayments, onEdit }: { row: Row; open:
     }
   };
   return (
-    <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-9 px-3.5 text-sm">
+    <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-8 px-3 text-[13px]">
       {!draft ? <MenuItem onClick={() => print()}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem> : null}
       {!draft ? <MenuItem onClick={() => print("?lang=ar")}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem> : null}
       <MenuItem onClick={open}><span className={ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>

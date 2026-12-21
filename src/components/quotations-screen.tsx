@@ -309,7 +309,7 @@ function DummyScreen() {
           { label: "Paid", render: (row) => (row.paid == null ? "—" : formatAmount(row.paid, decimalsOf(row.currency))), align: "end" },
         ]}
         rowActions={(row, { open }) => (
-          <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.reference || row.number}`} className="h-9 px-3.5 text-sm">
+          <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.reference || row.number}`} className="h-8 px-3 text-[13px]">
             <MenuItem onClick={() => print(row)}><span className={MENU_ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem>
             <MenuItem onClick={() => print(row, true)}><span className={MENU_ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem>
             <MenuItem onClick={() => { setEditing(null); open(); }}><span className={MENU_ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
@@ -354,7 +354,7 @@ function QuotationList() {
         { label: "Status", render: (row) => <span className="inline-flex items-center gap-1.5"><SalesStatus status={row.status} />{row.frozen_warehouse ? <Badge tone="warning">{t("Stock held")}</Badge> : null}</span> },
       ]}
       rowActions={(row, { open }) => (
-        <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number || row.id}`} className="h-9 px-3.5 text-sm">
+        <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number || row.id}`} className="h-8 px-3 text-[13px]">
           <MenuItem onClick={() => { setEditing(null); open(); }}><span className={MENU_ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
           {editable(row) && can("sales.quotation.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}><span className={MENU_ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
           <MenuItem onClick={() => window.open(`/print/quotation/${row.id}`, "_blank", "noopener")}><span className={MENU_ITEM}><Printer aria-hidden className="size-4" />{t("Print")}</span></MenuItem>

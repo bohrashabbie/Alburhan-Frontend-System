@@ -129,6 +129,45 @@ export function ReceiptSlip({ sale, lang = "ar" }: { sale: PosSale; lang?: Recei
  * printer, once, on a page exactly as long as the slip. Without this the hidden screen behind it
  * still took up pages, so the receipt came out again on every one and the paper ran long.
  */
+/** Blank paper after the last line, so the cutter never takes the barcode. */
+const TEAR_OFF_MM = 4;
+
+/**
+ * Prints a receipt from a small page of its own (a hidden frame holding nothing but the slip), so
+ * the paper is exactly as long as the slip. Nothing of the screen behind it (a window, a drawer, a
+ * long list) can push the slip down the paper or add pages. Returns false when there is no receipt
+ * on screen, so the caller prints the page the usual way.
+ */
+function printSlipAlone() {
+  const areas = document.querySelectorAll<HTMLElement>(".print-area");
+  const slip = areas[areas.length - 1]?.querySelector<HTMLElement>(".receipt-slip");
+  if (!slip) return false;
+  document.getElementById("print-frame")?.remove();
+  const frame = document.createElement("iframe");
+  frame.id = "print-frame";
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  frame.style.cssText = "position:fixed;inset-inline-start:-200mm;top:0;width:80mm;height:10mm;border:0;";
+  // The app's own styles (the receipt is drawn with them), then the page rules for the paper.
+  const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).map((node) => node.outerHTML).join("");
+  const rules = "html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;background:#fff!important;display:block!important}body::before,body::after{display:none!important}.print-area{position:static!important;width:80mm!important;visibility:visible!important}.print-area *{visibility:visible!important}.receipt-slip{max-width:none!important;border:0!important;border-radius:0!important;padding:1.5mm 3mm 0!important}";
+  frame.srcdoc = `<!doctype html><html class="${document.documentElement.className}" dir="ltr"><head><meta charset="utf-8">${styles}<style>${rules}</style><style id="paper">@page{size:80mm 200mm;margin:0}</style></head><body><div class="print-area">${slip.outerHTML}</div></body></html>`;
+  frame.onload = async () => {
+    const page = frame.contentDocument;
+    const view = frame.contentWindow;
+    if (!page || !view) return;
+    await page.fonts.ready.catch(() => undefined);
+    const height = Math.ceil((page.body.scrollHeight * 25.4) / 96) + TEAR_OFF_MM;
+    const paper = page.getElementById("paper");
+    if (paper) paper.textContent = `@page{size:80mm ${Math.max(height, 40)}mm;margin:0}`;
+    view.addEventListener("afterprint", () => window.setTimeout(() => frame.remove(), 500));
+    view.focus();
+    view.print();
+  };
+  document.body.appendChild(frame);
+  return true;
+}
+
 function usePrintOnlyTheSlip() {
   useEffect(() => {
     const clear = () => {
@@ -146,10 +185,10 @@ function usePrintOnlyTheSlip() {
       root.appendChild(area.cloneNode(true));
       document.body.appendChild(root);
       // Screen pixels to millimetres, plus a little to tear off.
-      const height = Math.ceil((area.getBoundingClientRect().height * 25.4) / 96) + 10;
+      const height = Math.ceil((area.getBoundingClientRect().height * 25.4) / 96) + TEAR_OFF_MM;
       const page = document.createElement("style");
       page.id = "print-root-page";
-      page.textContent = `@page { size: 80mm ${Math.max(height, 60)}mm; margin: 0; }`;
+      page.textContent = `@page { size: 80mm ${Math.max(height, 40)}mm; margin: 0; }`;
       document.head.appendChild(page);
       document.documentElement.classList.add("print-root-on");
     };
@@ -179,7 +218,7 @@ export function useReceiptLang(): [ReceiptLang, (lang: ReceiptLang) => void] {
 export function ReceiptLangToggle({ lang, onChange, compact = false }: { lang: ReceiptLang; onChange: (lang: ReceiptLang) => void; compact?: boolean }) {
   const { t } = useWorkspace();
   return (
-    <span role="group" aria-label={t("Receipt language")} className={`inline-flex ${compact ? "h-10" : "h-12"} shrink-0 rounded-xl border border-line-strong bg-surface p-1`}>
+    <span role="group" aria-label={t("Receipt language")} className={`inline-flex ${compact ? "h-9" : "h-12"} shrink-0 rounded-xl border border-line-strong bg-surface p-0.5`}>
       {(["en", "ar"] as const).map((code) => (
         <button key={code} type="button" aria-pressed={lang === code} onClick={() => onChange(code)} className={`min-w-14 rounded-lg px-3 text-sm font-bold transition-colors ${lang === code ? "bg-panel text-white" : "text-ink-soft hover:text-ink"}`}>
           {code === "en" ? "EN" : "عربي"}
@@ -192,7 +231,7 @@ export function ReceiptLangToggle({ lang, onChange, compact = false }: { lang: R
 export function PrintButton({ className = "" }: { className?: string }) {
   const { t } = useWorkspace();
   return (
-    <Button variant="secondary" className={className} onClick={() => window.print()}>
+    <Button variant="secondary" className={className} onClick={() => { if (!printSlipAlone()) window.print(); }}>
       <Printer aria-hidden className="size-4" />
       {t("Print")}
     </Button>

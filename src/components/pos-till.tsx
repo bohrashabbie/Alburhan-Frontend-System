@@ -51,7 +51,7 @@ function readDraft(register: number): Draft | null {
   }
 }
 
-const CARD = "rounded-3xl border border-line bg-surface shadow-[0_1px_2px_rgb(23_19_13/0.04),0_18px_40px_-24px_rgb(23_19_13/0.2)]";
+const CARD = "rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgb(23_19_13/0.04),0_18px_40px_-24px_rgb(23_19_13/0.2)]";
 
 /** A centred message with one action, for the till's "nothing to sell with yet" states. */
 function TillNotice({ icon, title, description, action }: { icon: ReactNode; title: string; description: string; action?: ReactNode }) {
@@ -78,7 +78,7 @@ type TodayFigures = { sales_count: number; sales_total: string; profit: string }
  * height taken by whatever is above and below it), so the pay buttons never leave the screen and
  * only the two lists scroll. Used by the ERP's POS area and the stand-alone POS website (/till).
  */
-export function TillScreen({ offset = "6rem", fullScreenHref }: { offset?: string; fullScreenHref?: string }) {
+export function TillScreen({ offset = "4rem", fullScreenHref }: { offset?: string; fullScreenHref?: string }) {
   const { can, isAdmin, t } = useWorkspace();
   const { registers, loading, error } = useRegisters();
   const [choice, setChoice] = useState<number | null>(() => {
@@ -114,7 +114,7 @@ export function TillScreen({ offset = "6rem", fullScreenHref }: { offset?: strin
   }
 
   return (
-    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-var(--till-offset))] lg:min-h-[38rem]" style={{ "--till-offset": offset } as CSSProperties}>
+    <div className="flex flex-col gap-2 lg:h-[calc(100dvh-var(--till-offset))] lg:min-h-[30rem]" style={{ "--till-offset": offset } as CSSProperties}>
       <TillBar slot={setSlot} fullScreenHref={fullScreenHref} registers={registers} register={register} today={today.data ?? null} receiptLang={receiptLang} onReceiptLang={setReceiptLang} onPick={pick} onToday={() => setShowToday(true)} />
       <Till key={register.id} slot={slot} register={register} receiptLang={receiptLang} onReceiptLang={setReceiptLang} onSold={() => today.mutate()} />
       {showToday ? <TodayModal register={register} showProfit={isAdmin} onClose={() => setShowToday(false)} /> : null}
@@ -125,9 +125,9 @@ export function TillScreen({ offset = "6rem", fullScreenHref }: { offset?: strin
 /** One of today's figures; pressing it opens the day's summary. */
 function Stat({ icon, label, value, tone, className = "", onClick }: { icon: ReactNode; label: string; value: ReactNode; tone: string; className?: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={`h-12 shrink-0 items-center gap-2.5 rounded-xl px-3 text-start transition-[filter] hover:brightness-[0.96] ${tone} ${className}`}>
+    <button type="button" onClick={onClick} className={`h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-start transition-[filter] hover:brightness-[0.96] ${tone} ${className}`}>
       {icon}
-      <span className="flex flex-col leading-tight">
+      <span className="flex items-baseline gap-1.5">
         <span className="text-xs font-medium opacity-80">{label}</span>
         <span className="text-sm font-bold tabular-nums">{value}</span>
       </span>
@@ -139,16 +139,16 @@ function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPic
   const { company, locale, name, t } = useWorkspace();
   return (
     <div className="@container shrink-0">
-      <div className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2 text-sm whitespace-nowrap shadow-[0_1px_2px_rgb(23_19_13/0.04)]">
-        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent"><Store className="size-5.5" strokeWidth={1.8} /></span>
-        <span className="flex min-w-0 flex-col justify-center pe-1 leading-tight">
-          <span className="text-xs text-ink-soft">{t("Selling at")}</span>
+      <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-1.5 py-1 text-sm whitespace-nowrap shadow-[0_1px_2px_rgb(23_19_13/0.04)]">
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"><Store className="size-4.5" strokeWidth={1.8} /></span>
+        <span className="flex shrink-0 items-center gap-1.5 pe-1">
+          <span className="hidden text-xs text-ink-soft @4xl:inline">{t("Selling at")}</span>
           {registers.length > 1 ? (
-            <select aria-label={t("Selling at")} value={String(register.id)} onChange={(e) => onPick(Number(e.target.value))} className="-ms-1 h-6 max-w-[18rem] cursor-pointer truncate rounded-md bg-transparent pe-1 text-sm font-bold">
+            <select aria-label={t("Selling at")} value={String(register.id)} onChange={(e) => onPick(Number(e.target.value))} className="h-8 max-w-[15rem] cursor-pointer truncate rounded-md bg-transparent pe-1 text-sm font-bold">
               {registers.map((item) => <option key={item.id} value={item.id}>{name(item)}</option>)}
             </select>
           ) : (
-            <span className="max-w-[18rem] truncate font-bold">{name(register)}</span>
+            <span className="max-w-[15rem] truncate font-bold">{name(register)}</span>
           )}
         </span>
         {today ? (
@@ -162,9 +162,9 @@ function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPic
         <div ref={slot} className="flex shrink-0 items-center gap-1.5" />
         <span title={t("Receipt language")} className="hidden @3xl:inline-flex"><ReceiptLangToggle compact lang={receiptLang} onChange={onReceiptLang} /></span>
         {fullScreenHref ? (
-          <a href={fullScreenHref} target="_blank" rel="noopener" className="hidden h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line-strong px-3 text-sm font-semibold text-ink transition-colors hover:bg-surface-muted @2xl:flex"><Maximize aria-hidden className="size-4" />{t("Open full-screen till")}</a>
+          <a href={fullScreenHref} target="_blank" rel="noopener" className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-muted @[84rem]:flex"><Maximize aria-hidden className="size-4" />{t("Open full-screen till")}</a>
         ) : null}
-        <button type="button" title={t("Full screen")} aria-label={t("Full screen")} onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())} className="hidden size-10 shrink-0 items-center justify-center rounded-xl border border-line-strong text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink @lg:flex">
+        <button type="button" title={t("Full screen")} aria-label={t("Full screen")} onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())} className="hidden size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink @lg:flex">
           <Maximize aria-hidden className="size-4.5" />
         </button>
       </div>
@@ -355,7 +355,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
   const chip = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${on ? "bg-accent text-on-accent" : "bg-surface-muted text-ink hover:bg-line"}`;
   const pick = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors ${on ? "border-accent bg-accent-soft text-link" : "border-line-strong bg-surface text-ink hover:bg-surface-muted"}`;
   const field = "h-8 w-16 @[30rem]:w-14 @[30rem]:min-w-12 @[30rem]:flex-1 rounded-lg border border-line bg-surface px-2 text-end text-[13px] font-semibold tabular-nums transition-colors focus:border-accent disabled:bg-surface-muted";
-  const minor = "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-surface";
+  const minor = "flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-surface";
   const brandName = brand !== null ? name(brands.find((item) => item.id === brand) ?? { name: "" }) : "";
 
   const extras = (
@@ -367,28 +367,11 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
   );
 
   return (
-    <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[clamp(25rem,37vw,34rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+    <div className="grid min-h-0 flex-1 gap-2 lg:grid-cols-[clamp(26rem,42vw,40rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
       {slot ? createPortal(extras, slot) : null}
       {/* The sale */}
       <section aria-label={t("Current sale")} className={`${CARD} @container flex min-h-0 min-w-0 flex-col overflow-hidden`}>
-        <div className="flex items-center gap-1 px-3.5 pt-2.5 pb-1.5">
-          <h2 className="text-[15px] font-bold">{t("Current sale")}</h2>
-          {cart.length ? <span className="ms-1 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent tabular-nums">{trimQty(String(itemCount))}</span> : null}
-          <span className="flex-1" />
-          {held.length ? (
-            <button type="button" onClick={() => setPanel("held")} title={t("Held sales")} className="flex h-8 items-center gap-1.5 rounded-lg bg-gold-soft px-2.5 text-[13px] font-semibold text-gold-strong transition-[filter] hover:brightness-95">
-              <span className="hidden @md:inline">{t("Held sales")}</span>
-              <span className="flex min-w-5 items-center justify-center rounded-full bg-gold px-1 text-xs font-bold text-white tabular-nums">{held.length}</span>
-            </button>
-          ) : null}
-          <button type="button" disabled={cart.length === 0} onClick={hold} title={t("Hold this sale")} className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent">
-            <PauseCircle aria-hidden className="size-4.5" />{t("Hold")}
-          </button>
-          <button type="button" disabled={cart.length === 0} onClick={clear} title={t("Cancel")} className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-danger transition-colors hover:bg-danger-soft disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent">
-            <Trash2 aria-hidden className="size-4" />{t("Clear")}
-          </button>
-        </div>
-        <div className="flex items-center gap-2 px-3 pb-2.5">
+        <div className="flex items-center gap-1.5 p-2">
           <div className="min-w-0 flex-1">
             {customer ? (
               <div className="flex h-10 items-center justify-between gap-2 rounded-xl border border-accent/30 bg-accent-soft/60 ps-3 pe-1.5 text-sm">
@@ -400,13 +383,25 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
             )}
           </div>
           {/* The bill's date, as on the previous system's till: today unless an earlier day is picked. */}
-          <label title={t("Bill date")} className={`flex h-10 w-[8.75rem] shrink-0 items-center gap-1 rounded-xl border ps-2 pe-1 text-sm ${billDate !== today() ? "border-warning bg-warning-soft text-warning" : "border-line-strong bg-surface"}`}>
+          <label title={t("Bill date")} className={`flex h-10 w-[8.25rem] shrink-0 items-center gap-1 rounded-xl border ps-2 pe-1 text-sm ${billDate !== today() ? "border-warning bg-warning-soft text-warning" : "border-line-strong bg-surface"}`}>
             <span className="sr-only">{t("Bill date")}</span>
             <input type="date" value={billDate} max={today()} onChange={(e) => setBillDate(e.target.value || today())} className="h-7 min-w-0 flex-1 bg-transparent text-[13px] font-semibold tabular-nums outline-none" />
           </label>
           {can("partners.customer.create") ? (
             <button type="button" aria-label={t("Add customer")} title={t("Add customer")} onClick={() => setPanel("customer")} className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-link transition-colors hover:bg-accent hover:text-on-accent"><Plus aria-hidden className="size-5" /></button>
           ) : null}
+          {held.length ? (
+            <button type="button" onClick={() => setPanel("held")} title={t("Held sales")} className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gold-soft px-2 text-[13px] font-semibold text-gold-strong transition-[filter] hover:brightness-95">
+              <span className="hidden @[38rem]:inline">{t("Held sales")}</span>
+              <span className="flex min-w-5 items-center justify-center rounded-full bg-gold px-1 text-xs font-bold text-white tabular-nums">{held.length}</span>
+            </button>
+          ) : null}
+          <button type="button" disabled={cart.length === 0} onClick={hold} title={t("Hold this sale")} aria-label={t("Hold this sale")} className="flex h-10 shrink-0 items-center gap-1 rounded-xl px-2 text-[13px] font-semibold text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent">
+            <PauseCircle aria-hidden className="size-4.5" /><span className="hidden @[34rem]:inline">{t("Hold")}</span>
+          </button>
+          <button type="button" disabled={cart.length === 0} onClick={clear} title={t("Cancel")} aria-label={t("Clear")} className="flex h-10 shrink-0 items-center gap-1 rounded-xl px-2 text-[13px] font-semibold text-danger transition-colors hover:bg-danger-soft disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent">
+            <Trash2 aria-hidden className="size-4" /><span className="hidden @[34rem]:inline">{t("Clear")}</span>
+          </button>
         </div>
 
         <div className="min-h-[8rem] flex-1 overflow-y-auto border-t border-line">
@@ -426,11 +421,11 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
                 return (
                   <li key={line.product.id} ref={isOpen ? openLine : undefined} className={`cart-in transition-colors ${isOpen ? "bg-accent-soft/45" : ""}`}>
                     {/* The line reads as text; a tap opens its quantity, price and remove. */}
-                    <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : line.product.id)} className={`flex w-full items-center gap-3 px-3.5 py-1.5 text-start ${isOpen ? "" : "hover:bg-surface-muted/60"}`}>
+                    <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : line.product.id)} className={`flex w-full items-center gap-2.5 px-2.5 py-1.5 text-start ${isOpen ? "" : "hover:bg-surface-muted/60"}`}>
                       <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl px-1.5 text-[13px] font-bold tabular-nums transition-colors ${isOpen ? "bg-accent text-on-accent shadow-[0_6px_14px_-8px_rgb(194_143_50/0.8)]" : "bg-surface-muted text-ink"}`}>{trimQty(line.quantity || "0")}</span>
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-[13px] leading-5 font-semibold text-ink" title={title}>{title}</span>
-                        <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-4 text-ink-soft tabular-nums">
+                        <span className="truncate text-sm leading-5 font-semibold text-ink" title={title}>{title}</span>
+                        <span className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-ink-soft tabular-nums">
                           {line.product.sku !== title ? <span className="truncate font-mono">{line.product.sku}</span> : null}
                           {line.product.sku !== title ? <span aria-hidden className="text-ink-faint">·</span> : null}
                           <span className="shrink-0">{priced ? formatAmount(priceOf(line), decimals) : "—"} / {line.product.uom}</span>
@@ -438,10 +433,10 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
                           {short ? <span title={t("choose other stores when you finalize")} className="shrink-0 rounded bg-warning-soft px-1 font-semibold whitespace-nowrap text-warning">{t("Only")} {trimQty(line.product.stock ?? "0")} {t("here")}</span> : null}
                         </span>
                       </span>
-                      <span className="shrink-0 text-[13.5px] font-bold text-ink tabular-nums">{money(figures.gross[index])}</span>
+                      <span className="shrink-0 text-[15px] font-bold text-ink tabular-nums">{money(figures.gross[index])}</span>
                     </button>
                     {isOpen ? (
-                      <div className="flex items-center gap-2 ps-[3.75rem] pe-3.5 pb-2.5">
+                      <div className="flex items-center gap-2 ps-[3.4rem] pe-2.5 pb-2">
                         <span className="flex items-center rounded-full border border-line bg-surface p-0.5">
                           <button type="button" aria-label={t("Less")} onClick={() => step(line, -1)} className="flex size-8 items-center justify-center rounded-full text-ink transition-colors hover:bg-accent hover:text-on-accent"><Minus aria-hidden className="size-4" /></button>
                           <input aria-label={`${t("Quantity")} ${title}`} inputMode={line.product.allow_decimal ? "decimal" : "numeric"} value={line.quantity} onChange={(e) => setQuantity(line.product, e.target.value)} onFocus={(e) => e.target.select()} className="input-bare h-8 w-12 border-0 bg-transparent px-0 text-center text-[15px] font-bold tabular-nums" />
@@ -462,7 +457,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
           )}
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-line bg-surface-muted/50 px-3 py-2.5 [@media(max-height:820px)]:py-2">
+        <div className="flex flex-col gap-1.5 border-t border-line bg-surface-muted/50 p-2">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px]">
             <label className="flex shrink-0 items-center gap-1.5 @[30rem]:flex-[1.6]">
               <span className="text-ink-soft">{t("Discount")}</span>
@@ -477,7 +472,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
               <span className="text-ink-soft">{t("Shipping")}</span>
               <input aria-label={t("Shipping")} inputMode="decimal" disabled={sample} value={shipping} onChange={(e) => setShipping(e.target.value)} onFocus={(e) => e.target.select()} placeholder="0" className={field} />
             </label>
-            <input aria-label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("Reference")} className="h-8 w-24 min-w-24 rounded-lg border border-line bg-surface px-2 text-[13px] transition-colors focus:border-accent @[30rem]:flex-1" />
+            <input aria-label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("Reference")} className="h-8 w-16 min-w-16 rounded-lg border border-line bg-surface px-2 text-[13px] transition-colors focus:border-accent @[30rem]:flex-1" />
             {can("sales.discount.approve") || isAdmin ? (
               <label title={t("Unit Price unchanged, Grand Total 0")} className={`ms-auto flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold whitespace-nowrap ${sample ? "border-warning bg-warning-soft text-warning" : "border-line-strong bg-surface text-ink-soft"}`}>
                 <input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} className="size-4" />
@@ -513,18 +508,18 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
 
       {/* Products */}
       <section aria-label={t("Products")} className={`${CARD} flex min-h-0 min-w-0 flex-col overflow-hidden`}>
-        <div className="flex flex-col gap-2.5 border-b border-line p-3">
+        <div className="flex flex-col gap-2 border-b border-line p-2">
           <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 start-4 size-5 -translate-y-1/2 text-ink-faint" />
-            <input ref={searchBox} type="text" enterKeyHint="search" autoComplete="off" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} placeholder={t("Scan/Search product by name/code")} aria-label={t("Scan/Search product by name/code")} className="h-[3.25rem] w-full rounded-2xl border border-line-strong bg-surface-muted/60 ps-12 pe-12 text-base font-medium transition-colors placeholder:font-normal placeholder:text-ink-faint focus:bg-surface" />
+            <input ref={searchBox} type="text" enterKeyHint="search" autoComplete="off" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} placeholder={t("Scan/Search product by name/code")} aria-label={t("Scan/Search product by name/code")} className="h-11 w-full rounded-xl border border-line-strong bg-surface-muted/60 ps-12 pe-12 text-base font-medium transition-colors placeholder:font-normal placeholder:text-ink-faint focus:bg-surface" />
             {search ? (
               <button type="button" aria-label={t("Clear")} onClick={() => { setSearch(""); searchBox.current?.focus(); }} className="absolute top-1/2 end-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-soft hover:bg-surface-muted"><X aria-hidden className="size-4.5" /></button>
             ) : (
               <ScanBarcode aria-hidden className="pointer-events-none absolute top-1/2 end-4 size-5 -translate-y-1/2 text-ink-faint" />
             )}
           </div>
-          <button type="button" onClick={() => setNewProduct("")} title={t("Product not in the catalogue")} className="flex h-[3.25rem] shrink-0 items-center gap-2 rounded-2xl border border-dashed border-accent/50 bg-accent-soft/50 px-3.5 text-sm font-semibold text-link transition-colors hover:bg-accent hover:text-on-accent">
+          <button type="button" onClick={() => setNewProduct("")} title={t("Product not in the catalogue")} className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-dashed border-accent/50 bg-accent-soft/50 px-3.5 text-sm font-semibold text-link transition-colors hover:bg-accent hover:text-on-accent">
             <PackagePlus aria-hidden className="size-5" /><span className="hidden xl:inline">{t("New product")}</span>
           </button>
           </div>
@@ -540,7 +535,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
             <button type="button" onClick={() => setPanel("brands")} className={pick(brand !== null)}><Tag aria-hidden className="size-4" /><span className="max-w-32 truncate">{brandName || t("Brand")}</span></button>
           </div>
         </div>
-        <div className="pos-shelf min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3">
+        <div className="pos-shelf min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-2">
           <ErrorBanner error={catalog.error} />
           {!catalog.data ? (
             catalog.error ? null : (

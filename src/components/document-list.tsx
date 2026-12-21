@@ -157,7 +157,7 @@ function DocumentListInner<T extends { id: number; status: string }>({
         }
       />
       {/* Two filters a row on a phone (search gets its own), so the list isn't pushed off the screen. */}
-      <div className={`mb-4 grid grid-cols-2 gap-3 ${showroomFilter && extraFilters && branches.length > 1 ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}>
+      <div className={`mb-2.5 grid grid-cols-2 gap-2 ${showroomFilter && extraFilters && branches.length > 1 ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}>
         <div className="col-span-2 lg:col-span-1">
           <SearchField label={t("Search")} placeholder={t("Search…")} value={search} onChange={set(setSearch)} />
         </div>
@@ -214,7 +214,7 @@ function DocumentListInner<T extends { id: number; status: string }>({
                     {rowActions ? <td /> : null}
                   </tr>
                   {list.data.totals && pages > 1 ? (
-                    <tr className="border-t border-line text-ink-soft">
+                    <tr className="text-ink-soft [&>td]:shadow-[inset_0_1px_0_var(--line)]">
                       {columns.map((column, index) => (
                         <td key={column.label} className={`px-3 py-2 whitespace-nowrap ${column.sumKey ? "text-end tabular-nums" : ""}`}>
                           {index === 0 ? `${t("All pages")} (${list.data!.count.toLocaleString()})` : column.sumKey && list.data!.totals?.[column.sumKey] !== undefined ? money(Number(list.data!.totals[column.sumKey])) : null}
@@ -230,28 +230,28 @@ function DocumentListInner<T extends { id: number; status: string }>({
             {rows.map((row) => (
               <tr key={row.id} onClick={() => setOpen(row)} className="cursor-pointer">
                 {columns.map((column) => (
-                  <td key={column.label} className={`px-3 py-3 align-middle ${column.wrap ? "min-w-48" : "whitespace-nowrap"} ${column.align === "end" ? "text-end tabular-nums" : ""}`}>
+                  <td key={column.label} className={`px-3 py-1.5 align-middle ${column.wrap ? "min-w-48" : "whitespace-nowrap"} ${column.align === "end" ? "text-end tabular-nums" : ""}`}>
                     {column.render(row)}
                   </td>
                 ))}
                 {rowActions ? (
-                  <td className="px-3 py-2 align-middle whitespace-nowrap" onClick={(event) => event.stopPropagation()}>
+                  <td className="px-3 py-1 align-middle whitespace-nowrap" onClick={(event) => event.stopPropagation()}>
                     {rowActions(row, { open: () => setOpen(row), reload: () => list.mutate() })}
                   </td>
                 ) : null}
               </tr>
             ))}
           </Table>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-soft">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-ink-soft">
             <label className="flex items-center gap-2">
-              <select aria-label={t("records per page")} value={size} onChange={set(setSize)} className="control-select h-10 rounded-xl border border-line-strong bg-surface ps-3 pe-8 text-sm text-ink">
+              <select aria-label={t("records per page")} value={size} onChange={set(setSize)} className="control-select h-9 rounded-xl border border-line-strong bg-surface ps-3 pe-8 text-sm text-ink">
                 {["10", "25", "50", "100", "500"].map((option) => <option key={option} value={option}>{option}</option>)}
               </select>
               <span className="tabular-nums">{t("Showing")} {shownFrom.toLocaleString()} - {shownTo.toLocaleString()} ({list.data.count.toLocaleString()})</span>
             </label>
           {pages > 1 ? (
             <nav aria-label={t("Pages")} className="flex flex-wrap items-center justify-end gap-1.5">
-              <Button variant="secondary" className="!h-10 !px-3" aria-label={t("Previous")} disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              <Button variant="secondary" className="!h-9 !px-3" aria-label={t("Previous")} disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 <ChevronLeft aria-hidden className="size-4 rtl:-scale-x-100" />
               </Button>
               {pageNumbers(page, pages).map((item, index) =>
@@ -263,13 +263,13 @@ function DocumentListInner<T extends { id: number; status: string }>({
                     type="button"
                     aria-current={item === page ? "page" : undefined}
                     onClick={() => setPage(item)}
-                    className={`h-10 min-w-10 rounded-xl px-2.5 text-sm font-semibold tabular-nums transition-colors ${item === page ? "bg-accent text-on-accent shadow-[0_6px_14px_-6px_rgb(194_143_50/0.6)]" : "border border-line-strong bg-surface text-ink hover:bg-surface-muted"}`}
+                    className={`h-9 min-w-9 rounded-xl px-2.5 text-sm font-semibold tabular-nums transition-colors ${item === page ? "bg-accent text-on-accent shadow-[0_6px_14px_-6px_rgb(194_143_50/0.6)]" : "border border-line-strong bg-surface text-ink hover:bg-surface-muted"}`}
                   >
                     {item.toLocaleString()}
                   </button>
                 ),
               )}
-              <Button variant="secondary" className="!h-10 !px-3" aria-label={t("Next")} disabled={page >= pages} onClick={() => setPage(page + 1)}>
+              <Button variant="secondary" className="!h-9 !px-3" aria-label={t("Next")} disabled={page >= pages} onClick={() => setPage(page + 1)}>
                 <ChevronRight aria-hidden className="size-4 rtl:-scale-x-100" />
               </Button>
             </nav>

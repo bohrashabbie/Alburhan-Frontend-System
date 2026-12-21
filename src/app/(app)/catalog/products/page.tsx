@@ -150,8 +150,8 @@ export default function ProductsPage() {
           label: "Product",
           render: (row) => (
             <span className="flex items-center gap-3">
-              <PhotoThumb url={row.image_url} name={row.name} size="size-12" />
-              <span className="min-w-0">
+              <PhotoThumb url={row.image_url} name={row.name} size="size-9" />
+              <span className="min-w-48">
                 <span className="block font-medium">{name(row)}</span>
                 <span className="block font-mono text-xs text-ink-soft">{row.sku}</span>
                 {specLine(row) ? <span className="block text-xs text-ink-soft tabular-nums">{specLine(row)}</span> : null}

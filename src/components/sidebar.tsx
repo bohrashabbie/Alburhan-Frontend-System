@@ -30,21 +30,21 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
   const open = picked?.at === pathname ? picked.key : current;
 
   return (
-    <nav aria-label="Main" className="focus-inset no-scrollbar flex h-full flex-col gap-0.5 overflow-y-auto px-3 py-4">
+    <nav aria-label="Main" className="focus-inset no-scrollbar flex h-full flex-col gap-px overflow-y-auto px-2 py-2">
       {groups.map((group) => {
         const Icon = group.icon;
         const active = group.key === current;
-        const row = `group/row relative flex h-11 w-full items-center gap-3 rounded-2xl px-2 text-[15px] transition-colors duration-200 ${
+        const row = `group/row relative flex h-9 w-full items-center gap-2.5 rounded-xl px-1.5 text-sm transition-colors duration-200 ${
           active ? "bg-surface font-semibold text-ink shadow-[0_1px_2px_rgb(23_19_13/0.06),0_4px_12px_rgb(23_19_13/0.05)]" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
         }`;
         const icon = (
           <>
             <span
               aria-hidden
-              className="flex size-8 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover/row:scale-105"
+              className="flex size-7 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover/row:scale-105"
               style={{ background: active ? "var(--accent)" : "transparent", color: active ? "var(--on-accent)" : "currentColor" }}
             >
-              <Icon className="size-[18px]" strokeWidth={1.9} />
+              <Icon className="size-4" strokeWidth={1.9} />
             </span>
           </>
         );
@@ -78,7 +78,7 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
               }`}
             >
               <div inert={!unfolded ? true : undefined} className="overflow-hidden">
-                <div className="ms-[1.45rem] my-1 flex flex-col gap-0.5 border-s ps-3" style={{ borderColor: "var(--line-strong)" }}>
+                <div className="ms-[1.2rem] my-0.5 flex flex-col gap-px border-s ps-2.5" style={{ borderColor: "var(--line-strong)" }}>
                   {group.links.map((link) => {
                     const here = isActiveLink(link, pathname);
                     return (
@@ -87,7 +87,7 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
                         href={link.href}
                         aria-current={here ? "page" : undefined}
                         onClick={onNavigate}
-                        className={`rounded-xl px-3 py-2 text-sm transition-colors duration-200 ${
+                        className={`rounded-lg px-3 py-1.5 text-[13.5px] transition-colors duration-200 ${
                           here ? "bg-accent-soft font-semibold text-link" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
                         }`}
                       >
