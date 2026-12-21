@@ -33,7 +33,7 @@ function Composer({ onDone }: { onDone: () => void }) {
         <legend className="mb-1 text-sm font-medium">{t("Send to")}</legend>
         <div className="flex flex-wrap gap-2">
           {[[true, t("Everyone")], [false, t("Chosen stores")]].map(([value, label]) => (
-            <button key={String(value)} type="button" role="radio" aria-checked={everyone === value} onClick={() => setEveryone(value as boolean)} className={`h-10 rounded-full border px-4 text-sm font-medium ${everyone === value ? "border-accent bg-accent text-white" : "border-line-strong bg-surface hover:bg-surface-muted"}`}>{label}</button>
+            <button key={String(value)} type="button" role="radio" aria-checked={everyone === value} onClick={() => setEveryone(value as boolean)} className={`h-10 rounded-full border px-4 text-sm font-medium ${everyone === value ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface hover:bg-surface-muted"}`}>{label}</button>
           ))}
         </div>
         {!everyone ? (

@@ -13,7 +13,7 @@ import { useWorkspace } from "@/lib/workspace";
 type Entry = { status: AttendanceStatus | null; check_in: string; check_out: string; note: string };
 
 const CHOICE_STYLE: Record<AttendanceStatus, string> = {
-  present: "border-accent bg-accent text-white",
+  present: "border-accent bg-accent text-on-accent",
   late: "border-warning bg-warning-soft text-warning",
   half_day: "border-warning bg-warning-soft text-warning",
   absent: "border-danger bg-danger text-white",

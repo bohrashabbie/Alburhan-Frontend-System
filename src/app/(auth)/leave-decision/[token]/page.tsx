@@ -41,7 +41,7 @@ export default function LeaveDecisionPage() {
   const balance = data?.balances[0];
   return (
     <main className="flex flex-1 flex-col px-6 py-8 sm:px-12">
-      <Brand large />
+      <Brand large tone="light" />
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 py-10">
         {error ? (
           <div className="flex flex-col gap-3">

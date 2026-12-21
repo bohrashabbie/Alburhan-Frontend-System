@@ -105,7 +105,7 @@ export default function AddPurchasePage() {
 
       {done ? (
         <div role="status" className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-muted/50 p-4">
-          <CheckCircle2 aria-hidden className="size-7 shrink-0 text-accent" />
+          <CheckCircle2 aria-hidden className="size-7 shrink-0 text-link" />
           <div className="min-w-0 flex-1">
             <p className="text-base font-bold text-ink">
               {t("Purchase saved")}: <span className="font-mono">{done.number}</span>
@@ -115,7 +115,7 @@ export default function AddPurchasePage() {
               {done.bill_due !== null ? ` ${t("Still to pay")}: ${formatAmount(done.bill_due, decimalsOf(done.currency))} ${done.currency}` : ""}
             </p>
           </div>
-          <Link href={`/purchasing/orders?open=${done.id}`} className="text-sm font-medium text-accent underline">{t("Open this purchase")}</Link>
+          <Link href={`/purchasing/orders?open=${done.id}`} className="text-sm font-medium text-link underline">{t("Open this purchase")}</Link>
           <ButtonLink variant="secondary" href="/purchasing/orders">{t("Purchase list")}</ButtonLink>
         </div>
       ) : null}

@@ -161,7 +161,7 @@ export function FamilyPicker({
                         >
                           <PhotoThumb url={family.image_url} name={family.name} size="size-10" rounded="rounded-md" />
                           <span className="min-w-0 flex-1 leading-tight break-words">{name(family)}</span>
-                          {active ? <Check aria-hidden className="size-4 shrink-0 text-accent" /> : null}
+                          {active ? <Check aria-hidden className="size-4 shrink-0 text-link" /> : null}
                         </button>
                       );
                     })}

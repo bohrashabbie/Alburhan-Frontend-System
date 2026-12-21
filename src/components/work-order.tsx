@@ -111,7 +111,7 @@ function JobSteps({ doc }: { doc: WorkOrder }) {
         const current = index === reached;
         return (
           <li key={label} className={`flex gap-2 rounded-xl border p-2.5 ${current ? "border-link bg-link/5" : "border-line"}`}>
-            <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${done ? "bg-accent text-white" : current ? "bg-link text-white" : "bg-surface-muted text-ink-soft"}`}>{done ? <Check aria-hidden className="size-3" /> : index + 1}</span>
+            <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${done ? "bg-accent text-on-accent" : current ? "bg-link text-white" : "bg-surface-muted text-ink-soft"}`}>{done ? <Check aria-hidden className="size-3" /> : index + 1}</span>
             <span className="min-w-0">
               <span className={`block text-sm font-medium ${done || current ? "" : "text-ink-soft"}`}>{label}</span>
               {detail ? <span className="block text-xs break-words text-ink-soft">{detail}</span> : null}

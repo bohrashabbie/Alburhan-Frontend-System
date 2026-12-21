@@ -145,7 +145,7 @@ function StoreChip({ active, onClick, children }: { active: boolean; onClick: ()
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors ${active ? "border-accent bg-accent text-white" : "border-line-strong bg-surface text-ink hover:bg-surface-muted"}`}
+      className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors ${active ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface text-ink hover:bg-surface-muted"}`}
     >
       {active ? <Check aria-hidden className="size-3.5" /> : null}
       {children}

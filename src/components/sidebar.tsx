@@ -35,14 +35,14 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
         const Icon = group.icon;
         const active = group.key === current;
         const row = `group/row relative flex h-11 w-full items-center gap-3 rounded-2xl px-2 text-[15px] transition-colors duration-200 ${
-          active ? "bg-surface font-semibold text-ink shadow-[0_1px_2px_rgb(22_26_38/0.06),0_4px_12px_rgb(22_26_38/0.05)]" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
+          active ? "bg-surface font-semibold text-ink shadow-[0_1px_2px_rgb(23_19_13/0.06),0_4px_12px_rgb(23_19_13/0.05)]" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
         }`;
         const icon = (
           <>
             <span
               aria-hidden
               className="flex size-8 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover/row:scale-105"
-              style={{ background: active ? "var(--accent)" : "transparent", color: active ? "#fff" : "currentColor" }}
+              style={{ background: active ? "var(--accent)" : "transparent", color: active ? "var(--on-accent)" : "currentColor" }}
             >
               <Icon className="size-[18px]" strokeWidth={1.9} />
             </span>
@@ -88,7 +88,7 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
                         aria-current={here ? "page" : undefined}
                         onClick={onNavigate}
                         className={`rounded-xl px-3 py-2 text-sm transition-colors duration-200 ${
-                          here ? "bg-accent-soft font-semibold text-accent" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
+                          here ? "bg-accent-soft font-semibold text-link" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
                         }`}
                       >
                         {t(link.label)}

@@ -323,7 +323,7 @@ function StoresTaken({ lines }: { lines: InvoiceLine[] }) {
           return (
             <div key={id} className="overflow-hidden rounded-xl border border-line">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface-muted/50 px-4 py-2.5">
-                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"><Warehouse className="size-4.5" /></span>
+                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-link"><Warehouse className="size-4.5" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{store.name}</span>
                   <span className="block text-xs text-ink-soft">{store.items.length} {t(store.items.length === 1 ? "product" : "products")} · {qty(String(pieces))} {t("pcs")}</span>

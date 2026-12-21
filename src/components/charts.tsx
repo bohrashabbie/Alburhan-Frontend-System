@@ -10,7 +10,7 @@ import { useWorkspace } from "@/lib/workspace";
  * the chart in the page (see the dashboard). Single-series charts carry no legend.
  */
 
-const SERIES = "#8c1c22";
+const SERIES = "#b98126";
 const MUTED = "#e3c3c5";
 
 export type Point = { label: string; value: number; hint?: string };

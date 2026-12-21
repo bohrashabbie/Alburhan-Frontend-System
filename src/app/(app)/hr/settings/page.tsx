@@ -58,7 +58,7 @@ function Form({ settings }: { settings: HRSettings }) {
             <span className="text-sm font-medium">{t("Weekend")}</span>
             <div className="flex flex-wrap gap-2">
               {DAYS.map((label, day) => (
-                <button key={label} type="button" disabled={!editable} aria-pressed={weekend.includes(day)} onClick={() => toggleDay(day)} className={`h-9 rounded-full border px-3.5 text-sm font-medium transition-colors ${weekend.includes(day) ? "border-accent bg-accent text-white" : "border-line-strong bg-surface hover:bg-surface-muted"}`}>
+                <button key={label} type="button" disabled={!editable} aria-pressed={weekend.includes(day)} onClick={() => toggleDay(day)} className={`h-9 rounded-full border px-3.5 text-sm font-medium transition-colors ${weekend.includes(day) ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface hover:bg-surface-muted"}`}>
                   {t(label)}
                 </button>
               ))}

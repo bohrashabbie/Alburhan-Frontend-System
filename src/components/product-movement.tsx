@@ -101,7 +101,7 @@ export function MovementCards() {
     <div className="mt-4 grid gap-4 xl:grid-cols-2">
       <section className="rounded-2xl border border-line bg-surface p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-bold"><span className="flex size-8 items-center justify-center rounded-lg bg-accent-soft text-accent"><Flame aria-hidden className="size-[18px]" /></span>{t("Selling fast")}</h2>
+          <h2 className="flex items-center gap-2 text-base font-bold"><span className="flex size-8 items-center justify-center rounded-lg bg-accent-soft text-link"><Flame aria-hidden className="size-[18px]" /></span>{t("Selling fast")}</h2>
           <Link href="/reports/product-movement" className="text-sm font-semibold text-link hover:underline">{t("See all")}</Link>
         </div>
         {data.summary.to_reorder ? <p className="mb-2 rounded-lg bg-warning-soft px-3 py-2 text-sm font-medium text-warning">{data.summary.to_reorder} {t("fast-selling products are running out. Reorder them.")}</p> : null}

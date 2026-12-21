@@ -178,7 +178,7 @@ export function AccountMenu() {
               key={option}
               type="button"
               onClick={() => setLocale(option)}
-              className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${locale === option ? "bg-accent text-white" : "text-ink-soft hover:text-ink"}`}
+              className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${locale === option ? "bg-accent text-on-accent" : "text-ink-soft hover:text-ink"}`}
             >
               {option === "en" ? "EN" : "عربي"}
             </button>
@@ -273,7 +273,7 @@ function Shell({ children }: { children: ReactNode }) {
       </aside>
       {menu ? <button type="button" aria-label={t("Close menu")} onClick={() => setMenu(null)} className="fixed inset-0 top-16 z-[39] bg-black/30 lg:hidden" /> : null}
 
-      <header className={`sticky top-0 z-40 flex h-16 items-center justify-between gap-3 bg-canvas/80 ps-3 pe-4 backdrop-blur-md transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pe-6 ${menu === false ? "" : "lg:-ms-60"}`}>
+      <header className={`sticky top-0 z-40 flex frame-dark h-16 items-center justify-between gap-3 border-b border-line ps-3 pe-4 transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pe-6 ${menu === false ? "" : "lg:-ms-60"}`}>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -293,7 +293,7 @@ function Shell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setPalette(true)}
           aria-label={t("Search or jump to…")}
-          className="mx-auto flex h-11 min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-surface text-sm text-ink-faint shadow-[0_1px_2px_rgb(22_26_38/0.04)] transition-colors hover:border-ink-faint hover:bg-surface max-sm:me-0 max-sm:w-11 max-sm:shrink-0 max-sm:justify-center sm:w-full sm:max-w-md sm:px-4"
+          className="mx-auto flex h-11 min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-surface text-sm text-ink-faint shadow-[0_1px_2px_rgb(23_19_13/0.04)] transition-colors hover:border-ink-faint hover:bg-surface max-sm:me-0 max-sm:w-11 max-sm:shrink-0 max-sm:justify-center sm:w-full sm:max-w-md sm:px-4"
         >
           {/* On a phone only the magnifier shows: a squeezed "S…" helps nobody. */}
           <Search aria-hidden className="size-4 shrink-0 max-sm:size-5 max-sm:text-ink-soft" />
@@ -302,7 +302,7 @@ function Shell({ children }: { children: ReactNode }) {
         </button>
         <div className="flex shrink-0 items-center gap-2">
           {can("pos.sale.create") ? (
-            <Link href="/till" title={t("Open the till")} className="inline-flex h-11 items-center gap-2 rounded-2xl bg-accent px-4 text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgb(140_28_34/0.55)] transition-[background-color,transform] hover:bg-accent-strong active:scale-[0.98]">
+            <Link href="/till" title={t("Open the till")} className="inline-flex h-11 items-center gap-2 rounded-2xl bg-accent px-4 text-sm font-bold text-on-accent shadow-[0_6px_16px_-6px_rgb(194_143_50/0.55)] transition-[background-color,transform] hover:bg-accent-strong active:scale-[0.98]">
               <ShoppingCart aria-hidden className="size-[18px]" />
               <span className="hidden sm:inline">POS</span>
             </Link>

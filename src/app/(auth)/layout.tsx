@@ -1,9 +1,8 @@
-import { CountrySlides } from "@/components/country-slides";
+import { BrandHero } from "@/components/brand";
 
 /**
- * Sign-in layout: the form on white at the start; at the end the group's countries in a slow
- * slideshow, behind a soft curved edge (mirrored in Arabic), as in the reference design.
- * Photos live in public/auth/ (portrait, 1200 × 1800).
+ * Sign-in layout: the form on white at the start; at the end the ABR logo over Kuwait's skyline on
+ * black, behind a soft curved edge (mirrored in Arabic).
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -14,7 +13,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         aria-hidden
         className="relative hidden overflow-hidden bg-black lg:block lg:[border-start-start-radius:9%_100%]"
       >
-        <CountrySlides />
+        <BrandHero />
       </aside>
     </div>
   );

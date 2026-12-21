@@ -87,7 +87,7 @@ function SimpleAccess({ values, set, locked }: { values: Values; set: (name: str
             {level === "custom" ? <Badge tone="warning">{t("Custom")}</Badge> : null}
             <span role="radiogroup" aria-label={t(MODULE_NAMES[module] ?? module)} className="inline-flex rounded-xl bg-surface-muted p-1">
               {LEVELS.map(([code, label]) => (
-                <button key={code} type="button" role="radio" aria-checked={level === code} onClick={() => setLevel(codes, code)} className={`h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${level === code ? (code === "none" ? "bg-surface text-ink shadow-sm" : code === "view" ? "bg-gold text-white" : "bg-accent text-white") : "text-ink-soft hover:text-ink"}`}>
+                <button key={code} type="button" role="radio" aria-checked={level === code} onClick={() => setLevel(codes, code)} className={`h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${level === code ? (code === "none" ? "bg-surface text-ink shadow-sm" : code === "view" ? "bg-gold text-white" : "bg-accent text-on-accent") : "text-ink-soft hover:text-ink"}`}>
                   {t(label)}
                 </button>
               ))}

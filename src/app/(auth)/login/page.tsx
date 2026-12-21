@@ -57,7 +57,7 @@ function LanguageSwitch() {
             aria-pressed={active}
             onClick={() => choose(locale)}
             className={`rounded-full px-3 py-1 font-medium transition-colors ${
-              active ? "bg-accent text-white" : "text-ink-soft hover:text-ink"
+              active ? "bg-accent text-on-accent" : "text-ink-soft hover:text-ink"
             }`}
           >
             {label}
@@ -91,7 +91,7 @@ export default function LoginPage() {
   return (
     <>
       <header className="flex items-center justify-between px-6 pt-6 sm:px-8 sm:pt-8">
-        <Brand large />
+        <Brand large tone="light" />
         <LanguageSwitch />
       </header>
 
@@ -169,7 +169,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={action.pending}
-              className="mt-2 h-12 w-full rounded-full bg-accent text-base font-semibold text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-2 h-12 w-full rounded-full bg-accent text-base font-semibold text-on-accent transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
             >
               {action.pending ? t("Signing in…") : t("Sign in")}
             </button>

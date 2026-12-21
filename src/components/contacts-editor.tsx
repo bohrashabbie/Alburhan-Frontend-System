@@ -106,7 +106,7 @@ export function ContactsEditor({
                   onClick={() => makePrimary(index)}
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                     contact.is_primary
-                      ? "bg-accent text-white"
+                      ? "bg-accent text-on-accent"
                       : "text-ink-soft hover:bg-surface-muted hover:text-ink"
                   }`}
                 >

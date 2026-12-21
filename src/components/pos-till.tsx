@@ -51,13 +51,13 @@ function readDraft(register: number): Draft | null {
   }
 }
 
-const CARD = "rounded-3xl border border-line bg-surface shadow-[0_1px_2px_rgb(22_26_38/0.04),0_18px_40px_-24px_rgb(22_26_38/0.2)]";
+const CARD = "rounded-3xl border border-line bg-surface shadow-[0_1px_2px_rgb(23_19_13/0.04),0_18px_40px_-24px_rgb(23_19_13/0.2)]";
 
 /** A centred message with one action, for the till's "nothing to sell with yet" states. */
 function TillNotice({ icon, title, description, action }: { icon: ReactNode; title: string; description: string; action?: ReactNode }) {
   return (
     <div className={`${CARD} flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center`}>
-      <span className="flex size-16 items-center justify-center rounded-2xl bg-accent-soft text-accent">{icon}</span>
+      <span className="flex size-16 items-center justify-center rounded-2xl bg-accent-soft text-link">{icon}</span>
       <h2 className="text-lg font-bold">{title}</h2>
       <p className="max-w-md text-sm text-ink-soft">{description}</p>
       {action ? <div className="mt-2">{action}</div> : null}
@@ -139,8 +139,8 @@ function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPic
   const { company, locale, name, t } = useWorkspace();
   return (
     <div className="@container shrink-0">
-      <div className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2 text-sm whitespace-nowrap shadow-[0_1px_2px_rgb(22_26_38/0.04)]">
-        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-white"><Store className="size-5.5" strokeWidth={1.8} /></span>
+      <div className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2 text-sm whitespace-nowrap shadow-[0_1px_2px_rgb(23_19_13/0.04)]">
+        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent"><Store className="size-5.5" strokeWidth={1.8} /></span>
         <span className="flex min-w-0 flex-col justify-center pe-1 leading-tight">
           <span className="text-xs text-ink-soft">{t("Selling at")}</span>
           {registers.length > 1 ? (
@@ -206,8 +206,8 @@ function figure(cart: CartLine[], discount: OrderDiscount, shipping: string, tax
 
 const PAY_STYLE: Record<"cash" | "knet" | "link", string> = {
   cash: "bg-gold text-white shadow-[0_8px_18px_-8px_rgb(173_127_34/0.7)] hover:bg-gold-strong",
-  knet: "bg-panel text-white shadow-[0_8px_18px_-8px_rgb(22_26_38/0.6)] hover:bg-panel-soft",
-  link: "bg-accent text-white shadow-[0_8px_18px_-8px_rgb(140_28_34/0.6)] hover:bg-accent-strong",
+  knet: "bg-panel text-white shadow-[0_8px_18px_-8px_rgb(23_19_13/0.6)] hover:bg-panel-soft",
+  link: "bg-accent text-on-accent shadow-[0_8px_18px_-8px_rgb(194_143_50/0.6)] hover:bg-accent-strong",
 };
 const PAY_ICON: Record<PosMethod, typeof Banknote> = { cash: Banknote, knet: CreditCard, card: CreditCard, link: Link2, gift_card: CreditCard };
 
@@ -352,8 +352,8 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
     onSold();
   };
   const showAll = () => { setCategory(null); setBrand(null); setFeatured(false); };
-  const chip = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${on ? "bg-accent text-white" : "bg-surface-muted text-ink hover:bg-line"}`;
-  const pick = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors ${on ? "border-accent bg-accent-soft text-accent" : "border-line-strong bg-surface text-ink hover:bg-surface-muted"}`;
+  const chip = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${on ? "bg-accent text-on-accent" : "bg-surface-muted text-ink hover:bg-line"}`;
+  const pick = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors ${on ? "border-accent bg-accent-soft text-link" : "border-line-strong bg-surface text-ink hover:bg-surface-muted"}`;
   const field = "h-8 w-16 @[30rem]:w-14 @[30rem]:min-w-12 @[30rem]:flex-1 rounded-lg border border-line bg-surface px-2 text-end text-[13px] font-semibold tabular-nums transition-colors focus:border-accent disabled:bg-surface-muted";
   const minor = "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-surface";
   const brandName = brand !== null ? name(brands.find((item) => item.id === brand) ?? { name: "" }) : "";
@@ -373,7 +373,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
       <section aria-label={t("Current sale")} className={`${CARD} @container flex min-h-0 min-w-0 flex-col overflow-hidden`}>
         <div className="flex items-center gap-1 px-3.5 pt-2.5 pb-1.5">
           <h2 className="text-[15px] font-bold">{t("Current sale")}</h2>
-          {cart.length ? <span className="ms-1 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-white tabular-nums">{trimQty(String(itemCount))}</span> : null}
+          {cart.length ? <span className="ms-1 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent tabular-nums">{trimQty(String(itemCount))}</span> : null}
           <span className="flex-1" />
           {held.length ? (
             <button type="button" onClick={() => setPanel("held")} title={t("Held sales")} className="flex h-8 items-center gap-1.5 rounded-lg bg-gold-soft px-2.5 text-[13px] font-semibold text-gold-strong transition-[filter] hover:brightness-95">
@@ -392,7 +392,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
           <div className="min-w-0 flex-1">
             {customer ? (
               <div className="flex h-10 items-center justify-between gap-2 rounded-xl border border-accent/30 bg-accent-soft/60 ps-3 pe-1.5 text-sm">
-                <span className="flex min-w-0 items-center gap-2"><UserRound aria-hidden className="size-4 shrink-0 text-accent" /><span className="truncate font-semibold">{name(customer)}</span><span className="shrink-0 text-xs text-ink-soft"><CustomerPhone customer={customer} /></span></span>
+                <span className="flex min-w-0 items-center gap-2"><UserRound aria-hidden className="size-4 shrink-0 text-link" /><span className="truncate font-semibold">{name(customer)}</span><span className="shrink-0 text-xs text-ink-soft"><CustomerPhone customer={customer} /></span></span>
                 <button type="button" aria-label={t("Clear")} onClick={() => setCustomer(null)} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-soft hover:bg-surface"><X aria-hidden className="size-4" /></button>
               </div>
             ) : (
@@ -405,7 +405,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
             <input type="date" value={billDate} max={today()} onChange={(e) => setBillDate(e.target.value || today())} className="h-7 min-w-0 flex-1 bg-transparent text-[13px] font-semibold tabular-nums outline-none" />
           </label>
           {can("partners.customer.create") ? (
-            <button type="button" aria-label={t("Add customer")} title={t("Add customer")} onClick={() => setPanel("customer")} className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent transition-colors hover:bg-accent hover:text-white"><Plus aria-hidden className="size-5" /></button>
+            <button type="button" aria-label={t("Add customer")} title={t("Add customer")} onClick={() => setPanel("customer")} className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-link transition-colors hover:bg-accent hover:text-on-accent"><Plus aria-hidden className="size-5" /></button>
           ) : null}
         </div>
 
@@ -427,7 +427,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
                   <li key={line.product.id} ref={isOpen ? openLine : undefined} className={`cart-in transition-colors ${isOpen ? "bg-accent-soft/45" : ""}`}>
                     {/* The line reads as text; a tap opens its quantity, price and remove. */}
                     <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : line.product.id)} className={`flex w-full items-center gap-3 px-3.5 py-1.5 text-start ${isOpen ? "" : "hover:bg-surface-muted/60"}`}>
-                      <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl px-1.5 text-[13px] font-bold tabular-nums transition-colors ${isOpen ? "bg-accent text-white shadow-[0_6px_14px_-8px_rgb(140_28_34/0.8)]" : "bg-surface-muted text-ink"}`}>{trimQty(line.quantity || "0")}</span>
+                      <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl px-1.5 text-[13px] font-bold tabular-nums transition-colors ${isOpen ? "bg-accent text-on-accent shadow-[0_6px_14px_-8px_rgb(194_143_50/0.8)]" : "bg-surface-muted text-ink"}`}>{trimQty(line.quantity || "0")}</span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-[13px] leading-5 font-semibold text-ink" title={title}>{title}</span>
                         <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-4 text-ink-soft tabular-nums">
@@ -443,9 +443,9 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
                     {isOpen ? (
                       <div className="flex items-center gap-2 ps-[3.75rem] pe-3.5 pb-2.5">
                         <span className="flex items-center rounded-full border border-line bg-surface p-0.5">
-                          <button type="button" aria-label={t("Less")} onClick={() => step(line, -1)} className="flex size-8 items-center justify-center rounded-full text-ink transition-colors hover:bg-accent hover:text-white"><Minus aria-hidden className="size-4" /></button>
+                          <button type="button" aria-label={t("Less")} onClick={() => step(line, -1)} className="flex size-8 items-center justify-center rounded-full text-ink transition-colors hover:bg-accent hover:text-on-accent"><Minus aria-hidden className="size-4" /></button>
                           <input aria-label={`${t("Quantity")} ${title}`} inputMode={line.product.allow_decimal ? "decimal" : "numeric"} value={line.quantity} onChange={(e) => setQuantity(line.product, e.target.value)} onFocus={(e) => e.target.select()} className="input-bare h-8 w-12 border-0 bg-transparent px-0 text-center text-[15px] font-bold tabular-nums" />
-                          <button type="button" aria-label={t("More")} onClick={() => step(line, 1)} className="flex size-8 items-center justify-center rounded-full text-ink transition-colors hover:bg-accent hover:text-white"><Plus aria-hidden className="size-4" /></button>
+                          <button type="button" aria-label={t("More")} onClick={() => step(line, 1)} className="flex size-8 items-center justify-center rounded-full text-ink transition-colors hover:bg-accent hover:text-on-accent"><Plus aria-hidden className="size-4" /></button>
                         </span>
                         <span aria-hidden className="text-ink-faint">×</span>
                         <label className={`flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-xl border bg-surface ps-2.5 pe-1 ${priced ? "border-line-strong" : "border-warning bg-warning-soft/40"}`}>
@@ -464,20 +464,20 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
 
         <div className="flex flex-col gap-2 border-t border-line bg-surface-muted/50 px-3 py-2.5 [@media(max-height:820px)]:py-2">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px]">
-            <label className="flex items-center gap-1.5 @[30rem]:min-w-0 @[30rem]:flex-[1.6]">
+            <label className="flex shrink-0 items-center gap-1.5 @[30rem]:flex-[1.6]">
               <span className="text-ink-soft">{t("Discount")}</span>
               <input aria-label={t("Discount")} inputMode="decimal" disabled={sample} value={discount.value} onChange={(e) => setDiscount({ ...discount, value: e.target.value })} onFocus={(e) => e.target.select()} placeholder="0" className={field} />
-              <span className="inline-flex rounded-lg border border-line-strong bg-surface p-0.5 text-xs" role="group" aria-label={t("Discount as")}>
+              <span className="inline-flex shrink-0 rounded-lg border border-line-strong bg-surface p-0.5 text-xs" role="group" aria-label={t("Discount as")}>
                 {(["amount", "percent"] as const).map((mode) => (
                   <button key={mode} type="button" aria-pressed={discount.mode === mode} onClick={() => setDiscount({ mode, value: "" })} className={`h-7 min-w-8 rounded-md px-1.5 font-bold ${discount.mode === mode ? "bg-panel text-white" : "text-ink-soft hover:bg-surface-muted"}`}>{mode === "percent" ? "%" : company.currency}</button>
                 ))}
               </span>
             </label>
-            <label className="flex items-center gap-1.5 @[30rem]:min-w-0 @[30rem]:flex-1">
+            <label className="flex shrink-0 items-center gap-1.5 @[30rem]:flex-1">
               <span className="text-ink-soft">{t("Shipping")}</span>
               <input aria-label={t("Shipping")} inputMode="decimal" disabled={sample} value={shipping} onChange={(e) => setShipping(e.target.value)} onFocus={(e) => e.target.select()} placeholder="0" className={field} />
             </label>
-            <input aria-label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("Reference")} className="h-8 w-24 min-w-0 rounded-lg border border-line bg-surface px-2 text-[13px] transition-colors focus:border-accent @[30rem]:flex-1" />
+            <input aria-label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("Reference")} className="h-8 w-24 min-w-24 rounded-lg border border-line bg-surface px-2 text-[13px] transition-colors focus:border-accent @[30rem]:flex-1" />
             {can("sales.discount.approve") || isAdmin ? (
               <label title={t("Unit Price unchanged, Grand Total 0")} className={`ms-auto flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold whitespace-nowrap ${sample ? "border-warning bg-warning-soft text-warning" : "border-line-strong bg-surface text-ink-soft"}`}>
                 <input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} className="size-4" />
@@ -524,7 +524,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
               <ScanBarcode aria-hidden className="pointer-events-none absolute top-1/2 end-4 size-5 -translate-y-1/2 text-ink-faint" />
             )}
           </div>
-          <button type="button" onClick={() => setNewProduct("")} title={t("Product not in the catalogue")} className="flex h-[3.25rem] shrink-0 items-center gap-2 rounded-2xl border border-dashed border-accent/50 bg-accent-soft/50 px-3.5 text-sm font-semibold text-accent transition-colors hover:bg-accent hover:text-white">
+          <button type="button" onClick={() => setNewProduct("")} title={t("Product not in the catalogue")} className="flex h-[3.25rem] shrink-0 items-center gap-2 rounded-2xl border border-dashed border-accent/50 bg-accent-soft/50 px-3.5 text-sm font-semibold text-link transition-colors hover:bg-accent hover:text-on-accent">
             <PackagePlus aria-hidden className="size-5" /><span className="hidden xl:inline">{t("New product")}</span>
           </button>
           </div>
@@ -573,7 +573,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
                   <button key={product.id} type="button" onClick={() => add(product)} className={`pos-tile group relative flex min-h-[4.5rem] min-w-0 items-stretch gap-2.5 rounded-2xl border bg-surface p-1.5 pe-2.5 text-start ${line ? "pos-tile-on border-accent" : "border-line hover:border-accent/40"}`}>
                     <span className="relative shrink-0">
                       <Thumb product={product} className="size-[3.75rem] rounded-xl" icon="size-5" />
-                      {line ? <span className="absolute -start-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-white tabular-nums ring-2 ring-surface">{trimQty(line.quantity)}</span> : null}
+                      {line ? <span className="absolute -start-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-on-accent tabular-nums ring-2 ring-surface">{trimQty(line.quantity)}</span> : null}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col py-0.5">
                       <span className="line-clamp-2 text-[13px] leading-[1.1rem] font-semibold text-ink" title={title}>{title}</span>
@@ -638,7 +638,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
             {[{ id: null as number | null, name: t("All"), name_ar: t("All") }, ...(panel === "categories" ? categories : brands)].map((item) => {
               const on = (panel === "categories" ? category : brand) === item.id && (item.id !== null || (category === null && brand === null));
               return (
-                <button key={item.id ?? "all"} type="button" aria-pressed={on} onClick={() => { setFeatured(false); setCategory(panel === "categories" ? item.id : null); setBrand(panel === "brands" ? item.id : null); setPanel(null); }} className={`flex min-h-14 items-center justify-center rounded-xl border px-3 py-2 text-center text-sm font-semibold transition-colors ${on ? "border-accent bg-accent-soft text-accent" : "border-line-strong hover:border-accent hover:bg-accent-soft/50"}`}>{item.id === null ? item.name : name(item)}</button>
+                <button key={item.id ?? "all"} type="button" aria-pressed={on} onClick={() => { setFeatured(false); setCategory(panel === "categories" ? item.id : null); setBrand(panel === "brands" ? item.id : null); setPanel(null); }} className={`flex min-h-14 items-center justify-center rounded-xl border px-3 py-2 text-center text-sm font-semibold transition-colors ${on ? "border-accent bg-accent-soft text-link" : "border-line-strong hover:border-accent hover:bg-accent-soft/50"}`}>{item.id === null ? item.name : name(item)}</button>
               );
             })}
           </div>

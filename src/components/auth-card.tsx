@@ -16,7 +16,7 @@ export function AuthCard({
   return (
     <div>
       <div className="mb-8 lg:hidden">
-        <Brand />
+        <Brand tone="light" />
       </div>
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       {description ? <p className="mt-1.5 text-sm text-ink-soft">{description}</p> : null}

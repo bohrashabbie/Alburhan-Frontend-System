@@ -57,11 +57,10 @@ function Bar() {
   const backOffice = BACK_OFFICE.some((code) => canSee(code));
   const [menu, setMenu] = useState(false);
   return (
-    <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line bg-surface px-4 sm:px-6">
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-accent" />
+    <header className="sticky top-0 z-40 flex frame-dark h-16 items-center gap-3 border-b border-line px-4 sm:px-6">
       <span className="flex shrink-0 items-center gap-2.5 text-ink">
         <Brand large />
-        <span className="hidden rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold tracking-wide text-white uppercase sm:inline">POS</span>
+        <span className="hidden rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold tracking-wide text-on-accent uppercase sm:inline">POS</span>
       </span>
       <span className="flex-1" />
       {backOffice ? (

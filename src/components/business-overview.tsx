@@ -29,7 +29,7 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
 
 function Figure({ icon: Icon, label, hint, value, chip, bad }: { icon: LucideIcon; label: string; hint: string; value: string; chip: string; bad?: boolean }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-5 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-18px_rgb(22_26_38/0.3)]">
+    <div className="rounded-2xl border border-line bg-surface p-5 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-18px_rgb(23_19_13/0.3)]">
       <div className="flex items-center gap-3">
         <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${chip}`}><Icon aria-hidden className="size-5" strokeWidth={1.9} /></span>
         <span className="text-sm font-semibold text-ink-soft">{label}</span>
@@ -54,7 +54,7 @@ function Sellers({ rows, show, money }: { rows: BestSeller[]; show: "quantity" |
       {rows.map((row, index) => (
         <li key={row.product} className="relative flex items-center gap-3 overflow-hidden rounded-xl px-2 py-2.5">
           <span aria-hidden className="absolute inset-y-0 start-0 rounded-xl bg-accent-soft" style={{ width: `${(Number(show === "quantity" ? row.quantity : row.amount) / top) * 100}%` }} />
-          <span className="relative flex size-6 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-bold text-accent">{index + 1}</span>
+          <span className="relative flex size-6 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-bold text-link">{index + 1}</span>
           <Link href={`/inventory/items/${row.product}`} className="relative min-w-0 flex-1 hover:underline">
             <span className="block truncate font-medium">{row.name}</span>
             <span className="block truncate font-mono text-xs text-ink-soft">{row.sku}</span>
@@ -131,7 +131,7 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Figure icon={BarChart3} label={t("Total sale")} hint={t("What customers bought")} value={money(totals.sale)} chip="bg-accent-soft text-accent" />
+        <Figure icon={BarChart3} label={t("Total sale")} hint={t("What customers bought")} value={money(totals.sale)} chip="bg-accent-soft text-link" />
         <Figure icon={Undo2} label={t("Sale return")} hint={t("What customers gave back")} value={money(totals.sale_return)} chip="bg-surface-muted text-ink" />
         <Figure icon={ShoppingBag} label={t("Total purchase")} hint={t("What we bought from suppliers")} value={money(totals.purchase)} chip="bg-surface-muted text-ink" />
         <Figure icon={Trophy} label={t("Profit")} hint={t("Sales minus the cost of the goods")} value={money(totals.profit)} chip={profit < 0 ? "bg-danger-soft text-danger" : "bg-gold-soft text-gold-strong"} bad={profit < 0} />
@@ -153,8 +153,8 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
             centre={money(Math.abs(left))}
             format={(v) => money(v)}
             parts={[
-              { label: t("Purchase"), value: Number(data.month_mix.purchase), colour: "#161a26" },
-              { label: t("Expense"), value: Number(data.month_mix.expense), colour: "#8c1c22" },
+              { label: t("Purchase"), value: Number(data.month_mix.purchase), colour: "#17130d" },
+              { label: t("Expense"), value: Number(data.month_mix.expense), colour: "#d6a447" },
               { label: t(left < 0 ? "Short by" : "Left over"), value: Math.max(left, 0), colour: "#ad7f22" },
             ]}
           />

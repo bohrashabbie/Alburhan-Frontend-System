@@ -42,7 +42,7 @@ export default function ProductMovementPage() {
     ["fast", TrendingUp, t("Selling fast"), String(data.summary.selling), t("products sold in this time")],
     ["slow", Snail, t("Not selling"), String(data.summary.not_selling), `${money(data.summary.not_selling_value)} ${t("held in stock")}`],
   ] : [];
-  const tileTone: Record<Tab, string> = { reorder: "bg-accent text-white", fast: "bg-gold text-white", slow: "bg-panel text-white" };
+  const tileTone: Record<Tab, string> = { reorder: "bg-accent text-on-accent", fast: "bg-gold text-white", slow: "bg-panel text-white" };
   const fastRows = data ? (tab === "reorder" ? data.alerts : data.fast) : [];
 
   return (

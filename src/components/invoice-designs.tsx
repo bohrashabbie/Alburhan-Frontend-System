@@ -123,7 +123,7 @@ export function DesignPicker({ value, onChange }: { value: InvoiceDesign; onChan
             role="radio"
             aria-checked={active}
             onClick={() => onChange(design.id)}
-            className={`flex min-w-28 flex-col items-start rounded-lg px-3 py-1.5 text-start transition-colors ${active ? "bg-accent text-white" : "text-ink hover:bg-surface-muted"}`}
+            className={`flex min-w-28 flex-col items-start rounded-lg px-3 py-1.5 text-start transition-colors ${active ? "bg-accent text-on-accent" : "text-ink hover:bg-surface-muted"}`}
           >
             <span className="text-sm font-semibold">{design.label}</span>
             <span className={`text-[11px] ${active ? "text-white/80" : "text-ink-faint"}`}>{design.hint}</span>

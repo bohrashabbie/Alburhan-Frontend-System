@@ -263,7 +263,7 @@ function DocumentListInner<T extends { id: number; status: string }>({
                     type="button"
                     aria-current={item === page ? "page" : undefined}
                     onClick={() => setPage(item)}
-                    className={`h-10 min-w-10 rounded-xl px-2.5 text-sm font-semibold tabular-nums transition-colors ${item === page ? "bg-accent text-white shadow-[0_6px_14px_-6px_rgb(140_28_34/0.6)]" : "border border-line-strong bg-surface text-ink hover:bg-surface-muted"}`}
+                    className={`h-10 min-w-10 rounded-xl px-2.5 text-sm font-semibold tabular-nums transition-colors ${item === page ? "bg-accent text-on-accent shadow-[0_6px_14px_-6px_rgb(194_143_50/0.6)]" : "border border-line-strong bg-surface text-ink hover:bg-surface-muted"}`}
                   >
                     {item.toLocaleString()}
                   </button>

@@ -127,7 +127,7 @@ export function CustomerPicker({
           />
         </div>
         {canAdd && !disabled ? (
-          <button type="button" onClick={() => { setAdding(true); setOpen(false); }} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-accent-soft px-3 text-sm font-semibold text-accent transition-colors hover:bg-accent hover:text-white">
+          <button type="button" onClick={() => { setAdding(true); setOpen(false); }} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-accent-soft px-3 text-sm font-semibold text-link transition-colors hover:bg-accent hover:text-on-accent">
             <UserPlus aria-hidden className="size-4" />
             {t("New customer")}
           </button>
