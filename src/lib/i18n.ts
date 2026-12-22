@@ -6,6 +6,7 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "If the store has less than you send, it still goes and the store shows minus.": "إذا كان لدى المخزن أقل مما ترسله، يتم الإرسال ويظهر رصيد المخزن بالسالب.",
   "Available in the chosen store": "المتوفر في المخزن المختار",
   "Available in all stores": "المتوفر في جميع المخازن",
   "Close without saving? What you typed will be lost.": "إغلاق بدون حفظ؟ سيُفقد ما كتبته.",

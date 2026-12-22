@@ -124,7 +124,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold">{t("Lines")}</h3>
-              <p className="text-sm text-ink-soft">Only free stock (available minus reserved) can be sent.</p>
+              <p className="text-sm text-ink-soft">{t("If the store has less than you send, it still goes and the store shows minus.")}</p>
             </div>
             <span className="flex flex-wrap gap-2">
               {can("inventory.transfer.create") ? (
