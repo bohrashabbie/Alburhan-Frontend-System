@@ -8,6 +8,7 @@ import {
   House,
   Landmark,
   Languages,
+  KeyRound,
   Lightbulb,
   LogOut,
   PanelLeft,
@@ -85,6 +86,7 @@ export function AccountMenu() {
 
   const go: [string, string, LucideIcon, boolean][] = [
     ["/profile", t("My profile"), UserRound, true],
+    ["/profile#password", t("Change password"), KeyRound, true],
     ["/my-leave", t("My leave"), CalendarDays, true],
     ["/overview", t("Home"), House, true],
     ["/till", t("Full-screen till"), ShoppingCart, canSee("pos.sale.create")],

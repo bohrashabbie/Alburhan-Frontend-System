@@ -162,7 +162,7 @@ export default function ProfilePage() {
         </aside>
         <div className="flex min-w-0 flex-col gap-4">
           <Details />
-          <Password />
+          <div id="password" className="scroll-mt-20"><Password /></div>
           <Access />
         </div>
       </div>
