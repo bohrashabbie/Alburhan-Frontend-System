@@ -9,6 +9,7 @@ import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, totals, useSalesDefaults } from "@/components/sales-lines";
 import { LegacyDetails } from "@/components/previous-system";
 import { PrintLink } from "@/components/print-link";
+import { InvoiceReservation, ReserveField, useReserve } from "@/components/reserve-stock";
 import { Button, Drawer, ErrorBanner, Loading, Menu, MenuDivider, MenuItem, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -51,6 +52,7 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
   const [staffNote, setStaffNote] = useState(doc?.staff_note ?? "");
   const save = useAction();
   const remove = useAction();
+  const reserve = useReserve({ permission: "sales.invoice.freeze", held: doc?.frozen_warehouse, suggested: warehouse, show: !(amend && doc?.delivery_status === "delivered") });
   const decimals = decimalsOf(company.currency);
   const lineDecimals = decimalsOf(currency);
   const sums = totals(lines, lineDecimals);
@@ -63,7 +65,7 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
 
   const payload = () => ({
     company: company.id, branch: Number(branchId), customer: customerId, date, due_date: dueDate || null, warehouse: warehouse ? Number(warehouse) : null,
-    currency, reference, notes, staff_note: staffNote, ...terms, lines: toPayload(lines),
+    currency, reference, notes, staff_note: staffNote, ...terms, lines: toPayload(lines), ...reserve.payload,
   });
   const persist = async () => (doc ? api.patch<Invoice>(`/sales/invoices/${doc.id}`, payload()) : api.post<Invoice>("/sales/invoices", payload()));
   const saveDraft = () => save.run(async () => { if (amend && doc) await api.patch<Invoice>(`/sales/invoices/${doc.id}/amend`, payload()); else await persist(); onDone(); });
@@ -174,6 +176,7 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
             <div className="flex justify-between border-t border-line pt-1.5 text-base font-semibold"><dt>{t("Grand total")} · {currency}</dt><dd className={grand < 0n ? "text-danger" : ""}>{formatAmount(fromMinor(grand, lineDecimals), lineDecimals)}</dd></div>
           </dl>
         ) : null}
+        <ReserveField reserve={reserve} error={save.field("reserve_at")} />
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <TextAreaField label={t("Sale Note")} value={notes} onChange={(e) => setNotes(e.target.value)} />
           <TextAreaField label={t("Staff Note")} value={staffNote} onChange={(e) => setStaffNote(e.target.value)} />
@@ -226,6 +229,7 @@ function Viewer({ doc, onDone }: { doc: Invoice; onDone: () => void }) {
             {doc.staff_note ? <span>{t("Staff Note")}: <span className="text-ink">{doc.staff_note}</span></span> : null}
           </div>
         ) : null}
+        <InvoiceReservation doc={doc} onDone={onDone} />
         <StoresTaken lines={doc.lines} />
         <SalesLinesView
           lines={doc.lines}

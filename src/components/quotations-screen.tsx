@@ -9,6 +9,7 @@ import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
 import { LegacyDetails } from "@/components/previous-system";
 import { PrintLink } from "@/components/print-link";
+import { ReserveField, useReserve } from "@/components/reserve-stock";
 import { Badge, Button, Drawer, ErrorBanner, Menu, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, downloadFile, idOrNull, withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -55,11 +56,12 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   const [lines, setLines] = useState<LineDraft[]>(doc?.lines.length ? fromSalesLines(doc.lines) : [newLine(defaultTax)]);
   const save = useAction();
   const remove = useAction();
+  const reserve = useReserve({ permission: "sales.quotation.freeze", held: doc?.frozen_warehouse });
 
   const payload = () => ({
     company: company.id, branch: idOrNull(branchId), customer: customerId, date, valid_until: validUntil || null,
     currency, reference, notes, price_list: priceList?.id ?? null, lines: toPayload(lines),
-    is_proforma: doc ? doc.is_proforma : proforma,
+    is_proforma: doc ? doc.is_proforma : proforma, ...reserve.payload,
   });
   const persist = async () => (doc ? api.patch<Quotation>(`/sales/quotations/${doc.id}`, payload()) : api.post<Quotation>("/sales/quotations", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
@@ -147,13 +149,16 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
           <div className="sm:col-span-2"><TextAreaField label={t("Notes")} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
         <SalesLinesEditor lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
+        <ReserveField reserve={reserve} error={save.field("reserve_at")} />
       </form>
     </Drawer>
   );
 }
 
 /** A quotation books nothing, so it is corrected until it is invoiced or cancelled. */
-const editable = (doc: { status: string; frozen_warehouse?: number | null }) => ["draft", "sent", "accepted"].includes(doc.status) && !doc.frozen_warehouse;
+/** A quotation with reserved stock is changed only by someone who may reserve: its goods are reserved again as they now are. */
+const editable = (doc: { status: string; frozen_warehouse?: number | null }, can: (code: string) => boolean) =>
+  ["draft", "sent", "accepted"].includes(doc.status) && (!doc.frozen_warehouse || can("sales.quotation.freeze"));
 
 function Viewer({ doc, onDone, onEdit }: { doc: Quotation; onDone: () => void; onEdit?: () => void }) {
   const { can, locale, t } = useWorkspace();
@@ -238,7 +243,7 @@ function Viewer({ doc, onDone, onEdit }: { doc: Quotation; onDone: () => void; o
         </details>
         <ErrorBanner error={action.error} />
         <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-5">
-          {onEdit && editable(doc) && can("sales.quotation.update") ? (
+          {onEdit && editable(doc, can) && can("sales.quotation.update") ? (
             <Button variant="secondary" onClick={onEdit}>
               <Pencil aria-hidden className="size-4" />
               {t("Edit")}
@@ -313,14 +318,14 @@ function DummyScreen() {
             <MenuItem onClick={() => print(row)}><span className={MENU_ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem>
             <MenuItem onClick={() => print(row, true)}><span className={MENU_ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem>
             <MenuItem onClick={() => { setEditing(null); open(); }}><span className={MENU_ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
-            {row.source !== "old" && editable(row) && can("sales.quotation.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}><span className={MENU_ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
+            {row.source !== "old" && editable(row, can) && can("sales.quotation.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}><span className={MENU_ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
           </Menu>
         )}
         renderOpen={(open, done) => {
           const close = () => { setEditing(null); done(); };
           return open === "new" ? <Editor onDone={close} /> : open.source === "old" ? (
             <LegacyDetails doc={{ id: -open.id, kind: "dummy_sale", number: open.number, date: open.date, party: open.customer_name, phone: open.customer_phone ?? "", warehouse: open.branch_name, status: open.sale_status ?? "", payment_status: open.payment_status ?? "", total: open.total, paid: open.amount_paid ?? null, due: open.amount_due ?? null, details: open.details ?? {} }} onClose={close} />
-          ) : open.status === "draft" || (editing === open.id && editable(open)) ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} onEdit={() => setEditing(open.id)} />;
+          ) : open.status === "draft" || (editing === open.id && editable(open, can)) ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} onEdit={() => setEditing(open.id)} />;
         }}
       />
     </Proforma.Provider>
@@ -356,13 +361,13 @@ function QuotationList() {
       rowActions={(row, { open }) => (
         <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number || row.id}`} className="h-8 px-3 text-[13px]">
           <MenuItem onClick={() => { setEditing(null); open(); }}><span className={MENU_ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
-          {editable(row) && can("sales.quotation.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}><span className={MENU_ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
+          {editable(row, can) && can("sales.quotation.update") ? <MenuItem onClick={() => { setEditing(row.id); open(); }}><span className={MENU_ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
           <MenuItem onClick={() => window.open(`/print/quotation/${row.id}`, "_blank", "noopener")}><span className={MENU_ITEM}><Printer aria-hidden className="size-4" />{t("Print")}</span></MenuItem>
         </Menu>
       )}
       renderOpen={(open, done) => {
         const close = () => { setEditing(null); done(); };
-        return open === "new" ? <Editor onDone={close} /> : open.status === "draft" || (editing === open.id && editable(open)) ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} onEdit={() => setEditing(open.id)} />;
+        return open === "new" ? <Editor onDone={close} /> : open.status === "draft" || (editing === open.id && editable(open, can)) ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} onEdit={() => setEditing(open.id)} />;
       }}
     />
     </Proforma.Provider>

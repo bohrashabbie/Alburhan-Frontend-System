@@ -6,6 +6,9 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Reserve from": "الحجز من",
+  "Keeps these goods for this customer until they are delivered.": "تُحجز هذه البضاعة لهذا العميل حتى يتم تسليمها.",
+  "Stock is reserved for this invoice at": "المخزون محجوز لهذه الفاتورة في",
   "Keep the rest as a request": "إبقاء الباقي كطلب",
   "What is not sent now stays in the list as Requested, so the store sends it when the stock comes. Untick if it will not be sent.": "ما لا يُرسل الآن يبقى في القائمة بحالة «مطلوب» ليرسله المخزن عند توفر البضاعة. ألغِ التحديد إذا لن يُرسل.",
   "The rest of": "باقي",

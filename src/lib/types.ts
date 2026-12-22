@@ -694,6 +694,9 @@ export type Invoice = SalesHeader & {
   staff_note?: string;
   due_date: string | null;
   warehouse: number | null;
+  /** Where the invoice's undelivered goods are reserved, if they are. */
+  frozen_warehouse?: number | null;
+  frozen_warehouse_name?: string | null;
   amount_paid: string;
   amount_credited: string;
   amount_due: string;
