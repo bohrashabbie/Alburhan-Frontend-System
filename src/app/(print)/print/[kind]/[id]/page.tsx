@@ -198,13 +198,26 @@ function PrintOldDelivery() {
           </tbody>
         </table>
         {row.doc.notes ? <p className="mt-3 whitespace-pre-line">{row.doc.notes}</p> : null}
-        <div className="mt-12 flex items-end justify-between text-[12px]">
-          <p>PREPARED BY: {row.doc.prepared_by_name}</p>
-          <p>RECEIVED BY</p>
-        </div>
+        <Signatures preparedBy={row.doc.prepared_by_name} />
         <PrintFooter firm={firm.data} serif />
       </A4Sheet>
     </>
+  );
+}
+
+/** Where a delivery note is signed: well below the goods, with room for a signature and the
+ * company stamp above each line. Never split over two pages. */
+function Signatures({ preparedBy }: { preparedBy: string }) {
+  return (
+    <div className="flex break-inside-avoid items-start justify-between gap-16 pt-[22mm] text-[12px]">
+      {[`PREPARED BY: ${preparedBy}`, "RECEIVED BY:"].map((label) => (
+        <div key={label} className="w-[70mm]">
+          <p>{label}</p>
+          <div className="h-[28mm] border-b border-black" />
+          <p className="mt-1 text-center text-[11px]">Signature</p>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -324,10 +337,7 @@ function PrintLive() {
             </tbody>
           </table>
           {d.notes ? <p className="mt-3 whitespace-pre-line">{d.notes}</p> : null}
-          <div className="mt-12 flex items-end justify-between text-[12px]">
-            <p>PREPARED BY: {d.prepared_by_name ?? ""}</p>
-            <p>RECEIVED BY</p>
-          </div>
+          <Signatures preparedBy={d.prepared_by_name ?? ""} />
           <PrintFooter firm={firm.data} serif />
         </A4Sheet>
       </>
