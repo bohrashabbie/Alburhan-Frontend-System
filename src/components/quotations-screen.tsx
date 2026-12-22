@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
-import { DocumentList, Facts } from "@/components/document-list";
-import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
+import { DateAndTime, DocumentList, Facts } from "@/components/document-list";
+import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, missing, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
 import { LegacyDetails } from "@/components/previous-system";
 import { PrintLink } from "@/components/print-link";
 import { ReserveField, useReserve } from "@/components/reserve-stock";
@@ -63,17 +63,26 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
     currency, reference, notes, price_list: priceList?.id ?? null, lines: toPayload(lines),
     is_proforma: doc ? doc.is_proforma : proforma, ...reserve.payload,
   });
-  const persist = async () => (doc ? api.patch<Quotation>(`/sales/quotations/${doc.id}`, payload()) : api.post<Quotation>("/sales/quotations", payload()));
+  // Once previewed, the quotation is saved: saving again changes that one instead of adding another.
+  const [previewed, setPreviewed] = useState<Quotation | null>(null);
+  const saved = doc ?? previewed;
+  const persist = async () => {
+    const problem = missing(customerId, lines);
+    if (problem) throw problem;
+    return saved ? api.patch<Quotation>(`/sales/quotations/${saved.id}`, payload()) : api.post<Quotation>("/sales/quotations", payload());
+  };
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
-  // Preview: the quotation is saved as a draft and its sheet opens in a new tab to look over.
+  // Preview: the quotation is saved as a draft and its sheet opens in a new tab to look over;
+  // the form stays open here, so nothing seems lost if the tab is blocked or closed.
   // The tab is opened before saving, or the browser would block it as a pop-up.
   const preview = () => {
-    const tab = window.open("", "_blank");
+    const problem = missing(customerId, lines);
+    const tab = problem ? null : window.open("", "_blank");
     return save.run(async () => {
       try {
-        const saved = await persist();
-        if (tab) tab.location.href = `/print/quotation/${saved.id}?preview=1`;
-        onDone();
+        const quotation = await persist();
+        setPreviewed(quotation);
+        if (tab) tab.location.href = `/print/quotation/${quotation.id}?preview=1`;
       } catch (error) {
         tab?.close();
         throw error;
@@ -82,8 +91,9 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   };
   const saveAndSend = () =>
     save.run(async () => {
-      const saved = await persist();
-      await api.post(`/sales/quotations/${saved.id}/send`);
+      const quotation = await persist();
+      setPreviewed(quotation);
+      await api.post(`/sales/quotations/${quotation.id}/send`);
       onDone();
     });
   const destroy = () =>
@@ -122,6 +132,12 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
     >
       <form id={formId} onSubmit={onSubmit(saveDraft)} className="profile-section flex flex-col gap-5 pb-6">
         <ErrorBanner error={save.error ?? remove.error} />
+        {previewed ? (
+          <p className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-success-soft px-4 py-3 text-sm text-ink">
+            <span><strong>{t("Saved.")}</strong> {t("You can go on changing it here, or find it in the quotation list.")}</span>
+            <a href={`/print/quotation/${previewed.id}?preview=1`} target="_blank" rel="noopener" className="font-semibold text-link hover:underline">{t("Open preview")}</a>
+          </p>
+        ) : null}
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             {doc && !customer ? (
@@ -148,15 +164,15 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
           <TextField label={t("Price list")} value={priceList ? name(priceList) : "—"} disabled hint="From the customer, or the company default." />
           <div className="sm:col-span-2"><TextAreaField label={t("Notes")} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
-        <SalesLinesEditor lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
+        <SalesLinesEditor lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} warehouse={reserve.payload.reserve_at} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
         <ReserveField reserve={reserve} error={save.field("reserve_at")} />
       </form>
     </Drawer>
   );
 }
 
-/** A quotation books nothing, so it is corrected until it is invoiced or cancelled. */
-/** A quotation with reserved stock is changed only by someone who may reserve: its goods are reserved again as they now are. */
+/** A quotation books nothing, so it is corrected until it is invoiced or cancelled.
+ * A quotation with reserved stock is changed only by someone who may reserve: its goods are reserved again as they now are. */
 const editable = (doc: { status: string; frozen_warehouse?: number | null }, can: (code: string) => boolean) =>
   ["draft", "sent", "accepted"].includes(doc.status) && (!doc.frozen_warehouse || can("sales.quotation.freeze"));
 
@@ -338,7 +354,7 @@ export function QuotationsScreen({ proforma = false }: { proforma?: boolean }) {
 
 function QuotationList() {
   const proforma = false;
-  const { can, locale, t } = useWorkspace();
+  const { can, t } = useWorkspace();
   const [editing, setEditing] = useState<number | null>(null);
   return (
     <Proforma.Provider value={proforma}>
@@ -351,7 +367,7 @@ function QuotationList() {
       newLabel={proforma ? "New dummy invoice" : "New quotation"}
       statuses={[["draft", "Draft"], ["sent", "Sent"], ["accepted", "Accepted"], ["invoiced", "Invoiced"], ["cancelled", "Cancelled"]]}
       columns={[
-        { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
+        { label: "Date", render: (row) => <DateAndTime date={row.date} at={row.created_at} /> },
         { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
         { label: "Customer", render: (row) => <span className="font-medium">{row.customer_name}</span> },
         { label: "Branch", render: (row) => row.branch_name },

@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { withQuery } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
+import { StockBadge } from "@/lib/stock";
 import type { Page, Product } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -15,7 +16,10 @@ export function ProductPicker({
   value,
   onChange,
   error,
+  warehouse,
 }: {
+  /** The store the goods leave from: the list shows what that store has. Without it, all stores. */
+  warehouse?: number | string | null;
   label: string;
   value: Product | null;
   onChange: (product: Product | null) => void;
@@ -119,6 +123,9 @@ export function ProductPicker({
           role="listbox"
           className={`absolute start-0 z-30 max-h-80 w-full min-w-[22rem] overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-lg ${upwards ? "bottom-full mb-1" : "top-full mt-1"}`}
         >
+          {items.length ? (
+            <li className="px-2 pt-0.5 pb-1.5 text-xs font-medium text-ink-soft">{t(warehouse ? "Available in the chosen store" : "Available in all stores")}</li>
+          ) : null}
           {!results.data ? (
             <li className="px-3 py-2 text-sm text-ink-soft">{t("Loading…")}</li>
           ) : items.length === 0 ? (
@@ -133,11 +140,14 @@ export function ProductPicker({
                   onMouseEnter={() => setActive(index)}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => pick(product)}
-                  className={`block w-full rounded-lg px-3 py-2 text-start text-sm ${index === active ? "bg-surface-muted" : "hover:bg-surface-muted"}`}
+                  className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-start text-sm ${index === active ? "bg-surface-muted" : "hover:bg-surface-muted"}`}
                 >
-                  <span className="font-mono text-xs text-ink-soft">{product.sku}</span>{" "}
-                  <span className="font-medium">{name(product)}</span>
-                  <span className="block text-xs text-ink-soft">{product.category_name}</span>
+                  <StockBadge product={product.id} warehouse={warehouse} />
+                  <span className="min-w-0">
+                    <span className="font-mono text-xs text-ink-soft">{product.sku}</span>{" "}
+                    <span className="font-medium">{name(product)}</span>
+                    <span className="block text-xs text-ink-soft">{product.category_name}</span>
+                  </span>
                 </button>
               </li>
             ))

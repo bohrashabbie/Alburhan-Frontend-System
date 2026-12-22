@@ -6,6 +6,18 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Available in the chosen store": "المتوفر في المخزن المختار",
+  "Available in all stores": "المتوفر في جميع المخازن",
+  "Close without saving? What you typed will be lost.": "إغلاق بدون حفظ؟ سيُفقد ما كتبته.",
+  "Please fill this in.": "يرجى تعبئة هذا الحقل.",
+  "Reserved stock": "المخزون المحجوز",
+  "Reserved by": "حجزه",
+  "Choose the customer from the list, or press New customer.": "اختر العميل من القائمة، أو اضغط عميل جديد.",
+  "Choose at least one product from the list.": "اختر منتجاً واحداً على الأقل من القائمة.",
+  "This is not saved yet. Complete these first:": "لم يتم الحفظ بعد. أكمل ما يلي أولاً:",
+  "You can go on changing it here, or find it in the quotation list.": "يمكنك متابعة التعديل هنا، أو تجده في قائمة عروض الأسعار.",
+  "Open preview": "فتح المعاينة",
+  "Check the highlighted fields.": "تحقق من الحقول المحددة.",
   "Reserve from": "الحجز من",
   "Keeps these goods for this customer until they are delivered.": "تُحجز هذه البضاعة لهذا العميل حتى يتم تسليمها.",
   "Stock is reserved for this invoice at": "المخزون محجوز لهذه الفاتورة في",

@@ -7,12 +7,14 @@ import { CustomerPicker } from "@/components/customer-picker";
 import { Facts } from "@/components/document-list";
 import { ManualProduct } from "@/components/manual-product";
 import { ProductPicker } from "@/components/product-picker";
+import { missing } from "@/components/sales-lines";
 import { Button, Drawer, ErrorBanner, IconButton, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction } from "@/lib/hooks";
 import { LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
 import { today } from "@/lib/sales";
+import { StockHint } from "@/lib/stock";
 import type { Customer, Product } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -60,7 +62,10 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
   const warehouseValue = warehouse || (mine ? String(mine.id) : warehouses[0] ? String(warehouses[0].id) : "");
   const setRow = (index: number, patch: Partial<Row>) => setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
-  const persist = () => {
+  const problem = () => missing(customerId, returned ? [{ productId: 1 }] : rows);
+  const persist = async () => {
+    const stop = problem();
+    if (stop) throw stop;
     const payload = {
       company: company.id, branch: idOrNull(branchId), warehouse: idOrNull(warehouseValue), customer: customerId, date, reference,
       attention_to: attention, project, address, notes,
@@ -71,7 +76,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
   const saveOnly = () => save.run(async () => { await persist(); onDone(); });
   // The tab is opened before saving, or the browser would block it as a pop-up.
   const saveAndPrint = () => {
-    const tab = window.open("", "_blank");
+    const tab = problem() ? null : window.open("", "_blank");
     return save.run(async () => {
       try {
         const saved = await persist();
@@ -133,7 +138,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
             <p className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning">{t("Goods of this note were returned; its products can't be changed.")}</p>
           ) : (
             <div className="flex items-end gap-2">
-              <div className="min-w-0 flex-1"><ProductPicker label={t("Add a product: search by name or code and pick it from the list")} value={null} onChange={addProduct} /></div>
+              <div className="min-w-0 flex-1"><ProductPicker label={t("Add a product: search by name or code and pick it from the list")} warehouse={warehouseValue} value={null} onChange={addProduct} /></div>
               {/* A product bought outside that is not in the product list yet. */}
               {can("inventory.transfer.create") ? (
                 <Button variant="secondary" disabled={!warehouseValue} onClick={() => setAddingProduct(true)}><PackagePlus aria-hidden className="size-4" />{t("Product not in the catalogue")}</Button>
@@ -159,7 +164,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
                   {rows.map((row, index) => (
                     <tr key={index} className="align-middle">
                       <td className="px-3 py-2 text-ink-soft tabular-nums">{index + 1}</td>
-                      <td className="px-3 py-2 font-medium break-words">{row.label}</td>
+                      <td className="px-3 py-2 font-medium break-words">{row.label}<StockHint product={row.productId} warehouse={warehouseValue} wanted={doc ? undefined : row.quantity} /></td>
                       <td className="px-1.5 py-2"><input aria-label={`${t("Product description")} ${index + 1}`} value={row.description} onChange={(e) => setRow(index, { description: e.target.value })} placeholder={t("Description (optional)")} className={LINE_INPUT} /></td>
                       <td className="px-1.5 py-2"><input aria-label={`${t("Quantity")} ${index + 1}`} inputMode="decimal" value={row.quantity} onChange={(e) => setRow(index, { quantity: e.target.value })} className={`${LINE_INPUT} text-end tabular-nums`} /></td>
                       <td className="px-1 py-2 text-center"><IconButton label={t("Remove line")} onClick={() => setRows(rows.filter((_, i) => i !== index))}><Trash2 aria-hidden className="size-4" /></IconButton></td>

@@ -14,6 +14,7 @@ import { LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
 import { ProjectPicker } from "@/lib/projects";
 import { PurchaseStatus } from "@/lib/purchasing";
 import { today } from "@/lib/sales";
+import { StockHint } from "@/lib/stock";
 import type { BOQProgress, MaterialIssue, Product, Project } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -74,7 +75,7 @@ function Editor({ doc, presetProject, onDone }: { doc?: MaterialIssue; presetPro
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-base font-bold">{t("Materials")}</h3>
-            <div className="w-72"><ProductPicker label="" value={extra} onChange={addExtra} /></div>
+            <div className="w-72"><ProductPicker label="" warehouse={warehouseValue} value={extra} onChange={addExtra} /></div>
           </div>
           {shown.length === 0 ? (
             <p className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-sm text-ink-soft">{project ? t("Nothing left on the BOQ to issue; search a product above to add one.") : t("Choose a project to list its BOQ stock items.")}</p>
@@ -86,7 +87,7 @@ function Editor({ doc, presetProject, onDone }: { doc?: MaterialIssue; presetPro
                 <tbody className="divide-y divide-line">
                   {shown.map((row, index) => (
                     <tr key={`${row.boq_line ?? "x"}-${row.product}-${index}`}>
-                      <td className="px-3 py-2.5"><span className="font-medium">{row.label}</span>{row.boq_line === null ? <span className="ms-2 text-xs text-ink-soft">{t("not on BOQ")}</span> : null}</td>
+                      <td className="px-3 py-2.5"><span className="font-medium">{row.label}</span>{row.boq_line === null ? <span className="ms-2 text-xs text-ink-soft">{t("not on BOQ")}</span> : null}<StockHint product={row.product} warehouse={warehouseValue} wanted={row.quantity} /></td>
                       <td className="px-3 py-2.5 text-end text-ink-soft tabular-nums">{row.remaining ?? "—"} {row.uom}</td>
                       <td className="px-2 py-2"><input aria-label={`${t("Issue now")} ${row.label}`} inputMode="decimal" value={row.quantity} onChange={(e) => update(index, e.target.value)} className={`${LINE_INPUT} text-end tabular-nums`} /></td>
                       <td className="px-1 py-2 text-center"><IconButton label={t("Remove line")} onClick={() => setRows(shown.filter((_, i) => i !== index))}><Trash2 aria-hidden className="size-4" /></IconButton></td>

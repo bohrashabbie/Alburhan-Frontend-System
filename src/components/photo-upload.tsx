@@ -3,7 +3,7 @@
 import { Camera, ImageUp, RefreshCw, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Button, ErrorBanner } from "@/components/ui";
+import { Button, ErrorBanner, useClickOutside } from "@/components/ui";
 import { api, upload } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useWorkspace } from "@/lib/workspace";
@@ -47,6 +47,7 @@ function CameraDialog({ onCapture, onClose }: { onCapture: (file: File) => void;
   const { t } = useWorkspace();
   const video = useRef<HTMLVideoElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const dismiss = useClickOutside(onClose);
   const stream = useRef<MediaStream | null>(null);
   const [facing, setFacing] = useState<"environment" | "user">("environment");
   const [error, setError] = useState("");
@@ -106,6 +107,7 @@ function CameraDialog({ onCapture, onClose }: { onCapture: (file: File) => void;
   return (
     <dialog
       ref={dialog}
+      {...dismiss}
       onClose={onClose}
       onCancel={(event) => {
         event.preventDefault();

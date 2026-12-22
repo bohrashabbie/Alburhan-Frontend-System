@@ -14,17 +14,18 @@ import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
 import { SalesStatus, today } from "@/lib/sales";
+import { StockHint } from "@/lib/stock";
 import type { DeliveryNote, Invoice } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
-type Row = { invoice_line: number; sku: string; name: string; uom: string; ordered: string; before: string; quantity: string };
+type Row = { product?: number; invoice_line: number; sku: string; name: string; uom: string; ordered: string; before: string; quantity: string };
 
 function rowsFromInvoice(invoice: Invoice): Row[] {
   return invoice.lines
     .filter((line) => line.product_type === "stock")
     .map((line) => {
       const remaining = Number(line.quantity) - Number(line.delivered_quantity ?? 0);
-      return { invoice_line: line.id!, sku: line.sku ?? "", name: line.product_name ?? "", uom: line.uom ?? "", ordered: line.quantity, before: line.delivered_quantity ?? "0", quantity: remaining > 0 ? qty(String(remaining)) : "0" };
+      return { product: line.product ?? undefined, invoice_line: line.id!, sku: line.sku ?? "", name: line.product_name ?? "", uom: line.uom ?? "", ordered: line.quantity, before: line.delivered_quantity ?? "0", quantity: remaining > 0 ? qty(String(remaining)) : "0" };
     });
 }
 
@@ -39,7 +40,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: DeliveryNote; presetInvo
   const [driver, setDriver] = useState(doc?.driver ?? "");
   const [notes, setNotes] = useState(doc?.notes ?? "");
   const [rows, setRows] = useState<Row[]>(
-    doc ? doc.lines.map((line) => ({ invoice_line: line.invoice_line, sku: line.sku ?? "", name: line.product_name ?? "", uom: line.uom ?? "", ordered: line.ordered_quantity ?? "0", before: line.delivered_before ?? "0", quantity: qty(line.quantity) }))
+    doc ? doc.lines.map((line) => ({ product: line.product, invoice_line: line.invoice_line, sku: line.sku ?? "", name: line.product_name ?? "", uom: line.uom ?? "", ordered: line.ordered_quantity ?? "0", before: line.delivered_before ?? "0", quantity: qty(line.quantity) }))
       : presetInvoice ? rowsFromInvoice(presetInvoice) : [],
   );
   const save = useAction();
@@ -112,7 +113,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: DeliveryNote; presetInvo
                 <tbody className="divide-y divide-line">
                   {rows.map((row, index) => (
                     <tr key={row.invoice_line}>
-                      <td className="px-3 py-2.5"><span className="font-mono text-xs text-ink-soft">{row.sku}</span> <span className="font-medium">{row.name}</span></td>
+                      <td className="px-3 py-2.5"><span className="font-mono text-xs text-ink-soft">{row.sku}</span> <span className="font-medium">{row.name}</span><StockHint product={row.product} warehouse={warehouseValue} wanted={row.quantity} /></td>
                       <td className="px-3 py-2.5 text-end tabular-nums">{qty(row.ordered)} {row.uom}</td>
                       <td className="px-3 py-2.5 text-end text-ink-soft tabular-nums">{qty(row.before)}</td>
                       <td className="px-2 py-2">

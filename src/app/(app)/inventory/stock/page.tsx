@@ -12,7 +12,8 @@ import type { StockLevels } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 export default function StockLevelsPage() {
-  const { company, name, t } = useWorkspace();
+  const { can, company, name, t } = useWorkspace();
+  const seesReserved = can("inventory.reservation.view");
   const warehouses = useWarehouses();
   const [warehouse, setWarehouse] = useState("");
   const [search, setSearch] = useState("");
@@ -32,7 +33,7 @@ export default function StockLevelsPage() {
     <>
       <PageHeader
         title={t("Stock levels")}
-        description={`What ${name(company)} holds in each warehouse right now, by status. Free = available − reserved.`}
+        description={`What ${name(company)} holds in each warehouse right now, by status.${seesReserved ? " Free = available − reserved." : ""}`}
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <SearchField label={t("Search")} placeholder={t("Search…")} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -65,10 +66,12 @@ export default function StockLevelsPage() {
               <p className="text-sm text-ink-soft">{t("Lines with free stock")}</p>
               <p className="text-xl font-semibold tabular-nums">{totalFree}</p>
             </Card>
+            {seesReserved ? (
             <Card>
               <p className="text-sm text-ink-soft">{t("Over-reserved lines")}</p>
               <p className={`text-xl font-semibold tabular-nums ${problems ? "text-danger" : ""}`}>{problems}</p>
             </Card>
+            ) : null}
           </div>
           <div className="list-scroll rounded-xl border border-line bg-surface">
             <table className="w-full min-w-[64rem] text-sm">
@@ -77,7 +80,7 @@ export default function StockLevelsPage() {
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("Product")}</th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium">{t("Warehouse")}</th>
                   <th scope="col" className={`${cell} font-medium`}>{t("Available")}</th>
-                  <th scope="col" className={`${cell} font-medium`}>{t("Reserved")}</th>
+                  {seesReserved ? <th scope="col" className={`${cell} font-medium`}>{t("Reserved")}</th> : null}
                   <th scope="col" className={`${cell} font-medium`}>{t("Free")}</th>
                   <th scope="col" className={`${cell} font-medium`}>{t("In transit")}</th>
                   <th scope="col" className={`${cell} font-medium`}>{t("Damaged")}</th>
@@ -97,7 +100,7 @@ export default function StockLevelsPage() {
                       </td>
                       <td className="px-3 py-2.5">{row.warehouse_name}</td>
                       <td className={cell}>{num(row.available)}</td>
-                      <td className={cell}>{num(row.reserved)}</td>
+                      {seesReserved ? <td className={cell}>{num(row.reserved ?? "0")}</td> : null}
                       <td className={`${cell} font-semibold ${free < 0n ? "text-danger" : free === 0n ? "text-ink-soft" : ""}`}>{qty(row.free)}</td>
                       <td className={cell}>{num(row.in_transit)}</td>
                       <td className={`${cell} ${toMinor(row.damaged, 4) > 0n ? "text-warning" : ""}`}>{num(row.damaged)}</td>
@@ -110,7 +113,7 @@ export default function StockLevelsPage() {
               </tbody>
               <tfoot className="border-t border-line bg-surface-muted/40 font-semibold tabular-nums">
                 <tr>
-                  <td className="px-4 py-3" colSpan={9}>{t("Total")}</td>
+                  <td className="px-4 py-3" colSpan={seesReserved ? 9 : 8}>{t("Total")}</td>
                   <td className={cell}>{formatAmount(totalValue, decimals)}</td>
                 </tr>
               </tfoot>

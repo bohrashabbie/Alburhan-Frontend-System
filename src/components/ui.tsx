@@ -5,7 +5,9 @@ import Link from "next/link";
 import {
   type ButtonHTMLAttributes,
   type ComponentProps,
+  type FormEvent,
   type InputHTMLAttributes,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
@@ -15,7 +17,7 @@ import {
   useState,
 } from "react";
 
-import { ApiError } from "@/lib/api";
+import { ApiError, FILL_IN } from "@/lib/api";
 import { useT } from "@/lib/locale";
 
 const BUTTON_BASE =
@@ -361,6 +363,9 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   );
 }
 
+/** "due_date" → "Due date" */
+const fieldLabel = (field: string) => (field.charAt(0).toUpperCase() + field.slice(1)).replaceAll("_", " ");
+
 export function ErrorBanner({
   error,
   hideFields = false,
@@ -368,22 +373,62 @@ export function ErrorBanner({
   error: unknown;
   hideFields?: boolean;
 }) {
+  const t = useT();
+  const box = useRef<HTMLDivElement>(null);
+  // The button pressed is often at the bottom of a long form and this message at its top:
+  // bring it into view, or the button seems to do nothing.
+  useEffect(() => {
+    if (error) box.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [error]);
   if (!error) return null;
   const apiError = error instanceof ApiError ? error : null;
   const message = apiError?.message ?? "Something went wrong. Try again.";
   const details = apiError && !hideFields ? Object.entries(apiError.fields) : [];
   return (
-    <div role="alert" className="rounded-lg bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
-      <p className="font-medium">{message}</p>
+    <div ref={box} role="alert" className="rounded-lg bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+      <p className="font-medium">{t(message)}</p>
       {details.length > 0 ? (
         <ul className="mt-1 list-inside list-disc">
           {details.map(([field, text]) => (
-            <li key={field}>{text}</li>
+            <li key={field}>{text === FILL_IN ? `${t(fieldLabel(field))}: ${t(text)}` : t(String(text))}</li>
           ))}
         </ul>
       ) : null}
     </div>
   );
+}
+
+/**
+ * Closes a pop-up when the person clicks anywhere outside it. If they have typed something in a
+ * form there, they are asked first, so a stray click never throws a half-written document away.
+ * Spread the result on the <dialog>.
+ */
+export function useClickOutside(close: () => void) {
+  const t = useT();
+  const pressed = useRef(false);
+  const touched = useRef(false);
+  const outside = (event: ReactMouseEvent<HTMLDialogElement>) => {
+    const box = event.currentTarget;
+    if (event.target !== box) return false; // on something in it, or in a pop-up over it
+    const { left, right, top, bottom } = box.getBoundingClientRect();
+    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+  };
+  return {
+    // Pressed and let go outside: selecting text that ends outside must not close it.
+    onMouseDown: (event: ReactMouseEvent<HTMLDialogElement>) => { pressed.current = outside(event); },
+    onInput: (event: FormEvent<HTMLDialogElement>) => {
+      if ((event.target as HTMLElement).closest("form")) touched.current = true;
+    },
+    onClick: (event: ReactMouseEvent<HTMLDialogElement>) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("form") && target.closest("[role=option]")) touched.current = true;
+      if (!pressed.current || !outside(event)) return;
+      pressed.current = false;
+      if (touched.current && !window.confirm(t("Close without saving? What you typed will be lost."))) return;
+      touched.current = false;
+      close();
+    },
+  };
 }
 
 export function Modal({
@@ -402,6 +447,7 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useT();
+  const dismiss = useClickOutside(onClose);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -418,6 +464,7 @@ export function Modal({
     <dialog
       ref={ref}
       aria-label={title}
+      {...dismiss}
       onClose={onClose}
       className={`m-auto w-[calc(100vw-2rem)] overflow-x-hidden ${wide ? "max-w-3xl" : "max-w-lg"} rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl`}
     >
@@ -463,6 +510,7 @@ export function Drawer({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useT();
+  const dismiss = useClickOutside(onClose);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -478,6 +526,7 @@ export function Drawer({
   return (
     <dialog
       ref={ref}
+      {...dismiss}
       onClose={onClose}
       tabIndex={-1}
       className={`slide-panel my-0 me-0 ms-auto h-dvh focus:outline-none max-h-dvh w-full border-s border-line bg-surface p-0 text-ink shadow-2xl ${
@@ -581,6 +630,7 @@ export function SlidePanel({
     setClosing(true);
     window.setTimeout(onClose, 220);
   };
+  const dismiss = useClickOutside(close);
 
   return (
     <dialog
@@ -588,6 +638,7 @@ export function SlidePanel({
       aria-label={title}
       tabIndex={-1}
       data-closing={closing ? "" : undefined}
+      {...dismiss}
       onClose={onClose}
       onCancel={(event) => {
         event.preventDefault();

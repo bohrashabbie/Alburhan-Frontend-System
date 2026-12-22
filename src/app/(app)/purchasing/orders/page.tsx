@@ -87,7 +87,7 @@ function Editor({ doc, onDone }: { doc?: PurchaseOrder; onDone: () => void }) {
           <TextField label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} hint="Supplier quotation / proforma" />
           <div className="sm:col-span-2"><TextAreaField label={t("Notes")} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
-        <SalesLinesEditor lines={lines} onChange={setLines} currency={currency} priceListId={null} defaultTax="0" priceLabel="Unit cost" error={save.field("lines")} />
+        <SalesLinesEditor buying lines={lines} onChange={setLines} currency={currency} priceListId={null} defaultTax="0" priceLabel="Unit cost" error={save.field("lines")} />
       </form>
     </Drawer>
   );

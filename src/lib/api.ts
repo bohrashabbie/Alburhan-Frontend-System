@@ -19,6 +19,12 @@ function headers() {
   };
 }
 
+/** What an empty required box says, in place of the server's "This field may not be null." */
+export const FILL_IN = "Please fill this in.";
+const EMPTY_FIELD = /^(This field (may not be (null|blank)|is required)|This list may not be empty)\.?$/;
+const readable = (fields: Record<string, string> | undefined) =>
+  Object.fromEntries(Object.entries(fields ?? {}).map(([field, text]) => [field, EMPTY_FIELD.test(String(text)) ? FILL_IN : text]));
+
 async function send<T>(url: string, method: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
@@ -39,7 +45,7 @@ async function send<T>(url: string, method: string, body?: unknown): Promise<T> 
       response.status,
       data?.code ?? "unknown_error",
       data?.message ?? "Something went wrong. Try again.",
-      data?.fields ?? {},
+      readable(data?.fields),
     );
   }
   return data as T;

@@ -45,7 +45,7 @@ export const MENU: MenuGroup[] = [
       { href: "/inventory/moves", label: "Stock movements", permission: "inventory.stock.view" },
       { href: "/inventory/adjustments", label: "Adjustment list", permission: "inventory.adjustment.view" },
       { href: "/inventory/counts", label: "Stock count", permission: "inventory.count.view" },
-      { href: "/inventory/reservations", label: "Frozen stock", permission: "inventory.reservation.view" },
+      { href: "/inventory/reservations", label: "Reserved stock", permission: "inventory.reservation.view" },
       { href: "/inventory/reorder-rules", label: "Reorder rules", permission: "inventory.reorder_rule.view" },
     ],
   },

@@ -566,6 +566,9 @@ export type Reservation = Audited & {
   quantity: string;
   status: "active" | "released" | "fulfilled";
   reference: string;
+  /** The customer of the invoice or quotation it is held for. */
+  customer_name?: string;
+  reserved_by?: string;
 };
 
 export type ReorderRule = Audited & {
@@ -708,6 +711,7 @@ export type Invoice = SalesHeader & {
 };
 
 export type DeliveryLine = {
+  product?: number;
   id?: number;
   invoice_line: number;
   sku?: string;

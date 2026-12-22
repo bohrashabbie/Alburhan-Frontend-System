@@ -22,7 +22,8 @@ type Item = {
 /** One item across every location: what's there, what's held, what's coming, and what moved. */
 export default function ItemPage() {
   const { id } = useParams<{ id: string }>();
-  const { company, locale, name, t } = useWorkspace();
+  const { can, company, locale, name, t } = useWorkspace();
+  const seesReserved = can("inventory.reservation.view");
   const item = useResource<Item>(`/inventory/items/${id}?company=${company.id}`);
   if (item.error) return <ErrorBanner error={item.error} />;
   if (!item.data) return <Loading />;
@@ -63,12 +64,12 @@ export default function ItemPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
           [t("On hand"), d.totals.on_hand, ""],
-          [t("Reserved"), d.totals.reserved, "Held for projects and orders"],
+          ...(seesReserved ? [[t("Reserved"), d.totals.reserved, "Held for projects and orders"]] : []),
           [t("Free to sell"), d.totals.free, ""],
           [t("On order"), d.totals.on_order, "Open purchase orders"],
           [t("In transit"), d.totals.in_transit, "Transfers on the way"],
-        ].map(([label, value, hint], index) => (
-          <div key={label} className={`rounded-xl border border-line p-4 ${index === 2 ? "bg-surface-muted/50" : "bg-surface"}`}>
+        ].map(([label, value, hint]) => (
+          <div key={label} className={`rounded-xl border border-line p-4 ${label === t("Free to sell") ? "bg-surface-muted/50" : "bg-surface"}`}>
             <p className="text-xs text-ink-soft">{label}</p>
             <p className="mt-1 text-2xl font-bold tabular-nums">{qty(value)} <span className="text-sm font-medium text-ink-soft">{d.uom}</span></p>
             {hint ? <p className="mt-0.5 text-xs text-ink-faint">{t(hint)}</p> : null}
@@ -83,7 +84,7 @@ export default function ItemPage() {
               <tr className="border-b border-line">
                 <th className="px-2 py-2 text-start font-medium">{t("Location")}</th>
                 <th className="px-2 py-2 text-end font-medium">{t("On hand")}</th>
-                <th className="px-2 py-2 text-end font-medium">{t("Reserved")}</th>
+                {seesReserved ? <th className="px-2 py-2 text-end font-medium">{t("Reserved")}</th> : null}
                 <th className="px-2 py-2 text-end font-medium">{t("Free")}</th>
                 <th className="px-2 py-2 text-end font-medium">{t("On order")}</th>
                 <th className="px-2 py-2 text-end font-medium">{t("In transit")}</th>
@@ -94,7 +95,7 @@ export default function ItemPage() {
                 <tr key={row.warehouse}>
                   <td className="px-2 py-2.5"><span className="block font-medium">{row.name}</span><span className="block text-xs text-ink-soft">{row.branch ?? t("Company")}</span></td>
                   <td className="px-2 py-2.5 text-end">{n(row.on_hand)}</td>
-                  <td className="px-2 py-2.5 text-end">{Number(row.reserved) ? <span className="text-warning">{qty(row.reserved)}</span> : n(row.reserved)}</td>
+                  {seesReserved ? <td className="px-2 py-2.5 text-end">{Number(row.reserved) ? <span className="text-warning">{qty(row.reserved)}</span> : n(row.reserved)}</td> : null}
                   <td className="px-2 py-2.5 text-end font-semibold">{n(row.free)}</td>
                   <td className="px-2 py-2.5 text-end">{n(row.on_order)}</td>
                   <td className="px-2 py-2.5 text-end">{n(row.in_transit)}</td>

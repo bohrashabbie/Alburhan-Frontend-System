@@ -14,6 +14,7 @@ import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
 import { decimalsOf, formatAmount, toMinor } from "@/lib/money";
 import { NEXT_STATUS, PROJECT_STATUSES, ProjectStatusBadge } from "@/lib/projects";
+import { StockHint } from "@/lib/stock";
 import type { BOQLine, BOQProgress, Customer, Invoice, Page, Product, Project, ProjectStatus, Quotation, User } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -162,6 +163,7 @@ function Editor({ doc, onDone }: { doc?: Project; onDone: () => void }) {
                       ) : (
                         <ProductPicker label="" value={line.product} onChange={(product) => setLine(index, { product, productId: product?.id ?? null, label: product ? `${product.sku} · ${product.name}` : "" })} />
                       )}
+                      <StockHint product={line.productId} wanted={line.quantity} />
                       <input aria-label={`${t("Description")} ${index + 1}`} placeholder={t("Description (optional)")} value={line.description} onChange={(e) => setLine(index, { description: e.target.value })} disabled={locked} className="mt-1.5 h-8 w-full rounded-lg border border-transparent bg-transparent px-2.5 text-xs text-ink-soft placeholder:text-ink-faint hover:border-line focus:border-line-strong focus:bg-surface" />
                     </td>
                     <td className="px-1.5 py-2"><input aria-label={`${t("Quantity")} ${index + 1}`} inputMode="decimal" value={line.quantity} onChange={(e) => setLine(index, { quantity: e.target.value })} disabled={locked} className={`${LINE_INPUT} text-end tabular-nums`} /></td>

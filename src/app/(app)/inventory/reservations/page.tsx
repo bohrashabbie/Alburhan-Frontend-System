@@ -40,7 +40,7 @@ export default function ReservationsPage() {
 
   return (
     <ResourcePage<Reservation>
-      title="Reservations"
+      title="Reserved stock"
       description={`Stock held for a project or order in ${name(company)}. Reserved quantities can't be transferred or sold elsewhere.`}
       endpoint="/inventory/reservations"
       permission="inventory.reservation"
@@ -51,7 +51,9 @@ export default function ReservationsPage() {
         { label: "Product", render: (row) => <span><span className="block font-medium">{row.product_name}</span><span className="block font-mono text-xs text-ink-soft">{row.sku}</span></span> },
         { label: "Warehouse", render: (row) => row.warehouse_name },
         { label: "Quantity", render: (row) => <span className="tabular-nums">{qty(row.quantity)} {row.uom}</span> },
+        { label: "Customer", render: (row) => row.customer_name || "—" },
         { label: "Reference", render: (row) => row.reference || "—" },
+        { label: "Reserved by", render: (row) => row.reserved_by || "—" },
         { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.created_at, locale)}</span> },
         { label: "Status", render: (row) => <DocStatus status={row.status} /> },
       ]}

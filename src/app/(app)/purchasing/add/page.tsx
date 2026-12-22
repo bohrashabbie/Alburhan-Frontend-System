@@ -12,6 +12,7 @@ import { onSubmit, useAction } from "@/lib/hooks";
 import { useWarehouses } from "@/lib/inventory";
 import { decimalsOf, formatAmount, fromMinor, toMinor } from "@/lib/money";
 import { today, useMoneyJournals } from "@/lib/sales";
+import { StockHint } from "@/lib/stock";
 import type { Product, PurchaseOrder, Supplier } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -175,6 +176,7 @@ export default function AddPurchasePage() {
                       <td className="py-2.5 pe-3">
                         <span className="block text-base font-medium text-ink">{name(row.product)}</span>
                         <span className="font-mono text-xs text-ink-soft">{row.product.sku}</span>
+                        <StockHint product={row.product.id} />
                       </td>
                       <td className="px-1.5"><input aria-label={t("Quantity")} inputMode="decimal" className={CELL} value={row.quantity} onFocus={(e) => e.target.select()} onChange={(e) => change(row.key, { quantity: e.target.value })} /></td>
                       <td className="px-1.5"><input aria-label={t("Cost each")} inputMode="decimal" placeholder="0" className={CELL} value={row.cost} onFocus={(e) => e.target.select()} onChange={(e) => change(row.key, { cost: e.target.value })} /></td>

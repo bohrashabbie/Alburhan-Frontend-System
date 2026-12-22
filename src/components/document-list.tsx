@@ -6,6 +6,7 @@ import { type ReactNode, Suspense, useState } from "react";
 
 import { Button, EmptyState, ErrorBanner, Loading, PageHeader, SearchField, SelectField, Table, TextField } from "@/components/ui";
 import { withQuery } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { useResource } from "@/lib/hooks";
 import { decimalsOf } from "@/lib/money";
 import type { Page } from "@/lib/types";
@@ -25,6 +26,20 @@ export type DocColumn<T> = {
   /** The name of this column's figure in the list's own totals of every page, when it sends them. */
   sumKey?: string;
 };
+
+/** A document's date, with the time it was made under it. Without a time (the previous system kept
+ * only the date) or when it was made on another day than its date, the date alone. */
+export function DateAndTime({ date, at }: { date: string | null | undefined; at?: string | null }) {
+  const { locale } = useWorkspace();
+  const made = at ? new Date(at) : null;
+  const sameDay = made && date && `${made.getFullYear()}-${String(made.getMonth() + 1).padStart(2, "0")}-${String(made.getDate()).padStart(2, "0")}` === date;
+  return (
+    <span className="tabular-nums whitespace-nowrap">
+      {formatDate(date, locale)}
+      {sameDay ? <span className="block text-xs text-ink-soft">{made.toLocaleTimeString(locale === "ar" ? "ar-KW-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: true })}</span> : null}
+    </span>
+  );
+}
 
 /** Page numbers as the previous system showed them: 1 2 3 4 5 … 116, around the current page. */
 function pageNumbers(page: number, pages: number): (number | "…")[] {

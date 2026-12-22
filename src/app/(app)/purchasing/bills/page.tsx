@@ -102,7 +102,7 @@ function Editor({ doc, presetOrder, onDone }: { doc?: SupplierBill; presetOrder?
           <TextField label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} />
           <div className="sm:col-span-2"><TextAreaField label={t("Notes")} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
-        <SalesLinesEditor lines={lines} onChange={setLines} currency={currency} priceListId={null} defaultTax="0" priceLabel="Unit cost" error={save.field("lines")} />
+        <SalesLinesEditor buying lines={lines} onChange={setLines} currency={currency} priceListId={null} defaultTax="0" priceLabel="Unit cost" error={save.field("lines")} />
         <p className="text-sm text-ink-soft">{t("Stock items must come from a goods receipt (Add received goods). Services and expenses go to the product's expense account.")}{decimals ? "" : ""}</p>
       </form>
     </Drawer>

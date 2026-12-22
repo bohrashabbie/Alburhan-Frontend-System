@@ -5,10 +5,11 @@ import { useEffect, useRef } from "react";
 
 import { ProductPicker } from "@/components/product-picker";
 import { Badge, Button, IconButton } from "@/components/ui";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { LINE_INPUT, qty } from "@/lib/inventory";
 import { decimalsOf, formatAmount, toMinor } from "@/lib/money";
+import { StockHint } from "@/lib/stock";
 import type { Page, PriceList, Product, SalesLine, SalesSettings } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -41,6 +42,14 @@ export function fromSalesLines(lines: SalesLine[]): LineDraft[] {
     discount_percent: qty(line.discount_percent),
     tax_rate: qty(line.tax_rate),
   }));
+}
+
+/** What a sales document can't be saved without, said before anything is sent or opened. */
+export function missing(customer: number | null, lines: { productId: number | null }[]) {
+  const fields: Record<string, string> = {};
+  if (!customer) fields.customer = "Choose the customer from the list, or press New customer.";
+  if (!lines.some((line) => line.productId)) fields.lines = "Choose at least one product from the list.";
+  return Object.keys(fields).length ? new ApiError(400, "validation_error", "This is not saved yet. Complete these first:", fields) : null;
 }
 
 export function toPayload(lines: LineDraft[]) {
@@ -96,7 +105,13 @@ export function SalesLinesEditor({
   defaultDiscount = "0",
   error,
   priceLabel = "Unit price",
+  warehouse,
+  buying = false,
 }: {
+  /** The store the goods leave from, if one is chosen. */
+  warehouse?: number | string | null;
+  /** Goods coming in: more than is in stock is normal. */
+  buying?: boolean;
   lines: LineDraft[];
   onChange: (lines: LineDraft[]) => void;
   currency: string;
@@ -190,8 +205,9 @@ export function SalesLinesEditor({
                       </button>
                     </div>
                   ) : (
-                    <ProductPicker label="" value={line.product} onChange={(product) => pick(index, product)} />
+                    <ProductPicker label="" warehouse={warehouse} value={line.product} onChange={(product) => pick(index, product)} />
                   )}
+                  <StockHint product={line.productId} warehouse={warehouse} wanted={buying ? undefined : line.quantity} />
                   <input
                     aria-label={`${t("Description")} ${index + 1}`}
                     placeholder={t("Description (optional)")}

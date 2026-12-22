@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { CustomerPicker } from "@/components/customer-picker";
-import { DocumentList, Facts } from "@/components/document-list";
-import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, newLine, toPayload, totals, useSalesDefaults } from "@/components/sales-lines";
+import { DateAndTime, DocumentList, Facts } from "@/components/document-list";
+import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, missing, newLine, toPayload, totals, useSalesDefaults } from "@/components/sales-lines";
 import { LegacyDetails } from "@/components/previous-system";
 import { PrintLink } from "@/components/print-link";
 import { InvoiceReservation, ReserveField, useReserve } from "@/components/reserve-stock";
@@ -67,12 +67,21 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
     company: company.id, branch: Number(branchId), customer: customerId, date, due_date: dueDate || null, warehouse: warehouse ? Number(warehouse) : null,
     currency, reference, notes, staff_note: staffNote, ...terms, lines: toPayload(lines), ...reserve.payload,
   });
-  const persist = async () => (doc ? api.patch<Invoice>(`/sales/invoices/${doc.id}`, payload()) : api.post<Invoice>("/sales/invoices", payload()));
-  const saveDraft = () => save.run(async () => { if (amend && doc) await api.patch<Invoice>(`/sales/invoices/${doc.id}/amend`, payload()); else await persist(); onDone(); });
+  // Kept when posting is refused after saving, so pressing Post again doesn't add a second draft.
+  const [draft, setDraft] = useState<Invoice | null>(null);
+  const saved = doc ?? draft;
+  const check = () => { const problem = missing(customerId, lines); if (problem) throw problem; };
+  const persist = async () => {
+    check();
+    const invoice = saved ? await api.patch<Invoice>(`/sales/invoices/${saved.id}`, payload()) : await api.post<Invoice>("/sales/invoices", payload());
+    setDraft(invoice);
+    return invoice;
+  };
+  const saveDraft = () => save.run(async () => { check(); if (amend && doc) await api.patch<Invoice>(`/sales/invoices/${doc.id}/amend`, payload()); else await persist(); onDone(); });
   const saveAndPost = () =>
     save.run(async () => {
-      const saved = await persist();
-      await api.post(`/sales/invoices/${saved.id}/post`);
+      const invoice = await persist();
+      await api.post(`/sales/invoices/${invoice.id}/post`);
       onDone();
     });
   // As on the previous system's Update Sale: a dummy bill is a copy of what is on the screen
@@ -159,7 +168,7 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
           </SelectField>
           <TextField label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} hint="Customer PO / LPO" />
         </div>
-        <SalesLinesEditor lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
+        <SalesLinesEditor warehouse={warehouse} lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
           <SelectField label={t("Discount Type")} value={discountType} onChange={(e) => setDiscountType(e.target.value as "flat" | "percent")}>
             <option value="flat">{t("Flat")}</option>
@@ -206,7 +215,7 @@ function Viewer({ doc, onDone }: { doc: Invoice; onDone: () => void }) {
   return (
     <Drawer open large wide onClose={onDone} title={doc.number} action={<span className="flex items-center gap-2"><PrintLink kind="invoice" id={doc.id} /><SalesStatus status={doc.status} posted="Unpaid" /></span>}>
       <div className="profile-section flex flex-col gap-6 pb-6">
-        <Facts items={[[t("Customer"), doc.customer_name], [t("Date"), formatDate(doc.date, locale)], [t("Due date"), formatDate(doc.due_date, locale)], [t("Branch"), doc.branch_name]]} />
+        <Facts items={[[t("Customer"), doc.customer_name], [t("Date"), <DateAndTime key="date" date={doc.date} at={doc.created_at} />], [t("Due date"), formatDate(doc.due_date, locale)], [t("Branch"), doc.branch_name]]} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[[t("Total"), money(doc.total)], [t("Paid"), money(doc.amount_paid)], [t("Credited"), money(doc.amount_credited)], [t("Amount due"), money(doc.amount_due)]].map(([label, value], index) => (
             <div key={label} className={`rounded-xl border border-line p-3 ${index === 3 ? "bg-surface-muted/40" : ""}`}>
@@ -581,7 +590,7 @@ function Payments({ invoice, onClose }: { invoice: Invoice; onClose: () => void 
 }
 
 function InvoicesList() {
-  const { locale, t } = useWorkspace();
+  const { t } = useWorkspace();
   const [paidBy, setPaidBy] = useState("");
   const [payments, setPayments] = useState<Row | null>(null);
   const [editing, setEditing] = useState<{ row: Row; reload: () => void } | null>(null);
@@ -604,7 +613,7 @@ function InvoicesList() {
           </SelectField>
         }
         columns={[
-          { label: "Date", render: (row) => <span className="tabular-nums">{formatDate(row.date, locale)}</span> },
+          { label: "Date", render: (row) => <DateAndTime date={row.date} at={row.source === "old" ? null : row.created_at} /> },
           { label: "Number", render: (row) => <span className="font-mono text-xs">{row.number || "—"}</span> },
           { label: "Showroom", render: (row) => row.branch_name },
           { label: "Customer", render: (row) => <span><span className="block font-medium">{row.customer_name}</span>{row.customer_phone ? <span className="block text-xs text-ink-soft tabular-nums">{row.customer_phone}</span> : null}</span> },

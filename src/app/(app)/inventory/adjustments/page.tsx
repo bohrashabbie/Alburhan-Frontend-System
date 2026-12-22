@@ -12,6 +12,7 @@ import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
 import { DocStatus, LINE_INPUT, STOCK_STATUSES, qty, useWarehouses } from "@/lib/inventory";
+import { StockHint } from "@/lib/stock";
 import type { Adjustment, Page, Product, StockStatus, Unit } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -173,8 +174,9 @@ function Editor({ doc, onDone }: { doc?: Adjustment; onDone: () => void }) {
                           <button type="button" className="text-xs text-ink-soft hover:text-ink" onClick={() => setLine(index, { productId: null, label: "" })}>{t("Change")}</button>
                         </div>
                       ) : (
-                        <ProductPicker label="" value={line.product} onChange={(product) => setLine(index, { product, productId: product?.id ?? null, label: product ? `${product.sku} · ${product.name}` : "" })} />
+                        <ProductPicker label="" warehouse={warehouseValue} value={line.product} onChange={(product) => setLine(index, { product, productId: product?.id ?? null, label: product ? `${product.sku} · ${product.name}` : "" })} />
                       )}
+                      <StockHint product={line.productId} warehouse={warehouseValue} wanted={line.quantity.startsWith("-") ? line.quantity.slice(1) : undefined} />
                     </td>
                     <td className="px-2 py-2">
                       <select aria-label={`${t("Status")} ${index + 1}`} value={line.status} onChange={(e) => setLine(index, { status: e.target.value as StockStatus })} className={`${LINE_INPUT} control-select`}>
