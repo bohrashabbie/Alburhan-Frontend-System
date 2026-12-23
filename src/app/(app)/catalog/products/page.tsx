@@ -127,9 +127,9 @@ export default function ProductsPage() {
 
   return (
     <ResourcePage<Product>
-      query={{ company: company.id }}
+      query={{ company: company.id, is_active: "true" }}
       headerActions={<>
-        <button type="button" disabled={exporting.pending} onClick={() => exporting.run(() => downloadFile(`/catalog/products/export?company=${company.id}`, "products.csv"))} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-muted disabled:opacity-60"><Download aria-hidden className="size-4" />{t("Export to Excel")}</button>
+        <button type="button" disabled={exporting.pending} onClick={() => exporting.run(() => downloadFile(`/catalog/products/export?company=${company.id}&is_active=true`, "products.csv"))} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-muted disabled:opacity-60"><Download aria-hidden className="size-4" />{t("Export to Excel")}</button>
         {can("catalog.product.create") ? <ImportCsv endpoint={`/catalog/products/import/?company=${company.id}`} refresh="/catalog/products" columns={["sku", "name", "category", "name_ar", "brand", "unit", "barcode", "model_code", "rack_no", "price"]} sample={["MS-DL-R01-18W", "Round LED downlight 18W", "Downlights", "", "MS Lighting", "PCS", "", "MS-DL-R01", "A-12", "6.750"]} note="Products are matched by their code (sku): new codes are added, existing ones updated. A category or brand that doesn't exist yet is created. Price goes into the default price list." /> : null}
       </>}
       title="Products"
@@ -142,6 +142,7 @@ export default function ProductsPage() {
         { name: "category", label: "Category", options: categoryOptions },
         { name: "brand", label: "Brand", options: brandOptions },
         { name: "product_type", label: "Type", options: TYPES },
+        { name: "is_active", label: "Status", emptyLabel: "Active", options: [["false", "Inactive"]] },
         ...(storeOptions.length ? [{ name: "warehouse", label: "Quantity in", options: storeOptions }] : []),
         { name: "ordering", label: "Sort by", options: [["-stock_quantity", t("Quantity, most first")], ["stock_quantity", t("Quantity, least first")], ["-list_price", t("Price, highest first")], ["list_price", t("Price, lowest first")], ["name", t("Name")]] as [string, string][] },
       ]}

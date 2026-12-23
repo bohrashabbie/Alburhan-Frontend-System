@@ -71,7 +71,7 @@ export type Field = {
 };
 
 /** A dropdown beside the search box that narrows the list, e.g. by category. */
-export type Filter = { name: string; label: string; options: [string, string][] };
+export type Filter = { name: string; label: string; options: [string, string][]; /** What the empty choice says and means; "All" when left out. */ emptyLabel?: string };
 
 export type Column<T> = { label: string; render: (row: T) => ReactNode };
 
@@ -159,7 +159,7 @@ function ResourcePageInner<T extends { id: number }>({
 
   const listPath = withQuery(endpoint, {
     ...query,
-    ...filterValues,
+    ...Object.fromEntries(Object.entries(filterValues).filter(([, value]) => value)),
     search: search.trim(),
     page,
   });
@@ -222,7 +222,7 @@ function ResourcePageInner<T extends { id: number }>({
               setPage(1);
             }}
           >
-            <option value="">{t("All")}</option>
+            <option value="">{t(filter.emptyLabel ?? "All")}</option>
             {filter.options.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
