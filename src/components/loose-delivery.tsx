@@ -138,7 +138,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
             <p className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning">{t("Goods of this note were returned; its products can't be changed.")}</p>
           ) : (
             <div className="flex items-end gap-2">
-              <div className="min-w-0 flex-1"><ProductPicker label={t("Add a product: search by name or code and pick it from the list")} warehouse={warehouseValue} value={null} onChange={addProduct} /></div>
+              <div className="min-w-0 flex-1"><ProductPicker label={t("Scan a barcode, or search a product to add it")} warehouse={warehouseValue} value={null} onChange={addProduct} /></div>
               {/* A product bought outside that is not in the product list yet. */}
               {can("inventory.transfer.create") ? (
                 <Button variant="secondary" disabled={!warehouseValue} onClick={() => setAddingProduct(true)}><PackagePlus aria-hidden className="size-4" />{t("Product not in the catalogue")}</Button>

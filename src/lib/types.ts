@@ -623,6 +623,9 @@ export type SalesLine = {
   /** Quotations only: the full specification text. */
   product_spec?: string;
   description: string;
+  /** Quotations and invoices: the store chosen for this line. */
+  warehouse?: number | null;
+  warehouse_name?: string | null;
   quantity: string;
   unit_price: string;
   discount_percent: string;
@@ -657,6 +660,9 @@ type SalesHeader = Audited & {
   total: string;
 };
 
+/** For the staff's reference only: never printed. */
+export type QuotationPhoto = { id: number; url: string };
+
 export type Quotation = SalesHeader & {
   status: "draft" | "sent" | "accepted" | "invoiced" | "expired" | "cancelled";
   is_proforma: boolean;
@@ -669,6 +675,7 @@ export type Quotation = SalesHeader & {
   invoice_number: string | null;
   prepared_by_name?: string | null;
   attention?: string;
+  photos?: QuotationPhoto[];
   lines: SalesLine[];
 };
 

@@ -328,16 +328,45 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
     else setQuantity(line.product, String(next));
   };
 
+  const isCode = (item: PosProduct, code: string) => item.barcode === code || item.sku.toLowerCase() === code.toLowerCase();
+  const [notFound, setNotFound] = useState("");
+  // A scanner types the code and Enter faster than the products load: the code is looked up in
+  // the whole catalogue, whatever category or brand is chosen, and added by itself.
+  const lookUp = async (code: string) => {
+    setSearch("");
+    try {
+      const found = await api.get<PosCatalog>(withQuery(`/pos/registers/${register.id}/catalog`, { search: code, limit: 120 }));
+      const hit = found.products.find((item) => isCode(item, code)) ?? (found.products.length === 1 ? found.products[0] : null);
+      if (hit) return add(hit);
+      if (!found.products.length) return setNotFound(code);
+    } catch {
+      // What was typed comes back below and the list loads for it.
+    }
+    setSearch((current) => current || code);
+  };
+  // A scan while no box is active (a button was pressed just before) goes to the search box.
+  useEffect(() => {
+    const catchScan = (event: globalThis.KeyboardEvent) => {
+      if (event.key.length !== 1 || event.key === " " || event.ctrlKey || event.metaKey || event.altKey) return;
+      if ((event.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true]") || document.querySelector("dialog[open], [role=dialog]")) return;
+      searchBox.current?.focus();
+    };
+    window.addEventListener("keydown", catchScan);
+    return () => window.removeEventListener("keydown", catchScan);
+  }, []);
+
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
     const term = search.trim();
     if (!term) return;
-    const hit = products.find((item) => item.barcode === term || item.sku.toLowerCase() === term.toLowerCase()) ?? (products.length === 1 ? products[0] : null);
+    setNotFound("");
+    const hit = products.find((item) => isCode(item, term)) ?? (products.length === 1 && deferred.trim() === term ? products[0] : null);
     if (hit) {
       add(hit);
       setSearch("");
-    }
+    } else if (deferred.trim() !== term || !catalog.data) lookUp(term);
+    else if (!products.length) setNotFound(term);
   };
 
   const figures = figure(cart, discount, shipping, taxRate, decimals, sample);
@@ -509,10 +538,11 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
       {/* Products */}
       <section aria-label={t("Products")} className={`${CARD} flex min-h-0 min-w-0 flex-col overflow-hidden`}>
         <div className="flex flex-col gap-2 border-b border-line p-2">
+          {notFound ? <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm font-medium text-danger">{t("No product has this code:")} <span className="font-mono">{notFound}</span></p> : null}
           <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 start-4 size-5 -translate-y-1/2 text-ink-faint" />
-            <input ref={searchBox} type="text" enterKeyHint="search" autoComplete="off" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} placeholder={t("Scan/Search product by name/code")} aria-label={t("Scan/Search product by name/code")} className="h-11 w-full rounded-xl border border-line-strong bg-surface-muted/60 ps-12 pe-12 text-base font-medium transition-colors placeholder:font-normal placeholder:text-ink-faint focus:bg-surface" />
+            <input ref={searchBox} type="text" enterKeyHint="search" autoComplete="off" autoFocus value={search} onChange={(e) => { setSearch(e.target.value); setNotFound(""); }} onKeyDown={onSearchKey} placeholder={t("Scan/Search product by name/code")} aria-label={t("Scan/Search product by name/code")} className="h-11 w-full rounded-xl border border-line-strong bg-surface-muted/60 ps-12 pe-12 text-base font-medium transition-colors placeholder:font-normal placeholder:text-ink-faint focus:bg-surface" />
             {search ? (
               <button type="button" aria-label={t("Clear")} onClick={() => { setSearch(""); searchBox.current?.focus(); }} className="absolute top-1/2 end-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-soft hover:bg-surface-muted"><X aria-hidden className="size-4.5" /></button>
             ) : (

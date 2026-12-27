@@ -43,7 +43,7 @@ export function PhotoThumb({
 }
 
 /** Live camera view; "Capture" hands back a JPEG blob. */
-function CameraDialog({ onCapture, onClose }: { onCapture: (file: File) => void; onClose: () => void }) {
+export function CameraDialog({ onCapture, onClose }: { onCapture: (file: File) => void; onClose: () => void }) {
   const { t } = useWorkspace();
   const video = useRef<HTMLVideoElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);

@@ -1,23 +1,31 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
-import { withQuery } from "@/lib/api";
+import { api, withQuery } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { StockBadge } from "@/lib/stock";
 import type { Page, Product } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
+const isCode = (product: Product, code: string) => product.barcode === code || product.sku.toLowerCase() === code.toLowerCase();
+
 /** Pick a product: the list shows as soon as the box is clicked; typing narrows it by SKU, model,
- * barcode or name. Arrow keys move through it, Enter picks. */
+ * barcode or name. Arrow keys move through it, Enter picks. A barcode scanner types the code and
+ * Enter faster than the list loads: the scanned code is then looked up and picked by itself. */
 export function ProductPicker({
   label,
   value,
   onChange,
   error,
   warehouse,
+  onScan,
+  inputRef,
 }: {
+  /** Called instead of `onChange` for a product found by its exact code (a scanned barcode). */
+  onScan?: (product: Product) => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
   /** The store the goods leave from: the list shows what that store has. Without it, all stores. */
   warehouse?: number | string | null;
   label: string;
@@ -47,6 +55,32 @@ export function ProductPicker({
     onChange(product);
     setQuery("");
     setOpen(false);
+  };
+
+  const [notFound, setNotFound] = useState("");
+  const pickCode = (product: Product) => {
+    setNotFound("");
+    if (!onScan) return pick(product);
+    setQuery("");
+    setOpen(false);
+    onScan(product);
+  };
+  // The box is emptied at once, ready for the next scan, while this code is looked up.
+  const lookUp = async (code: string) => {
+    setQuery("");
+    setOpen(false);
+    setNotFound("");
+    try {
+      const found = await api.get<Page<Product>>(withQuery("/catalog/products", { search: code, is_active: "true", page_size: 50 }));
+      const hit = found.results.find((product) => isCode(product, code));
+      if (hit) return pickCode(hit);
+      if (!found.results.length) return setNotFound(code);
+    } catch {
+      // The list shows again below, with what was typed.
+    }
+    // Typed, not scanned: show the list for it, unless something else is being typed already.
+    setQuery((current) => current || code);
+    setOpen(true);
   };
 
   useEffect(() => {
@@ -85,6 +119,7 @@ export function ProductPicker({
             className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-ink-faint"
           />
           <input
+            ref={inputRef}
             id={id}
             type="search"
             autoComplete="off"
@@ -96,6 +131,7 @@ export function ProductPicker({
             onChange={(event) => {
               setQuery(event.target.value);
               setActive(0);
+              setNotFound("");
               if (!open) show();
             }}
             onKeyDown={(event) => {
@@ -106,9 +142,13 @@ export function ProductPicker({
               } else if (event.key === "ArrowUp") {
                 event.preventDefault();
                 setActive((i) => Math.max(i - 1, 0));
-              } else if (event.key === "Enter" && open && items[active]) {
+              } else if (event.key === "Enter") {
+                const exact = term ? items.find((product) => isCode(product, term)) : undefined;
+                if (!term && !(open && items[active])) return;
                 event.preventDefault();
-                pick(items[active]);
+                if (exact) pickCode(exact);
+                else if (open && items[active]) pick(items[active]);
+                else if (!results.data) lookUp(term);
               } else if (event.key === "Escape") {
                 setOpen(false);
               }
@@ -118,6 +158,7 @@ export function ProductPicker({
         </div>
       )}
       {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {notFound ? <p role="alert" className="text-sm text-danger">{t("No product has this code:")} <span className="font-mono">{notFound}</span></p> : null}
       {open && !value ? (
         <ul
           role="listbox"

@@ -6,6 +6,18 @@ export type Locale = "en" | "ar";
 export const LOCALE_COOKIE = "ab_locale";
 
 const AR: Record<string, string> = {
+  "Scan a barcode, or search a product to add it": "امسح الباركود، أو ابحث عن منتج لإضافته",
+  "No product has this code:": "لا يوجد منتج بهذا الرمز:",
+  "From store": "من المخزن",
+  "From store: not chosen": "من المخزن: غير محدد",
+  "available": "متوفر",
+  "A line with its own store is reserved there.": "البند الذي له مخزن محدد يُحجز في ذلك المخزن.",
+  "Reference photos": "صور مرجعية",
+  "Reference photo": "صورة مرجعية",
+  "not printed": "لا تُطبع",
+  "Open the photo": "فتح الصورة",
+  "Only for your own reference. They are not printed and change nothing on the quotation.": "للرجوع إليها فقط. لا تُطبع ولا تغيّر شيئاً في عرض السعر.",
+  "This file can't be opened as a photo. Use a PNG, JPEG or WebP image.": "لا يمكن فتح هذا الملف كصورة. استخدم صورة PNG أو JPEG أو WebP.",
   "If the store has less than you send, it still goes and the store shows minus.": "إذا كان لدى المخزن أقل مما ترسله، يتم الإرسال ويظهر رصيد المخزن بالسالب.",
   "Available in the chosen store": "المتوفر في المخزن المختار",
   "Available in all stores": "المتوفر في جميع المخازن",

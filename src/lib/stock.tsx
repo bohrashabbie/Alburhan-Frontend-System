@@ -3,7 +3,7 @@
 import useSWR from "swr";
 
 import { api, withQuery } from "@/lib/api";
-import { qty } from "@/lib/inventory";
+import { LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
 import { useWorkspace } from "@/lib/workspace";
 
 type StoreStock = { warehouse: number; name: string; name_ar: string; free: string; reserved: string | null };
@@ -59,6 +59,23 @@ export function StockBadge({ product, warehouse }: { product: number; warehouse?
     <span className={`inline-block min-w-14 shrink-0 rounded-md px-1.5 py-1 text-center text-sm font-bold tabular-nums ${tone(Number(here))}`} title={t("Available")}>
       {qty(here)}
     </span>
+  );
+}
+
+/** The store one line's goods come from, each store with what it has of the product (the most
+ * first). Nothing for a service, which no store holds. */
+export function StorePicker({ label, product, value, onChange }: { label: string; product: number; value: number | null; onChange: (warehouse: number | null) => void }) {
+  const { name, t } = useWorkspace();
+  const stock = useAvailable(product);
+  const warehouses = useWarehouses({ countryWide: true });
+  if (stock === null) return null;
+  const free = (warehouse: number) => Number(stock?.stores.find((store) => store.warehouse === warehouse)?.free ?? 0);
+  const sorted = [...warehouses].sort((a, b) => free(b.id) - free(a.id));
+  return (
+    <select aria-label={label} value={value ?? ""} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)} className={`${LINE_INPUT} mt-1.5 ${value ? "font-medium" : "text-ink-soft"}`}>
+      <option value="">{t("From store: not chosen")}</option>
+      {sorted.map((item) => <option key={item.id} value={item.id}>{name(item)}{stock ? ` · ${qty(String(free(item.id)))} ${t("available")}` : ""}</option>)}
+    </select>
   );
 }
 

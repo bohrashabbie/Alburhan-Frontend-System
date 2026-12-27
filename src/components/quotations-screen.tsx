@@ -8,6 +8,7 @@ import { CustomerPicker } from "@/components/customer-picker";
 import { DateAndTime, DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, missing, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
 import { LegacyDetails } from "@/components/previous-system";
+import { QuotationPhotosField, QuotationPhotosView, useQuotationPhotos } from "@/components/quotation-photos";
 import { PrintLink } from "@/components/print-link";
 import { ReserveField, useReserve } from "@/components/reserve-stock";
 import { Badge, Button, Drawer, ErrorBanner, Menu, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
@@ -57,6 +58,9 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   const save = useAction();
   const remove = useAction();
   const reserve = useReserve({ permission: "sales.quotation.freeze", held: doc?.frozen_warehouse });
+  // For the engineers (and the office): photos to look back at, and the store of each line.
+  const engineer = can("sales.quotation.freeze") && !(doc ? doc.is_proforma : proforma);
+  const photos = useQuotationPhotos(doc?.photos ?? []);
 
   const payload = () => ({
     company: company.id, branch: idOrNull(branchId), customer: customerId, date, valid_until: validUntil || null,
@@ -66,12 +70,16 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   // Once previewed, the quotation is saved: saving again changes that one instead of adding another.
   const [previewed, setPreviewed] = useState<Quotation | null>(null);
   const saved = doc ?? previewed;
-  const persist = async () => {
-    const problem = missing(customerId, lines);
+  // A draft may start with its reference photos alone; the products are chosen later.
+  const persist = async (photosOnly = false) => {
+    const problem = missing(customerId, photosOnly && photos.count ? [{ productId: 1 }] : lines);
     if (problem) throw problem;
-    return saved ? api.patch<Quotation>(`/sales/quotations/${saved.id}`, payload()) : api.post<Quotation>("/sales/quotations", payload());
+    const quotation = saved ? await api.patch<Quotation>(`/sales/quotations/${saved.id}`, payload()) : await api.post<Quotation>("/sales/quotations", payload());
+    if (!doc) setPreviewed(quotation); // saved: if a photo fails, saving again adds no second one
+    await photos.apply(quotation.id);
+    return quotation;
   };
-  const saveDraft = () => save.run(async () => { await persist(); onDone(); });
+  const saveDraft = () => save.run(async () => { await persist(!doc || doc.status === "draft"); onDone(); });
   // Preview: the quotation is saved as a draft and its sheet opens in a new tab to look over;
   // the form stays open here, so nothing seems lost if the tab is blocked or closed.
   // The tab is opened before saving, or the browser would block it as a pop-up.
@@ -81,7 +89,6 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
     return save.run(async () => {
       try {
         const quotation = await persist();
-        setPreviewed(quotation);
         if (tab) tab.location.href = `/print/quotation/${quotation.id}?preview=1`;
       } catch (error) {
         tab?.close();
@@ -92,7 +99,6 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   const saveAndSend = () =>
     save.run(async () => {
       const quotation = await persist();
-      setPreviewed(quotation);
       await api.post(`/sales/quotations/${quotation.id}/send`);
       onDone();
     });
@@ -138,6 +144,7 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
             <a href={`/print/quotation/${previewed.id}?preview=1`} target="_blank" rel="noopener" className="font-semibold text-link hover:underline">{t("Open preview")}</a>
           </p>
         ) : null}
+        {engineer ? <QuotationPhotosField photos={photos} /> : null}
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             {doc && !customer ? (
@@ -164,8 +171,8 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
           <TextField label={t("Price list")} value={priceList ? name(priceList) : "—"} disabled hint="From the customer, or the company default." />
           <div className="sm:col-span-2"><TextAreaField label={t("Notes")} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
-        <SalesLinesEditor lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} warehouse={reserve.payload.reserve_at} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
-        <ReserveField reserve={reserve} error={save.field("reserve_at")} />
+        <SalesLinesEditor stores={engineer} lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} warehouse={reserve.payload.reserve_at} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
+        <ReserveField reserve={reserve} lineStores={lines.some((line) => line.warehouse)} error={save.field("reserve_at")} />
       </form>
     </Drawer>
   );
@@ -238,6 +245,7 @@ function Viewer({ doc, onDone, onEdit }: { doc: Quotation; onDone: () => void; o
           </div>
         ) : null}
         {doc.notes ? <p className="text-[15px]">{doc.notes}</p> : null}
+        <QuotationPhotosView photos={doc.photos} />
         <SalesLinesView lines={doc.lines} currency={doc.currency} />
         <p className="text-end text-lg font-semibold tabular-nums">{t("Grand total")}: {formatAmount(doc.total, decimals)} {doc.currency}</p>
         <details className="rounded-xl border border-line px-4 py-3 text-sm" onToggle={(e) => setShowHistory((e.target as HTMLDetailsElement).open)}>

@@ -25,7 +25,7 @@ export function useReserve({ permission, held, suggested, show = true }: { permi
   return { allowed, on, setOn, store, setPicked, warehouses, payload: allowed ? { reserve_at: on && store ? Number(store) : null } : {} };
 }
 
-export function ReserveField({ reserve, error }: { reserve: ReturnType<typeof useReserve>; error?: string }) {
+export function ReserveField({ reserve, error, lineStores = false }: { reserve: ReturnType<typeof useReserve>; error?: string; /** Some lines name their own store. */ lineStores?: boolean }) {
   const { name, t } = useWorkspace();
   if (!reserve.allowed) return null;
   return (
@@ -34,7 +34,7 @@ export function ReserveField({ reserve, error }: { reserve: ReturnType<typeof us
         <input type="checkbox" checked={reserve.on} onChange={(e) => reserve.setOn(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-accent" />
         <span>
           <span className="flex items-center gap-1.5 text-[15px] font-semibold"><Snowflake aria-hidden className="size-4 text-link" />{t("Reserve stock")}</span>
-          <span className="block text-sm text-ink-soft">{t("Keeps these goods for this customer until they are delivered.")}</span>
+          <span className="block text-sm text-ink-soft">{t("Keeps these goods for this customer until they are delivered.")}{lineStores ? ` ${t("A line with its own store is reserved there.")}` : ""}</span>
         </span>
       </label>
       {reserve.on ? (

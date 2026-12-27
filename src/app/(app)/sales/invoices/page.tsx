@@ -136,7 +136,7 @@ function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
           </SelectField>
           <TextField label={t("Reference")} value={reference} onChange={(e) => setReference(e.target.value)} hint="Customer PO / LPO" />
         </div>
-        <SalesLinesEditor warehouse={warehouse} lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
+        <SalesLinesEditor stores={can("sales.invoice.freeze")} warehouse={warehouse} lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
           <SelectField label={t("Discount Type")} value={discountType} onChange={(e) => setDiscountType(e.target.value as "flat" | "percent")}>
             <option value="flat">{t("Flat")}</option>
@@ -153,7 +153,7 @@ function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
             <div className="flex justify-between border-t border-line pt-1.5 text-base font-semibold"><dt>{t("Grand total")} · {currency}</dt><dd className={grand < 0n ? "text-danger" : ""}>{formatAmount(fromMinor(grand, lineDecimals), lineDecimals)}</dd></div>
           </dl>
         ) : null}
-        <ReserveField reserve={reserve} error={save.field("reserve_at")} />
+        <ReserveField reserve={reserve} lineStores={lines.some((line) => line.warehouse)} error={save.field("reserve_at")} />
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <TextAreaField label={t("Sale Note")} value={notes} onChange={(e) => setNotes(e.target.value)} />
           <TextAreaField label={t("Staff Note")} value={staffNote} onChange={(e) => setStaffNote(e.target.value)} />

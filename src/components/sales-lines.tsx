@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, ScanBarcode, Trash2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { ProductPicker } from "@/components/product-picker";
@@ -9,7 +9,7 @@ import { ApiError, api } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { LINE_INPUT, qty } from "@/lib/inventory";
 import { decimalsOf, formatAmount, toMinor } from "@/lib/money";
-import { StockHint } from "@/lib/stock";
+import { StockHint, StorePicker } from "@/lib/stock";
 import type { Page, PriceList, Product, SalesLine, SalesSettings } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -22,6 +22,8 @@ export type LineDraft = {
   unit_price: string;
   discount_percent: string;
   tax_rate: string;
+  /** The store this line's goods come from, when it is chosen line by line. */
+  warehouse?: number | null;
   /** Purchasing: the goods-receipt line this bill line clears (kept through edits). */
   receipt_line?: number | null;
   account?: number | null;
@@ -41,6 +43,7 @@ export function fromSalesLines(lines: SalesLine[]): LineDraft[] {
     unit_price: line.unit_price,
     discount_percent: qty(line.discount_percent),
     tax_rate: qty(line.tax_rate),
+    warehouse: line.warehouse ?? null,
   }));
 }
 
@@ -62,6 +65,7 @@ export function toPayload(lines: LineDraft[]) {
       unit_price: line.unit_price || "0",
       discount_percent: line.discount_percent || "0",
       tax_rate: line.tax_rate || "0",
+      warehouse: line.warehouse ?? null,
     }));
 }
 
@@ -107,7 +111,10 @@ export function SalesLinesEditor({
   priceLabel = "Unit price",
   warehouse,
   buying = false,
+  stores = false,
 }: {
+  /** Each line can name the store its goods come from. */
+  stores?: boolean;
   /** The store the goods leave from, if one is chosen. */
   warehouse?: number | string | null;
   /** Goods coming in: more than is in stock is normal. */
@@ -157,6 +164,25 @@ export function SalesLinesEditor({
     }
   };
 
+  // A scanned barcode: one more of a product already listed, or else the first empty line.
+  const scanBox = useRef<HTMLInputElement>(null);
+  const scan = (product: Product | null) => {
+    if (!product) return;
+    const now = latest.current;
+    const listed = now.findIndex((line) => line.productId === product.id && !line.description);
+    if (listed >= 0) {
+      setLine(listed, { quantity: String((Number(now[listed].quantity) || 0) + 1) });
+    } else {
+      let index = now.findIndex((line) => !line.productId);
+      if (index < 0) {
+        index = now.length;
+        latest.current = [...now, newLine(defaultTax, defaultDiscount)];
+      }
+      pick(index, product);
+    }
+    scanBox.current?.focus();
+  };
+
   const lineTotal = (line: LineDraft) => {
     const { total } = totals([line], decimals);
     return formatAmount(total, decimals);
@@ -170,6 +196,10 @@ export function SalesLinesEditor({
           <Plus aria-hidden className="size-4" />
           {t("Add line")}
         </Button>
+      </div>
+      <div className="flex items-start gap-3 rounded-xl border border-line bg-surface-muted/40 px-4 py-3">
+        <ScanBarcode aria-hidden className="mt-8 size-6 shrink-0 text-link" />
+        <div className="min-w-0 flex-1"><ProductPicker label={t("Scan a barcode, or search a product to add it")} warehouse={warehouse} value={null} onChange={scan} inputRef={scanBox} /></div>
       </div>
       <div className="overflow-visible rounded-xl border border-line">
         <table className="w-full table-fixed text-sm">
@@ -205,9 +235,10 @@ export function SalesLinesEditor({
                       </button>
                     </div>
                   ) : (
-                    <ProductPicker label="" warehouse={warehouse} value={line.product} onChange={(product) => pick(index, product)} />
+                    <ProductPicker label="" warehouse={line.warehouse ?? warehouse} value={line.product} onChange={(product) => pick(index, product)} onScan={scan} />
                   )}
-                  <StockHint product={line.productId} warehouse={warehouse} wanted={buying ? undefined : line.quantity} />
+                  {stores && line.productId ? <StorePicker label={`${t("From store")} ${index + 1}`} product={line.productId} value={line.warehouse ?? null} onChange={(store) => setLine(index, { warehouse: store })} /> : null}
+                  <StockHint product={line.productId} warehouse={line.warehouse ?? warehouse} wanted={buying ? undefined : line.quantity} />
                   <input
                     aria-label={`${t("Description")} ${index + 1}`}
                     placeholder={t("Description (optional)")}
@@ -286,6 +317,7 @@ export function SalesLinesView({ lines, currency, extra, under, priceLabel = "Un
                 <span className="font-mono text-xs text-ink-soft">{line.sku}</span> <span className="font-medium">{line.product_name}</span>
                 {line.description ? <span className="block text-xs text-ink-soft">{line.description}</span> : null}
                 {line.product_type === "service" ? <Badge>{t("Service")}</Badge> : null}
+                {line.warehouse_name ? <span className="block text-xs font-medium text-link">{t("From store")}: {line.warehouse_name}</span> : null}
                 {under ? under(line) : null}
               </td>
               <td className="px-3 py-2.5 text-end tabular-nums">{qty(line.quantity)} {line.uom}</td>
