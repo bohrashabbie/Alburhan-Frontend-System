@@ -1,7 +1,7 @@
 import { BrandHero } from "@/components/brand";
 
 /**
- * Sign-in layout: the form on white at the start; at the end the ABR logo over Kuwait's skyline on
+ * Sign-in layout: the form on white at the start; at the end the Al-Burhan logo over Kuwait's skyline on
  * black, behind a soft curved edge (mirrored in Arabic).
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {

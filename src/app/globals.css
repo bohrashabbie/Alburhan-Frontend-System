@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  /* Onyx and gold, from the ABR logo: a black frame (top bar, till bar, sign-in) with the logo glowing
+  /* Onyx and gold, a black frame (top bar, till bar, sign-in) with the accents glowing
      in it; warm ivory pages; gold for the main action, with dark text on it (white on gold does not
      read). Deep bronze for links and gold text on white. Green shows only as "done"; orange and red
      only as a status. */
