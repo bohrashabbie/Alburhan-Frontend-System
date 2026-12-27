@@ -2,7 +2,7 @@
 
 import { Fragment, type ReactNode, useSyncExternalStore } from "react";
 
-import { A4Sheet, DocBarcode, DocTitle, type Firm, FirmLogo, Letterhead, NAVY, PALE, PrintFooter } from "@/components/print-parts";
+import { A4Sheet, DocBarcode, DocTitle, type Firm, LETTERHEAD_SRC, Letterhead, NAVY, PALE, PrintFooter } from "@/components/print-parts";
 
 /**
  * The A4 sales invoice (also the pro-forma and the sale return) in four looks, so the shop can
@@ -263,6 +263,7 @@ function ClassicInvoice({ v }: { v: InvoiceView }) {
 
 function MaroonInvoice({ v }: { v: InvoiceView }) {
   const { L } = v;
+  const src = v.firm?.logo_url || LETTERHEAD_SRC;
   const label = "text-[10px] font-semibold tracking-[0.14em] uppercase";
   // Total and discount above the grand total; paid and due below it.
   const at = v.totals.findIndex(([name]) => name === "Grand Total");
@@ -275,7 +276,8 @@ function MaroonInvoice({ v }: { v: InvoiceView }) {
   return (
     <A4Sheet dir={v.arabic ? "rtl" : "ltr"} className="text-[12.5px] leading-snug">
       <header className="flex items-center justify-between gap-6">
-        <FirmLogo firm={v.firm} />
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static file or a signed S3 link */}
+        <img src={src} alt={v.firm?.legal_name || v.firm?.name || "Al-Burhan Regional Co."} className="block h-[19mm] w-auto max-w-[58%] object-contain" />
         <div className="text-end">
           <p className="text-[26px] leading-none font-extrabold tracking-[0.12em] uppercase" style={{ color: MAROON }}>{L(v.title)}</p>
           <p className="mt-2 text-[13px] font-bold tabular-nums" dir="ltr">{v.number}</p>

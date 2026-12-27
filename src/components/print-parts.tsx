@@ -3,7 +3,6 @@
 import JsBarcode from "jsbarcode";
 import { type ReactNode, useEffect, useRef } from "react";
 
-import { PrintLogo } from "@/components/brand";
 import { decimalsOf, formatAmount } from "@/lib/money";
 import { amountInWords } from "@/lib/words";
 
@@ -14,7 +13,6 @@ import { amountInWords } from "@/lib/words";
  */
 
 export const MAROON = "#7a1f1f";
-const GOLD = "#b07a24";
 export const NAVY = "#004a8f";
 export const PALE = "#cfdcec";
 
@@ -23,21 +21,22 @@ const DEFAULT_FOOTER = ["Al-BURHAN REGIONAL CO.", "OFF. 5, 4th Floor Al-REFAI CO
 
 export type Firm = { name: string; legal_name?: string; address?: string; phone?: string; email?: string; logo_url?: string | null };
 
-/** The logo on every printout: the company's own when one is uploaded under Settings → Companies,
- * otherwise the ABR logo. `compact` is the 80 mm receipt's version, in solid black. */
-export function FirmLogo({ firm, compact = false }: { firm?: Firm | null; compact?: boolean }) {
-  if (!firm?.logo_url) return <PrintLogo size={compact ? "3.2mm" : "6mm"} tone={compact ? "mono" : "light"} />;
-  // eslint-disable-next-line @next/next/no-img-element -- a signed S3 link
-  return <img src={firm.logo_url} alt={firm.legal_name || firm.name} className={compact ? "mx-auto block h-auto w-[52mm]" : "block h-[19mm] w-auto max-w-full object-contain"} />;
-}
+/** Al-Burhan's logo lockup (the round "B" with the name in Arabic and English), as printed by the
+ * previous system. One file for every printout, so the header is the same everywhere. */
+export const LETTERHEAD_SRC = "/letterhead/al-burhan.png";
 
-/** The company header: the logo, centred over a rule. */
+/** The company header: its own logo when one is uploaded, otherwise the Al-Burhan letterhead,
+ * centred over a maroon rule. `compact` is the 80 mm receipt's version, without the rule. */
 export function Letterhead({ firm, compact = false }: { firm?: Firm | null; compact?: boolean }) {
-  if (compact) return <div className="flex justify-center"><FirmLogo firm={firm} compact /></div>;
+  const src = firm?.logo_url || LETTERHEAD_SRC;
+  const alt = firm?.legal_name || firm?.name || "Al-Burhan Regional Co.";
+  // eslint-disable-next-line @next/next/no-img-element -- a static file or a signed S3 link
+  if (compact) return <img src={src} alt={alt} className="mx-auto block h-auto w-[52mm]" />;
   return (
     <header className="pb-2">
-      <div className="flex justify-center"><FirmLogo firm={firm} /></div>
-      <div className="mt-2.5 h-[2px]" style={{ background: GOLD }} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- a static file or a signed S3 link */}
+      <img src={src} alt={alt} className="mx-auto block h-[21mm] w-auto max-w-full object-contain" />
+      <div className="mt-2.5 h-[2px]" style={{ background: MAROON }} />
     </header>
   );
 }
