@@ -668,8 +668,8 @@ type SalesHeader = Audited & {
   total: string;
 };
 
-/** For the staff's reference only: never printed. */
-export type QuotationPhoto = { id: number; url: string };
+/** For the staff's reference only: never printed. A PDF has its file name, a picture none. */
+export type QuotationPhoto = { id: number; url: string; pdf_name?: string };
 
 export type Quotation = SalesHeader & {
   status: "draft" | "sent" | "accepted" | "invoiced" | "expired" | "cancelled";

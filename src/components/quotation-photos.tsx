@@ -1,17 +1,19 @@
 "use client";
 
-import { Camera, ImagePlus, X } from "lucide-react";
+import { Camera, FileText, ImagePlus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CameraDialog, shrink } from "@/components/photo-upload";
+import { ChoosePdf } from "@/components/product-datasheet";
 import { Button } from "@/components/ui";
 import { api, upload } from "@/lib/api";
 import type { Quotation, QuotationPhoto } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 const MOST = 10;
+const isPdf = (file: File) => file.name.toLowerCase().endsWith(".pdf");
 
-/** The reference photos of a quotation being written. Nothing is sent before the quotation itself
+/** The reference photos and PDFs of a quotation being written. Nothing is sent before the quotation itself
  * is saved: `apply` then adds the new ones and takes the removed ones away. */
 export function useQuotationPhotos(initial: QuotationPhoto[]) {
   const [kept, setKept] = useState(initial);
@@ -30,7 +32,7 @@ export function useQuotationPhotos(initial: QuotationPhoto[]) {
     // One by one, each dropped from the list once it is saved: pressing Save again after a
     // failure sends only the rest.
     while (waiting.current.length) {
-      const saved = await upload<Quotation>(`/sales/quotations/${quotation}/photos`, { image: waiting.current[0] });
+      const saved = await upload<Quotation>(`/sales/quotations/${quotation}/photos`, isPdf(waiting.current[0]) ? { file: waiting.current[0] } : { image: waiting.current[0] });
       setKept(saved.photos ?? []);
       change(waiting.current.slice(1));
     }
@@ -49,16 +51,23 @@ export function useQuotationPhotos(initial: QuotationPhoto[]) {
   };
 }
 
-function Tile({ url, onRemove }: { url: string; onRemove?: () => void }) {
+function Tile({ url, pdf, onRemove }: { url: string; /** The file name of a PDF. */ pdf?: string; onRemove?: () => void }) {
   const { t } = useWorkspace();
   return (
     <span className="relative inline-block">
-      <a href={url} target="_blank" rel="noopener" title={t("Open the photo")}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- a local preview or a signed S3 link */}
-        <img src={url} alt={t("Reference photo")} className="size-24 rounded-xl border border-line bg-surface object-cover" />
+      <a href={url} target="_blank" rel="noopener" title={pdf || t("Open the photo")}>
+        {pdf ? (
+          <span className="flex size-24 flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-2 hover:border-accent">
+            <FileText aria-hidden className="size-8 shrink-0 text-link" />
+            <span className="line-clamp-2 w-full text-center text-xs leading-tight font-medium break-words">{pdf}</span>
+          </span>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- a local preview or a signed S3 link
+          <img src={url} alt={t("Reference photo")} className="size-24 rounded-xl border border-line bg-surface object-cover" />
+        )}
       </a>
       {onRemove ? (
-        <button type="button" aria-label={t("Remove photo")} onClick={onRemove} className="absolute -end-2 -top-2 flex size-7 items-center justify-center rounded-full border border-line-strong bg-surface text-ink shadow-sm hover:bg-danger-soft hover:text-danger">
+        <button type="button" aria-label={pdf ? `${t("Remove PDF")} ${pdf}` : t("Remove photo")} onClick={onRemove} className="absolute -end-2 -top-2 flex size-7 items-center justify-center rounded-full border border-line-strong bg-surface text-ink shadow-sm hover:bg-danger-soft hover:text-danger">
           <X aria-hidden className="size-4" />
         </button>
       ) : null}
@@ -69,12 +78,12 @@ function Tile({ url, onRemove }: { url: string; onRemove?: () => void }) {
 function NewTile({ file, onRemove }: { file: File; onRemove: () => void }) {
   const url = useMemo(() => URL.createObjectURL(file), [file]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  return <Tile url={url} onRemove={onRemove} />;
+  return <Tile url={url} pdf={isPdf(file) ? file.name : undefined} onRemove={onRemove} />;
 }
 
 const FRAME = "flex flex-col gap-3 rounded-xl border border-line bg-surface-muted/40 px-4 py-3";
 
-/** In the quotation form: photos for the engineer's own reference. */
+/** In the quotation form: photos and PDFs for the engineer's own reference. */
 export function QuotationPhotosField({ photos }: { photos: ReturnType<typeof useQuotationPhotos> }) {
   const { t } = useWorkspace();
   const input = useRef<HTMLInputElement>(null);
@@ -101,18 +110,19 @@ export function QuotationPhotosField({ photos }: { photos: ReturnType<typeof use
     <section className={FRAME}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-[15px] font-semibold">{t("Reference photos")}</h3>
+          <h3 className="text-[15px] font-semibold">{t("Reference photos and PDFs")}</h3>
           <p className="text-sm text-ink-soft">{t("Only for your own reference. They are not printed and change nothing on the quotation.")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" aria-label={t("Upload photo")} onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; if (files.length) take(files); }} />
           <Button variant="secondary" pending={busy} disabled={full} onClick={() => input.current?.click()}><ImagePlus aria-hidden className="size-4" />{t("Upload photo")}</Button>
           {cameraPossible ? <Button variant="secondary" disabled={full || busy} onClick={() => setCamera(true)}><Camera aria-hidden className="size-4" />{t("Take a photo")}</Button> : null}
+          <ChoosePdf label="Upload PDF" name="Reference PDF" disabled={full || busy} onChoose={(file) => { setProblem(""); photos.add([file]); }} />
         </div>
       </div>
       {photos.count ? (
         <div className="flex flex-wrap gap-4 pt-1">
-          {photos.kept.map((photo) => <Tile key={photo.id} url={photo.url} onRemove={() => photos.remove(photo.id)} />)}
+          {photos.kept.map((photo) => <Tile key={photo.id} url={photo.url} pdf={photo.pdf_name} onRemove={() => photos.remove(photo.id)} />)}
           {photos.added.map((file, index) => <NewTile key={`${index}-${file.size}-${file.lastModified}`} file={file} onRemove={() => photos.drop(file)} />)}
         </div>
       ) : null}
@@ -122,14 +132,14 @@ export function QuotationPhotosField({ photos }: { photos: ReturnType<typeof use
   );
 }
 
-/** On an open quotation: its reference photos, if there are any. */
+/** On an open quotation: its reference photos and PDFs, if there are any. */
 export function QuotationPhotosView({ photos }: { photos?: QuotationPhoto[] }) {
   const { t } = useWorkspace();
   if (!photos?.length) return null;
   return (
     <section className={FRAME}>
-      <h3 className="text-[15px] font-semibold">{t("Reference photos")} <span className="text-sm font-normal text-ink-soft">· {t("not printed")}</span></h3>
-      <div className="flex flex-wrap gap-4">{photos.map((photo) => <Tile key={photo.id} url={photo.url} />)}</div>
+      <h3 className="text-[15px] font-semibold">{t("Reference photos and PDFs")} <span className="text-sm font-normal text-ink-soft">· {t("not printed")}</span></h3>
+      <div className="flex flex-wrap gap-4">{photos.map((photo) => <Tile key={photo.id} url={photo.url} pdf={photo.pdf_name} />)}</div>
     </section>
   );
 }

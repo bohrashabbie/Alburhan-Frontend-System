@@ -12,7 +12,7 @@ import { useWorkspace } from "@/lib/workspace";
 const MOST = 5 * 1024 * 1024;
 
 /** The button that chooses a PDF, with its own check of the file. */
-function ChoosePdf({ label, pending, onChoose }: { label: string; pending?: boolean; onChoose: (file: File) => void }) {
+export function ChoosePdf({ label, name = "Datasheet (PDF)", pending, disabled, onChoose }: { label: string; /** What the PDF is, for screen readers. */ name?: string; pending?: boolean; disabled?: boolean; onChoose: (file: File) => void }) {
   const { t } = useWorkspace();
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState("");
@@ -24,8 +24,8 @@ function ChoosePdf({ label, pending, onChoose }: { label: string; pending?: bool
   };
   return (
     <>
-      <input ref={input} type="file" accept="application/pdf,.pdf" aria-label={t("Datasheet (PDF)")} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) take(file); }} />
-      <Button variant="secondary" pending={pending} onClick={() => input.current?.click()}><Upload aria-hidden className="size-4" />{t(label)}</Button>
+      <input ref={input} type="file" accept="application/pdf,.pdf" aria-label={t(name)} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) take(file); }} />
+      <Button variant="secondary" pending={pending} disabled={disabled} onClick={() => input.current?.click()}><Upload aria-hidden className="size-4" />{t(label)}</Button>
       {problem ? <p className="w-full text-sm text-danger">{t(problem)}</p> : null}
     </>
   );
