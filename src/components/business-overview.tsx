@@ -29,7 +29,7 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
 
 function Figure({ icon: Icon, label, hint, value, chip, bad }: { icon: LucideIcon; label: string; hint: string; value: string; chip: string; bad?: boolean }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-5 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-18px_rgb(23_19_13/0.3)]">
+    <div className="rounded-2xl border border-line bg-surface p-5 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-18px_rgb(74_20_24/0.3)]">
       <div className="flex items-center gap-3">
         <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${chip}`}><Icon aria-hidden className="size-5" strokeWidth={1.9} /></span>
         <span className="text-sm font-semibold text-ink-soft">{label}</span>
@@ -94,7 +94,7 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
   return (
     <>
       <section className="relative overflow-hidden rounded-3xl bg-panel p-6 text-white sm:p-7">
-        <span aria-hidden className="absolute -end-16 -top-24 size-72 rounded-full bg-accent/40 blur-3xl" />
+        <span aria-hidden className="absolute -end-16 -top-24 size-72 rounded-full bg-[#b3262d]/45 blur-3xl" />
         <span aria-hidden className="absolute -bottom-24 start-1/3 size-64 rounded-full bg-gold/20 blur-3xl" />
         <div className="relative grid items-end gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div>
@@ -153,9 +153,9 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
             centre={money(Math.abs(left))}
             format={(v) => money(v)}
             parts={[
-              { label: t("Purchase"), value: Number(data.month_mix.purchase), colour: "#17130d" },
+              { label: t("Purchase"), value: Number(data.month_mix.purchase), colour: "#8a181c" },
               { label: t("Expense"), value: Number(data.month_mix.expense), colour: "#d6a447" },
-              { label: t(left < 0 ? "Short by" : "Left over"), value: Math.max(left, 0), colour: "#ad7f22" },
+              { label: t(left < 0 ? "Short by" : "Left over"), value: Math.max(left, 0), colour: "#c9aaa6" },
             ]}
           />
           <p className="mt-4 rounded-xl bg-surface-muted px-3 py-2 text-center text-sm text-ink-soft">{t("Revenue")} <b className="text-ink">{money(data.month_mix.revenue)}</b></p>

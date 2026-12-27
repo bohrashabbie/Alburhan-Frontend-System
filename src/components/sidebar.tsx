@@ -35,7 +35,7 @@ export function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate
         const Icon = group.icon;
         const active = group.key === current;
         const row = `group/row relative flex h-9 w-full items-center gap-2.5 rounded-xl px-1.5 text-sm transition-colors duration-200 ${
-          active ? "bg-surface font-semibold text-ink shadow-[0_1px_2px_rgb(23_19_13/0.06),0_4px_12px_rgb(23_19_13/0.05)]" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
+          active ? "bg-surface font-semibold text-ink shadow-[0_1px_2px_rgb(74_20_24/0.06),0_4px_12px_rgb(74_20_24/0.05)]" : "text-ink-soft hover:bg-surface/70 hover:text-ink"
         }`;
         const icon = (
           <>

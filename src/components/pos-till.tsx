@@ -51,7 +51,7 @@ function readDraft(register: number): Draft | null {
   }
 }
 
-const CARD = "rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgb(23_19_13/0.04),0_18px_40px_-24px_rgb(23_19_13/0.2)]";
+const CARD = "rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgb(74_20_24/0.04),0_18px_40px_-24px_rgb(74_20_24/0.2)]";
 
 /** A centred message with one action, for the till's "nothing to sell with yet" states. */
 function TillNotice({ icon, title, description, action }: { icon: ReactNode; title: string; description: string; action?: ReactNode }) {
@@ -139,7 +139,7 @@ function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPic
   const { company, locale, name, t } = useWorkspace();
   return (
     <div className="@container shrink-0">
-      <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-1.5 py-1 text-sm whitespace-nowrap shadow-[0_1px_2px_rgb(23_19_13/0.04)]">
+      <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-1.5 py-1 text-sm whitespace-nowrap shadow-[0_1px_2px_rgb(74_20_24/0.04)]">
         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"><Store className="size-4.5" strokeWidth={1.8} /></span>
         <span className="flex shrink-0 items-center gap-1.5 pe-1">
           <span className="hidden text-xs text-ink-soft @4xl:inline">{t("Selling at")}</span>
@@ -206,8 +206,8 @@ function figure(cart: CartLine[], discount: OrderDiscount, shipping: string, tax
 
 const PAY_STYLE: Record<"cash" | "knet" | "link", string> = {
   cash: "bg-gold text-white shadow-[0_8px_18px_-8px_rgb(173_127_34/0.7)] hover:bg-gold-strong",
-  knet: "bg-panel text-white shadow-[0_8px_18px_-8px_rgb(23_19_13/0.6)] hover:bg-panel-soft",
-  link: "bg-accent text-on-accent shadow-[0_8px_18px_-8px_rgb(194_143_50/0.6)] hover:bg-accent-strong",
+  knet: "bg-ink text-white shadow-[0_8px_18px_-8px_rgb(74_20_24/0.6)] hover:bg-ink/85",
+  link: "bg-accent text-on-accent shadow-[0_8px_18px_-8px_rgb(138_24_28/0.6)] hover:bg-accent-strong",
 };
 const PAY_ICON: Record<PosMethod, typeof Banknote> = { cash: Banknote, knet: CreditCard, card: CreditCard, link: Link2, gift_card: CreditCard };
 
@@ -451,7 +451,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
                   <li key={line.product.id} ref={isOpen ? openLine : undefined} className={`cart-in transition-colors ${isOpen ? "bg-accent-soft/45" : ""}`}>
                     {/* The line reads as text; a tap opens its quantity, price and remove. */}
                     <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : line.product.id)} className={`flex w-full items-center gap-2.5 px-2.5 py-1.5 text-start ${isOpen ? "" : "hover:bg-surface-muted/60"}`}>
-                      <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl px-1.5 text-[13px] font-bold tabular-nums transition-colors ${isOpen ? "bg-accent text-on-accent shadow-[0_6px_14px_-8px_rgb(194_143_50/0.8)]" : "bg-surface-muted text-ink"}`}>{trimQty(line.quantity || "0")}</span>
+                      <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl px-1.5 text-[13px] font-bold tabular-nums transition-colors ${isOpen ? "bg-accent text-on-accent shadow-[0_6px_14px_-8px_rgb(138_24_28/0.8)]" : "bg-surface-muted text-ink"}`}>{trimQty(line.quantity || "0")}</span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-sm leading-5 font-semibold text-ink" title={title}>{title}</span>
                         <span className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-ink-soft tabular-nums">

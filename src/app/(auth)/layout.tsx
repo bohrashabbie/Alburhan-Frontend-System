@@ -11,7 +11,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       <aside
         aria-hidden
-        className="relative hidden overflow-hidden bg-black lg:block lg:[border-start-start-radius:9%_100%]"
+        className="relative hidden overflow-hidden bg-panel lg:block lg:[border-start-start-radius:9%_100%]"
       >
         <BrandHero />
       </aside>

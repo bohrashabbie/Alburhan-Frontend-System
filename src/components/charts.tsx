@@ -10,7 +10,7 @@ import { useWorkspace } from "@/lib/workspace";
  * the chart in the page (see the dashboard). Single-series charts carry no legend.
  */
 
-const SERIES = "#b98126";
+const SERIES = "#8a181c";
 const MUTED = "#e3c3c5";
 
 export type Point = { label: string; value: number; hint?: string };
@@ -111,7 +111,7 @@ function compact(value: number) {
   return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
 }
 
-const SECOND = "#ad7f22";
+const SECOND = "#d6a447";
 
 export type PairPoint = { label: string; hint?: string; first: number; second: number };
 

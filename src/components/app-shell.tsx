@@ -298,7 +298,7 @@ function Shell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setPalette(true)}
           aria-label={t("Search or jump to…")}
-          className="mx-auto flex h-9 min-w-0 items-center gap-2.5 rounded-xl border border-line bg-surface text-sm text-ink-faint shadow-[0_1px_2px_rgb(23_19_13/0.04)] transition-colors hover:border-ink-faint hover:bg-surface max-sm:me-0 max-sm:w-9 max-sm:shrink-0 max-sm:justify-center sm:w-full sm:max-w-md sm:px-4"
+          className="mx-auto flex h-9 min-w-0 items-center gap-2.5 rounded-xl border border-line bg-surface text-sm text-ink-faint shadow-[0_1px_2px_rgb(74_20_24/0.04)] transition-colors hover:border-ink-faint hover:bg-surface max-sm:me-0 max-sm:w-9 max-sm:shrink-0 max-sm:justify-center sm:w-full sm:max-w-md sm:px-4"
         >
           {/* On a phone only the magnifier shows: a squeezed "S…" helps nobody. */}
           <Search aria-hidden className="size-4 shrink-0 max-sm:size-5 max-sm:text-ink-soft" />
@@ -307,7 +307,7 @@ function Shell({ children }: { children: ReactNode }) {
         </button>
         <div className="flex shrink-0 items-center gap-2">
           {can("pos.sale.create") ? (
-            <Link href="/till" title={t("Open the till")} className="inline-flex h-9 items-center gap-2 rounded-xl bg-accent px-3.5 text-sm font-bold text-on-accent shadow-[0_6px_16px_-6px_rgb(194_143_50/0.55)] transition-[background-color,transform] hover:bg-accent-strong active:scale-[0.98]">
+            <Link href="/till" title={t("Open the till")} className="inline-flex h-9 items-center gap-2 rounded-xl bg-accent px-3.5 text-sm font-bold text-on-accent shadow-[0_6px_16px_-6px_rgb(138_24_28/0.55)] transition-[background-color,transform] hover:bg-accent-strong active:scale-[0.98]">
               <ShoppingCart aria-hidden className="size-[18px]" />
               <span className="hidden sm:inline">POS</span>
             </Link>

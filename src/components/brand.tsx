@@ -4,7 +4,7 @@ import { useId } from "react";
 
 import { KUWAIT_TOWERS, SKYLINE } from "@/components/brand-art";
 
-/** "dark" sits on the black frame and glows; "light" is the deep-gold print of it for white pages. */
+/** "dark" sits on the wine frame and glows; "light" is the deep-gold print of it for white pages. */
 type Tone = "dark" | "light";
 
 const COLOURS: Record<Tone, { city: [string, string]; towers: [string, string]; water: string }> = {
@@ -77,12 +77,12 @@ export function Skyline({
 }
 
 /** The company's logo: the round "B" with its name in Arabic and English, the same file as on the
- * prints. It is dark maroon, so on the black frame it stands on a white plate. */
+ * prints. It is dark maroon, so on the wine frame it stands on a white plate. */
 const LOGO = "/letterhead/al-burhan.png";
 const MARK = "/letterhead/al-burhan-mark.png";
 const NAME = "Al-Burhan Regional Co.";
 
-/** The logo for the top bars and above the forms. In the black bars a phone shows only the round "B". */
+/** The logo for the top bars and above the forms. In the wine bars a phone shows only the round "B". */
 export function Brand({ large = false, tone = "dark" }: { large?: boolean; tone?: Tone }) {
   if (tone === "light") {
     // eslint-disable-next-line @next/next/no-img-element -- a small static file
@@ -101,9 +101,9 @@ export function Brand({ large = false, tone = "dark" }: { large?: boolean; tone?
 /** The sign-in artwork: the logo on a white plate over the city on the water, at night. */
 export function BrandHero() {
   return (
-    <div className="relative flex h-full flex-col items-center justify-center overflow-hidden bg-[#050403] text-center">
+    <div className="relative flex h-full flex-col items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#5b1418_0%,#3a0a0e_60%,#260507_100%)] text-center">
       {/* The warm light the city throws up into the night sky. */}
-      <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-[radial-gradient(60%_55%_at_50%_100%,rgb(214_140_45/0.28),transparent_70%)]" />
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-[radial-gradient(60%_55%_at_50%_100%,rgb(224_120_60/0.32),transparent_70%)]" />
       <div className="brand-hero-in relative flex w-full flex-col items-center px-10 pb-[24vh]">
         <span className="w-[min(30rem,86%)] rounded-2xl bg-white px-7 py-6 shadow-[0_0_60px_rgb(255_170_70/0.18)]">
           {/* eslint-disable-next-line @next/next/no-img-element -- a small static file */}

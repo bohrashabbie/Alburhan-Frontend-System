@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  /* Onyx and gold, a black frame (top bar, till bar, sign-in) with the accents glowing
-     in it; warm ivory pages; gold for the main action, with dark text on it (white on gold does not
-     read). Deep bronze for links and gold text on white. Green shows only as "done"; orange and red
-     only as a status. */
-  --canvas: #f3efe6;
+  /* The colours of the Al-Burhan logo: its maroon (#8a181c) for the main action, links and the
+     active item, a deep wine of it for the frame (top bar, till bar, sign-in), and warm white
+     pages. Gold is the second colour: it lights the frame and marks what is special. Green shows
+     only as "done"; orange and a much brighter red only as a status. */
+  --canvas: #f7f2f0;
   --surface: #ffffff;
-  --surface-muted: #f5f0e6;
-  --ink: #17130d;
-  --ink-soft: #5b5447;
-  --ink-faint: #928979;
-  --line: #e7dfd0;
-  --line-strong: #d4c9b4;
-  --accent: #d6a447;
-  --accent-strong: #c28f32;
-  --accent-soft: #faf0d8;
-  --on-accent: #1b1407;
-  --panel: #0d0b08;
-  --panel-soft: #211c14;
-  --panel-ink: #fff6e3;
-  --panel-ink-soft: #c2b59c;
+  --surface-muted: #f9f3f1;
+  --ink: #241416;
+  --ink-soft: #645250;
+  --ink-faint: #9a8583;
+  --line: #eee0dd;
+  --line-strong: #dcc9c5;
+  --accent: #8a181c;
+  --accent-strong: #6d1115;
+  --accent-soft: #fbeceb;
+  --on-accent: #ffffff;
+  --panel: #3f0b0f;
+  --panel-soft: #5b1418;
+  --panel-ink: #fff4f1;
+  --panel-ink-soft: #dfbfbb;
   --danger: #d92d20;
   --danger-soft: #fee9e7;
   --warning: #c2410c;
@@ -32,31 +32,35 @@
   --gold-strong: #87590f;
   --gold-soft: #f8edd5;
   /* The border of the field you are typing in. */
-  --focus: #17130d;
+  --focus: #4a1a1d;
   /* Text links, gold text on white and the active menu item. */
-  --link: #8a5a12;
+  --link: #8a181c;
   /* Light blue for appointments and team headings on the calendar. */
   --sky: #dbeafe;
   --sky-strong: #60a5fa;
 }
 
 /*
- * The black frame: the same names, dark values. Everything inside (search box, chips, menus opened
- * from it) takes the dark look without its own classes.
+ * The wine frame: the same names, dark values, with gold as its accent (maroon would not show on
+ * it). Everything inside (search box, chips, menus opened from it) takes the dark look without its
+ * own classes.
  */
 .frame-dark {
-  --surface: #1c1812;
-  --surface-muted: #2a241a;
-  --ink: #fbf1dc;
-  --ink-soft: #d0c2a6;
-  --ink-faint: #93876f;
-  --line: rgb(243 207 143 / 0.16);
-  --line-strong: rgb(243 207 143 / 0.28);
-  --link: #f3cf8f;
-  --focus: #f3cf8f;
-  --accent-soft: rgb(214 164 71 / 0.16);
+  --surface: #55161a;
+  --surface-muted: #682126;
+  --ink: #fff3ef;
+  --ink-soft: #ecd0cb;
+  --ink-faint: #c39b97;
+  --line: rgb(255 222 214 / 0.16);
+  --line-strong: rgb(255 222 214 / 0.28);
+  --link: #f5cf86;
+  --focus: #f5cf86;
+  --accent: #e3b04e;
+  --accent-strong: #f0c469;
+  --accent-soft: rgb(227 176 78 / 0.18);
+  --on-accent: #2b0a0c;
   color: var(--ink);
-  background-color: var(--panel);
+  background: linear-gradient(100deg, #330709 0%, #57131a 55%, #3f0b0f 100%);
   color-scheme: dark;
 }
 
@@ -114,16 +118,16 @@ body::after {
   pointer-events: none;
 }
 body::before {
-  background-image: radial-gradient(rgb(23 19 13 / 0.06) 1px, transparent 1px);
+  background-image: radial-gradient(rgb(74 20 24 / 0.06) 1px, transparent 1px);
   background-size: 22px 22px;
   mask-image: linear-gradient(180deg, #000 0%, transparent 70%);
 }
 body::after {
   inset: -20%;
   background:
-    radial-gradient(38rem 26rem at 82% 12%, rgb(214 164 71 / 0.10), transparent 65%),
-    radial-gradient(42rem 30rem at 12% 88%, rgb(23 19 13 / 0.06), transparent 65%),
-    radial-gradient(30rem 22rem at 55% 45%, rgb(214 164 71 / 0.07), transparent 65%);
+    radial-gradient(38rem 26rem at 82% 12%, rgb(138 24 28 / 0.08), transparent 65%),
+    radial-gradient(42rem 30rem at 12% 88%, rgb(74 20 24 / 0.06), transparent 65%),
+    radial-gradient(30rem 22rem at 55% 45%, rgb(214 164 71 / 0.09), transparent 65%);
   animation: backdrop-drift 48s ease-in-out infinite alternate;
 }
 @keyframes backdrop-drift {
@@ -148,14 +152,14 @@ body::after {
 
 /*
  * Focus is shown once, calmly, on the thing that has it:
- * - buttons, links and tick boxes reached with the keyboard get a thin, soft midnight outline;
+ * - buttons, links and tick boxes reached with the keyboard get a thin, soft dark outline;
  * - text fields, dropdowns and text areas show it through their own border and a faint halo, so
  *   typing never draws a box around the text and nothing around the field (a label, a card, a
- *   store chip) lights up with it. The border turns midnight, not maroon, so a field you are typing
+ *   store chip) lights up with it. The border turns dark, not red, so a field you are typing
  *   in never looks like a field with a mistake in it (mistakes are red).
  */
 :focus-visible {
-  outline: 2px solid rgb(23 19 13 / 0.35);
+  outline: 2px solid rgb(74 20 24 / 0.35);
   outline-offset: 2px;
 }
 /* Inside menus that clip their overflow (the side menu folds), the outline is drawn just inside. */
@@ -179,7 +183,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="
 select:focus,
 textarea:focus {
   border-color: var(--focus);
-  box-shadow: 0 0 0 3px rgb(23 19 13 / 0.08);
+  box-shadow: 0 0 0 3px rgb(74 20 24 / 0.08);
 }
 /*
  * A box that draws the border for a bare input inside it (a search pill, a phone number with its
@@ -188,7 +192,7 @@ textarea:focus {
  */
 .field-box:has(input:focus) {
   border-color: var(--focus);
-  box-shadow: 0 0 0 3px rgb(23 19 13 / 0.08);
+  box-shadow: 0 0 0 3px rgb(74 20 24 / 0.08);
 }
 .field-box input:focus {
   border-color: transparent !important;
@@ -333,7 +337,7 @@ dialog.slide-panel[data-closing]::backdrop {
   }
 }
 
-/* No outline box on the black panels: the hover and active backgrounds already show where you are. */
+/* No outline box on the wine panels: the hover and active backgrounds already show where you are. */
 .bg-panel :focus-visible {
   outline: none;
 }
@@ -451,11 +455,11 @@ select.control-select {
 
 /* Product tiles on the till. */
 .pos-tile {
-  box-shadow: 0 1px 1px rgb(23 19 13 / 0.03);
+  box-shadow: 0 1px 1px rgb(74 20 24 / 0.03);
   transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s, border-color 0.15s;
 }
 .pos-tile:hover {
-  box-shadow: 0 10px 22px -14px rgb(23 19 13 / 0.35);
+  box-shadow: 0 10px 22px -14px rgb(74 20 24 / 0.35);
   transform: translateY(-1px);
 }
 .pos-tile:active {
@@ -636,7 +640,7 @@ input.input-bare:focus {
   background: var(--panel);
 }
 .grand-total {
-  background: var(--panel);
+  background: linear-gradient(110deg, #330709, #641319 70%, #4a0d11);
 }
 
 /*
@@ -649,7 +653,7 @@ input.input-bare:focus {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: rgb(255 255 255 / 0.92);
-  box-shadow: 0 1px 2px rgb(23 19 13 / 0.04), 0 18px 40px -24px rgb(23 19 13 / 0.18);
+  box-shadow: 0 1px 2px rgb(74 20 24 / 0.04), 0 18px 40px -24px rgb(74 20 24 / 0.18);
   /* Thin edges and tight rows: the page is for its content, so as many rows as fit are on screen. */
   padding: 0.75rem 1rem;
 }
@@ -674,7 +678,7 @@ input.input-bare:focus {
   padding-bottom: 0.35rem;
 }
 .page-sheet table tbody tr:nth-child(even) {
-  background: rgb(240 237 233 / 0.45);
+  background: rgb(249 242 240 / 0.6);
 }
 .page-sheet table tbody tr {
   transition: background-color 0.15s;
@@ -721,7 +725,7 @@ table:has(> tbody > tr:first-child > td:nth-child(14).text-end) > thead > tr > t
   transition: box-shadow 0.2s, transform 0.2s;
 }
 .page-sheet section.rounded-2xl:hover {
-  box-shadow: 0 10px 28px -18px rgb(23 19 13 / 0.28);
+  box-shadow: 0 10px 28px -18px rgb(74 20 24 / 0.28);
 }
 @media print {
   .page-sheet {

@@ -24,7 +24,7 @@ const BUTTON_BASE =
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-[background-color,box-shadow,transform] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
 
 const BUTTON_VARIANTS = {
-  primary: "bg-accent text-on-accent shadow-[0_6px_16px_-6px_rgb(194_143_50/0.55)] hover:bg-accent-strong",
+  primary: "bg-accent text-on-accent shadow-[0_6px_16px_-6px_rgb(138_24_28/0.55)] hover:bg-accent-strong",
   secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-muted",
   ghost: "text-ink-soft hover:bg-surface-muted hover:text-ink",
   danger: "border border-danger/30 bg-surface text-danger hover:bg-danger-soft",
@@ -343,7 +343,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
       {pill ? (
         <span
           aria-hidden
-          className="segmented-pill absolute top-0.5 bottom-0.5 rounded-full bg-accent shadow-[0_6px_14px_-6px_rgb(194_143_50/0.6)]"
+          className="segmented-pill absolute top-0.5 bottom-0.5 rounded-full bg-accent shadow-[0_6px_14px_-6px_rgb(138_24_28/0.6)]"
           style={{ left: pill.left, right: pill.right, transition: pill.forward ? `right ${fast}, left ${slow}` : `left ${fast}, right ${slow}` }}
         />
       ) : null}
