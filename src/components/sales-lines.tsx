@@ -220,11 +220,12 @@ export function SalesLinesEditor({
       <div className="overflow-visible rounded-xl border border-line">
         <table className="w-full table-fixed text-sm">
           <colgroup>
-            <col className="w-[34%]" />
+            {/* Wider when each line names its stores, so their names can be read in full. */}
+            <col className={stores ? "w-[41%]" : "w-[34%]"} />
             <col className="w-[11%]" />
-            <col className="w-[15%]" />
-            <col className="w-[11%]" />
-            <col className="w-[10%]" />
+            <col className={stores ? "w-[13%]" : "w-[15%]"} />
+            <col className={stores ? "w-[7.5%]" : "w-[11%]"} />
+            <col className={stores ? "w-[7.5%]" : "w-[10%]"} />
             <col />
             <col className="w-11" />
           </colgroup>
