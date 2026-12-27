@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, Eye, FileText, Pencil, Trash2, Truck, Undo2, Wallet, Warehouse, XCircle, Printer } from "lucide-react";
+import { Banknote, Eye, FileText, Pencil, Truck, Undo2, Wallet, Warehouse, XCircle, Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -10,7 +10,7 @@ import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, missi
 import { LegacyDetails } from "@/components/previous-system";
 import { PrintLink } from "@/components/print-link";
 import { InvoiceReservation, ReserveField, useReserve } from "@/components/reserve-stock";
-import { Button, Drawer, ErrorBanner, Loading, Menu, MenuDivider, MenuItem, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
+import { Button, Drawer, ErrorBanner, Loading, Menu, MenuItem, Modal, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, withQuery } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
@@ -20,11 +20,10 @@ import { DeliveryStatus, SalesStatus, today } from "@/lib/sales";
 import type { Currency, Customer, CustomerBalance, Invoice, InvoiceLine, LegacyDocument, Page, Receipt, TakenFrom } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
-/** New and draft invoices; with `amend`, a posted invoice is changed in place: its goods come
- * back, it is booked again under its own number and the stores are updated. */
-function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean; onDone: () => void }) {
-  const { company, branch, branches, can, isAdmin, name, t } = useWorkspace();
-  const router = useRouter();
+/** New and draft invoices. A posted invoice is never edited or deleted (owner's decision, Dec 2026):
+ * it is corrected with a return, or on a dummy invoice or delivery note made from it. */
+function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
+  const { company, branch, branches, can, name, t } = useWorkspace();
   const warehouses = useWarehouses();
   const currencies = useResource<Page<Currency>>("/organization/currencies?page_size=500&is_active=true");
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -51,8 +50,7 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
   const [shipping, setShipping] = useState(Number(doc?.shipping) ? String(doc?.shipping) : "");
   const [staffNote, setStaffNote] = useState(doc?.staff_note ?? "");
   const save = useAction();
-  const remove = useAction();
-  const reserve = useReserve({ permission: "sales.invoice.freeze", held: doc?.frozen_warehouse, suggested: warehouse, show: !(amend && doc?.delivery_status === "delivered") });
+  const reserve = useReserve({ permission: "sales.invoice.freeze", held: doc?.frozen_warehouse, suggested: warehouse });
   const decimals = decimalsOf(company.currency);
   const lineDecimals = decimalsOf(currency);
   const sums = totals(lines, lineDecimals);
@@ -77,39 +75,13 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
     setDraft(invoice);
     return invoice;
   };
-  const saveDraft = () => save.run(async () => { check(); if (amend && doc) await api.patch<Invoice>(`/sales/invoices/${doc.id}/amend`, payload()); else await persist(); onDone(); });
+  const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () =>
     save.run(async () => {
       const invoice = await persist();
       await api.post(`/sales/invoices/${invoice.id}/post`);
       onDone();
     });
-  // As on the previous system's Update Sale: a dummy bill is a copy of what is on the screen
-  // (the invoice's own number as its reference) that books nothing; the invoice is not changed.
-  const dummyBill = () => {
-    const tab = window.open("", "_blank");
-    return save.run(async () => {
-      try {
-        const made = await api.post<{ id: number }>("/sales/quotations", { company: company.id, branch: Number(branchId), customer: customerId, date, currency, reference: doc?.number ?? reference, notes, ...terms, lines: toPayload(lines), is_proforma: true });
-        if (tab) tab.location.href = `/print/quotation/${made.id}`;
-      } catch (error) {
-        tab?.close();
-        throw error;
-      }
-    });
-  };
-  const noteId = doc?.lines.flatMap((line) => (line as InvoiceLine).taken_from ?? []).find((row) => row.status === "posted")?.delivery;
-  const deliveryNote = () => {
-    if (noteId) window.open(`/print/delivery/${noteId}`, "_blank", "noopener");
-    else if (doc) router.push(`/sales/deliveries?invoice=${doc.id}`);
-  };
-  const destroy = () =>
-    remove.run(async () => {
-      if (!doc || !window.confirm("Delete this draft invoice?")) return;
-      await api.delete(`/sales/invoices/${doc.id}`);
-      onDone();
-    });
-
   const formId = "invoice-form";
   return (
     <Drawer
@@ -117,22 +89,18 @@ function Editor({ doc, amend = false, onDone }: { doc?: Invoice; amend?: boolean
       large
       wide
       onClose={onDone}
-      title={amend && doc ? `${t("Edit")} ${doc.number}` : doc ? t("Draft invoice") : t("New invoice")}
+      title={doc ? t("Draft invoice") : t("New invoice")}
       footer={
         <div className="flex items-center gap-2">
-          {doc && isAdmin && !amend ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
-          {amend ? <Button variant="secondary" pending={save.pending} onClick={dummyBill}><FileText aria-hidden className="size-4" />{t("Generate Dummy Bill")}</Button> : null}
-          {amend ? <Button variant="secondary" onClick={deliveryNote}><Truck aria-hidden className="size-4" />{t("Generate Delivery Note")}</Button> : null}
           <span className="flex-1" />
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
-          {amend ? <Button type="submit" form={formId} pending={save.pending}>{t("Save changes")}</Button> : <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>}
-          {!amend && can("sales.invoice.post") ? <Button pending={save.pending} onClick={saveAndPost}>{t("Post")}</Button> : null}
+          <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>
+          {can("sales.invoice.post") ? <Button pending={save.pending} onClick={saveAndPost}>{t("Post")}</Button> : null}
         </div>
       }
     >
       <form id={formId} onSubmit={onSubmit(saveDraft)} className="profile-section flex flex-col gap-5 pb-6">
-        <ErrorBanner error={save.error ?? remove.error} />
-        {amend ? <p className="rounded-xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">{t("You are changing a posted invoice. Stock and accounts are corrected when you save. What is already paid stays on the invoice.")}</p> : null}
+        <ErrorBanner error={save.error} />
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             {doc && !customer ? (
@@ -391,109 +359,73 @@ function StoresTaken({ lines }: { lines: InvoiceLine[] }) {
 const ITEM = "flex items-center gap-2.5";
 const METHOD_NAME: Record<string, string> = { cash: "Cash", knet: "KNET", card: "Card", bank_transfer: "Bank transfer", cheque: "Cheque", link: "Link" };
 
-/** The row's Action menu, as in the previous system: print, view, edit, payments, delete. */
+/** The row's Action menu, print, view, dummy bill, delivery note, payments. No edit or delete. */
 /** A row of the invoice list: one of this system's invoices, or one made in the previous system
  * (`source: "old"`, a minus id). An old one that was unpaid at the move names the invoice here
  * that takes its payment (`live_invoice`). */
 type Row = Invoice & { source?: "new" | "old"; live_invoice?: number | null; sale_status?: string; details?: LegacyDocument["details"] };
 const asLegacy = (row: Row): LegacyDocument => ({ id: -row.id, kind: "sale", number: row.number, date: row.date, party: row.customer_name, phone: row.customer_phone ?? "", warehouse: row.branch_name, status: row.sale_status ?? "", payment_status: "", total: row.total, paid: row.amount_paid, due: row.amount_due, details: row.details ?? {} });
 
-function RowActions({ row, open, reload, onPayments, onEdit }: { row: Row; open: () => void; reload: () => void; onPayments: () => void; onEdit: () => void }) {
-  const { can, isAdmin, t } = useWorkspace();
+function RowActions({ row, open, onPayments }: { row: Row; open: () => void; onPayments: () => void }) {
+  const { can, t } = useWorkspace();
   const router = useRouter();
   const { company } = useWorkspace();
   if (row.source === "old") {
-    const destroyOld = async () => {
-      if (!window.confirm(`${row.number} ${t("Delete this old invoice? It is removed from the list for good.")}`)) return;
-      try {
-        await api.delete(`/sales/invoices/old/${-row.id}?company=${company.id}`);
-        reload();
-      } catch (error) {
-        window.alert((error as { message?: string }).message ?? t("Could not delete this invoice."));
-      }
-    };
     const printOld = (query = "") => window.open(`/print/old/${-row.id}?n=${encodeURIComponent(row.number)}${query}`, "_blank", "noopener");
     return (
       <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-8 px-3 text-[13px]">
         <MenuItem onClick={() => printOld()}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem>
         <MenuItem onClick={() => printOld("&lang=ar")}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem>
         <MenuItem onClick={open}><span className={ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
-        {isAdmin ? <MenuItem onClick={onEdit}><span className={ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
         <MenuItem onClick={onPayments}><span className={ITEM}><Wallet aria-hidden className="size-4" />{t("View Payment")}</span></MenuItem>
         {row.live_invoice && Number(row.amount_due) > 0 && can("sales.receipt.create") ? (
           <MenuItem onClick={() => router.push(`/sales/receipts?invoice=${row.live_invoice}`)}><span className={ITEM}><Banknote aria-hidden className="size-4" />{t("Add Payment")}</span></MenuItem>
-        ) : null}
-        {isAdmin ? (
-          <>
-            <MenuDivider />
-            <MenuItem onClick={destroyOld}><span className={`${ITEM} text-danger`}><Trash2 aria-hidden className="size-4" />{t("Delete")}</span></MenuItem>
-          </>
         ) : null}
       </Menu>
     );
   }
   const draft = row.status === "draft";
   const print = (query = "") => window.open(`/print/invoice/${row.id}${query}`, "_blank", "noopener");
-  const destroy = async () => {
-    const message = draft ? t("Delete this draft invoice?") : t("Delete this invoice? Goods delivered on it come back into stock, and it is cancelled.");
-    if (!window.confirm(`${row.number || ""} ${message}`.trim())) return;
+  const made = !draft && row.status !== "cancelled";
+  // A dummy bill is a copy of the invoice, with its number as the reference, that books nothing.
+  // The tab is opened before saving, or the browser would block it as a pop-up.
+  const dummyBill = async () => {
+    const tab = window.open("", "_blank");
     try {
-      if (draft) await api.delete(`/sales/invoices/${row.id}`);
-      else await api.post(`/sales/invoices/${row.id}/remove`);
-      reload();
+      const goods = row.lines.filter((line) => line.sku !== "SHIPPING").map((line) => ({ ...line, discount_percent: line.line_discount_percent ?? line.discount_percent }));
+      const bill = await api.post<{ id: number }>("/sales/quotations", {
+        company: company.id, branch: row.branch, customer: row.customer, date: row.date, currency: row.currency, reference: row.number, notes: row.notes,
+        order_discount_type: row.order_discount_type ?? "flat", order_discount_value: row.order_discount_value ?? "0", shipping: row.shipping ?? "0",
+        lines: toPayload(fromSalesLines(goods)), is_proforma: true,
+      });
+      if (tab) tab.location.href = `/print/quotation/${bill.id}`;
     } catch (error) {
-      window.alert((error as { message?: string }).message ?? t("Could not delete this invoice."));
+      tab?.close();
+      window.alert((error as { message?: string }).message ?? t("Could not make the dummy bill."));
     }
+  };
+  const noteId = row.lines.flatMap((line) => (line as InvoiceLine).taken_from ?? []).find((taken) => taken.status === "posted")?.delivery;
+  const deliveryNote = () => {
+    if (noteId) window.open(`/print/delivery/${noteId}`, "_blank", "noopener");
+    else router.push(`/sales/deliveries?invoice=${row.id}`);
   };
   return (
     <Menu label={t("Action")} align="end" ariaLabel={`${t("Action")} ${row.number}`} className="h-8 px-3 text-[13px]">
       {!draft ? <MenuItem onClick={() => print()}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice")}</span></MenuItem> : null}
       {!draft ? <MenuItem onClick={() => print("?lang=ar")}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Invoice (Ar)")}</span></MenuItem> : null}
-      <MenuItem onClick={open}><span className={ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem>
-      {!draft && row.status !== "cancelled" && !Number(row.amount_credited) && can("sales.invoice.update") ? <MenuItem onClick={onEdit}><span className={ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
-      {draft && can("sales.invoice.update") ? <MenuItem onClick={open}><span className={ITEM}><Pencil aria-hidden className="size-4" />{t("Edit")}</span></MenuItem> : null}
+      {!draft ? <MenuItem onClick={open}><span className={ITEM}><Eye aria-hidden className="size-4" />{t("View")}</span></MenuItem> : null}
+      {draft && can("sales.invoice.update") ? <MenuItem onClick={open}><span className={ITEM}><Pencil aria-hidden className="size-4" />{t("Complete draft")}</span></MenuItem> : null}
+      {made && can("sales.quotation.create") ? <MenuItem onClick={dummyBill}><span className={ITEM}><FileText aria-hidden className="size-4" />{t("Generate Dummy Bill")}</span></MenuItem> : null}
+      {made && (noteId || can("sales.delivery.create")) ? <MenuItem onClick={deliveryNote}><span className={ITEM}><Truck aria-hidden className="size-4" />{t("Generate Delivery Note")}</span></MenuItem> : null}
       {!draft ? <MenuItem onClick={onPayments}><span className={ITEM}><Wallet aria-hidden className="size-4" />{t("View Payment")}</span></MenuItem> : null}
       {!draft && row.status !== "cancelled" && Number(row.amount_due) > 0 && can("sales.receipt.create") ? (
         <MenuItem onClick={() => router.push(`/sales/receipts?invoice=${row.id}`)}><span className={ITEM}><Banknote aria-hidden className="size-4" />{t("Add Payment")}</span></MenuItem>
-      ) : null}
-      {isAdmin && row.status !== "cancelled" ? (
-        <>
-          <MenuDivider />
-          <MenuItem onClick={destroy}><span className={`${ITEM} text-danger`}><Trash2 aria-hidden className="size-4" />{t("Delete")}</span></MenuItem>
-        </>
       ) : null}
     </Menu>
   );
 }
 
 /** What has been paid against one invoice. */
-/** Correct an invoice of the previous system (administrators): who it was for, the date, the
- * note. It is history; stock and accounts are not touched. */
-function OldEditor({ row, onDone }: { row: Row; onDone: (changed: boolean) => void }) {
-  const { company, t } = useWorkspace();
-  const [party, setParty] = useState(row.customer_name);
-  const [phone, setPhone] = useState(row.customer_phone ?? "");
-  const [date, setDate] = useState(row.date ?? "");
-  const [note, setNote] = useState(typeof row.details?.sale_note === "string" ? row.details.sale_note : "");
-  const save = useAction();
-  const submit = () => save.run(async () => { await api.patch(`/sales/invoices/old/${-row.id}?company=${company.id}`, { party, phone, date, note }); onDone(true); });
-  return (
-    <Modal open onClose={() => onDone(false)} title={`${t("Edit")} ${row.number}`}>
-      <form onSubmit={onSubmit(submit)} className="flex flex-col gap-4">
-        <ErrorBanner error={save.error} />
-        <TextField label={t("Customer")} value={party} onChange={(e) => setParty(e.target.value)} />
-        <TextField label={t("Phone")} value={phone} onChange={(e) => setPhone(e.target.value)} />
-        <TextField label={t("Date")} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <TextAreaField label={t("Notes")} value={note} onChange={(e) => setNote(e.target.value)} />
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => onDone(false)}>{t("Cancel")}</Button>
-          <Button type="submit" pending={save.pending}>{t("Save changes")}</Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
 /** Payments of an invoice made in the previous system, as that system recorded them; what is
  * still owed is paid here against the invoice that carries the debt. */
 function OldPayments({ row, onClose }: { row: Row; onClose: () => void }) {
@@ -593,7 +525,6 @@ function InvoicesList() {
   const { t } = useWorkspace();
   const [paidBy, setPaidBy] = useState("");
   const [payments, setPayments] = useState<Row | null>(null);
-  const [editing, setEditing] = useState<{ row: Row; reload: () => void } | null>(null);
   return (
     <>
       <DocumentList<Row>
@@ -624,7 +555,7 @@ function InvoicesList() {
           { label: "Delivery", render: (row) => (row.source === "old" ? <span className="text-ink-faint">—</span> : <DeliveryStatus status={row.delivery_status} />) },
           { label: "Status", render: (row) => <SalesStatus status={row.status} posted="Unpaid" /> },
         ]}
-        rowActions={(row, { open, reload }) => <RowActions row={row} open={open} reload={reload} onPayments={() => setPayments(row)} onEdit={() => setEditing({ row, reload })} />}
+        rowActions={(row, { open }) => <RowActions row={row} open={open} onPayments={() => setPayments(row)} />}
         renderOpen={(open, close) =>
           open === "new" ? <Editor onDone={close} /> : open.source === "old" ? (
             <LegacyDetails doc={asLegacy(open)} onClose={close}>
@@ -637,7 +568,6 @@ function InvoicesList() {
           ) : open.status === "draft" ? <Editor key={open.id} doc={open} onDone={close} /> : <Viewer key={open.id} doc={open} onDone={close} />
         }
       />
-      {editing ? (editing.row.source === "old" ? <OldEditor row={editing.row} onDone={(changed) => { if (changed) editing.reload(); setEditing(null); }} /> : <Editor key={editing.row.id} doc={editing.row} amend onDone={() => { editing.reload(); setEditing(null); }} />) : null}
       {payments ? (payments.source === "old" ? <OldPayments row={payments} onClose={() => setPayments(null)} /> : <Payments invoice={payments} onClose={() => setPayments(null)} />) : null}
     </>
   );

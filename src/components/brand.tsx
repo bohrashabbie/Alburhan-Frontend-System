@@ -4,8 +4,9 @@ import { useId } from "react";
 
 import { KUWAIT_TOWERS, LETTERS, SKYLINE } from "@/components/brand-art";
 
-/** "dark" sits on the black frame and glows; "light" is the deep-gold print of it for white pages. */
-type Tone = "dark" | "light";
+/** "dark" sits on the black frame and glows; "light" is the deep-gold print of it for white pages;
+ * "mono" is solid black, for the thermal receipt printers. */
+type Tone = "dark" | "light" | "mono";
 
 const COLOURS: Record<Tone, { letters: [string, string, string]; city: [string, string]; towers: [string, string]; water: string }> = {
   dark: {
@@ -20,6 +21,7 @@ const COLOURS: Record<Tone, { letters: [string, string, string]; city: [string, 
     towers: ["#d9a54d", "#9a6618"],
     water: "#b07a24",
   },
+  mono: { letters: ["#000", "#000", "#000"], city: ["#000", "#000"], towers: ["#000", "#000"], water: "#000" },
 };
 
 /** A gradient id that is safe inside url(#…), whatever form React gives its ids. */
@@ -128,6 +130,23 @@ export function Brand({ large = false, tone = "dark", name = true }: { large?: b
           Regional
         </span>
       ) : null}
+    </span>
+  );
+}
+
+/** The logo for paper: the ABR mark beside the company's name in Arabic and English. Everything is
+ * sized in em, so `size` (the font size) scales it as one piece. */
+export function PrintLogo({ size, tone = "light" }: { size: string; tone?: "light" | "mono" }) {
+  return (
+    <span dir="ltr" role="img" aria-label="Al-Burhan Regional Co." data-print-logo className="inline-flex items-center whitespace-nowrap" style={{ fontSize: size, gap: "0.7em", color: tone === "mono" ? "#000" : "#8a5a12" }}>
+      <span className="flex flex-col" style={{ width: "6em", gap: "0.14em" }}>
+        <AbrLetters tone={tone} style={{ width: "6em", height: "1.82em" }} />
+        <Skyline tone={tone} style={{ width: "6em", height: "1.02em" }} />
+      </span>
+      <span className="flex flex-col text-center font-bold" style={{ borderInlineStart: "0.05em solid currentColor", paddingInlineStart: "0.7em", lineHeight: 1.2 }}>
+        <span lang="ar" dir="rtl" style={{ fontFamily: "var(--font-arabic)", fontSize: "1.45em" }}>شركة البرهان الإقليمية</span>
+        <span style={{ fontSize: "1.05em", letterSpacing: "0.01em" }}>Al-Burhan Regional Co.</span>
+      </span>
     </span>
   );
 }

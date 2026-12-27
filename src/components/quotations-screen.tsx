@@ -292,7 +292,7 @@ const MENU_ITEM = "flex items-center gap-2.5";
  * Dummy Invoice, laid out as the previous system had it: date, reference (the invoice number),
  * showroom, customer, sale and payment status, grand total and paid, with Generate Invoice,
  * Generate Invoice (Ar) and View on every row. The previous system's dummy bills are in the
- * same list. A dummy bill is made from an invoice's Edit screen ("Generate Dummy Bill").
+ * same list. A dummy bill is made from an invoice's Action menu ("Generate Dummy Bill").
  */
 function DummyScreen() {
   const { can, locale, t } = useWorkspace();
@@ -305,7 +305,7 @@ function DummyScreen() {
     <Proforma.Provider value>
       <DocumentList<DummyRow>
         title="Dummy invoice"
-        description="Dummy bills: they print like the invoice, under its number, and book no sale, stock or accounts. Make one from an invoice: Invoice list → Action → Edit → Generate Dummy Bill."
+        description="Dummy bills: they print like the invoice, under its number, and book no sale, stock or accounts. Make one from an invoice: Invoice list → Action → Generate Dummy Bill."
         endpoint="/sales/quotations/dummy"
         openEndpoint="/sales/quotations"
         createPermission="sales.quotation.create"
