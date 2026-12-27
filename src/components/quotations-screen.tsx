@@ -186,7 +186,7 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
             // Fills the first empty line, otherwise adds one.
             const line = { ...newLine(defaultTax, groupDiscount), productId: added.productId, label: added.label, quantity: added.quantity || "1", unit_price: added.price ?? "" };
             setLines((current) => {
-              const empty = current.findIndex((item) => !item.productId);
+              const empty = current.findLastIndex((item) => !item.productId);
               return empty >= 0 ? current.map((item, index) => (index === empty ? line : item)) : [...current, line];
             });
             setAddingOutside(false);

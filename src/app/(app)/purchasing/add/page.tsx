@@ -9,7 +9,7 @@ import { SupplierPicker } from "@/components/supplier-picker";
 import { Button, ButtonLink, Card, EmptyState, ErrorBanner, PageHeader, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
 import { onSubmit, useAction } from "@/lib/hooks";
-import { useWarehouses } from "@/lib/inventory";
+import { useWarehouses, newestFirst } from "@/lib/inventory";
 import { decimalsOf, formatAmount, fromMinor, toMinor } from "@/lib/money";
 import { today, useMoneyJournals } from "@/lib/sales";
 import { StockHint } from "@/lib/stock";
@@ -171,7 +171,7 @@ export default function AddPurchasePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => (
+                  {newestFirst(rows).map(({ line: row }) => (
                     <tr key={row.key} className="border-b border-line">
                       <td className="py-2.5 pe-3">
                         <span className="block text-base font-medium text-ink">{name(row.product)}</span>

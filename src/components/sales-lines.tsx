@@ -7,7 +7,7 @@ import { ProductPicker } from "@/components/product-picker";
 import { Badge, Button, IconButton } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
-import { LINE_INPUT, qty } from "@/lib/inventory";
+import { LINE_INPUT, qty, LineNumber, newestFirst } from "@/lib/inventory";
 import { decimalsOf, formatAmount, toMinor } from "@/lib/money";
 import { fitStores, StockHint, StoresPicker } from "@/lib/stock";
 import type { MoreStore, Page, PriceList, Product, SalesLine, SalesSettings } from "@/lib/types";
@@ -186,7 +186,7 @@ export function SalesLinesEditor({
     if (listed >= 0) {
       setLine(listed, { quantity: String((Number(now[listed].quantity) || 0) + 1) });
     } else {
-      let index = now.findIndex((line) => !line.productId);
+      let index = now.findLastIndex((line) => !line.productId);
       if (index < 0) {
         index = now.length;
         latest.current = [...now, newLine(defaultTax, defaultDiscount)];
@@ -241,7 +241,7 @@ export function SalesLinesEditor({
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {lines.map((line, index) => (
+            {newestFirst(lines).map(({ line, index }) => (
               <tr key={index} className="align-top">
                 <td className="px-2 py-2">
                   {line.productId && !line.product ? (
@@ -281,6 +281,7 @@ export function SalesLinesEditor({
                   <IconButton label={t("Remove line")} disabled={lines.length <= 1} onClick={() => onChange(lines.filter((_, i) => i !== index))}>
                     <Trash2 aria-hidden className="size-4" />
                   </IconButton>
+                  <LineNumber index={index} />
                 </td>
               </tr>
             ))}

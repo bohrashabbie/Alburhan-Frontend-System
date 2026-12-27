@@ -11,7 +11,7 @@ import { useAccounts } from "@/lib/accounting";
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
-import { DocStatus, LINE_INPUT, STOCK_STATUSES, qty, useWarehouses } from "@/lib/inventory";
+import { DocStatus, LINE_INPUT, STOCK_STATUSES, qty, useWarehouses, LineNumber, newestFirst } from "@/lib/inventory";
 import { StockHint } from "@/lib/stock";
 import type { Adjustment, Page, Product, StockStatus, Unit } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -165,7 +165,7 @@ function Editor({ doc, onDone }: { doc?: Adjustment; onDone: () => void }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {lines.map((line, index) => (
+                {newestFirst(lines).map(({ line, index }) => (
                   <tr key={index}>
                     <td className="px-2 py-2">
                       {line.productId && !line.product ? (
@@ -193,6 +193,7 @@ function Editor({ doc, onDone }: { doc?: Adjustment; onDone: () => void }) {
                       <IconButton label={t("Remove line")} disabled={lines.length <= 1} onClick={() => setLines(lines.filter((_, i) => i !== index))}>
                         <Trash2 aria-hidden className="size-4" />
                       </IconButton>
+                      <LineNumber index={index} />
                     </td>
                   </tr>
                 ))}
@@ -208,7 +209,7 @@ function Editor({ doc, onDone }: { doc?: Adjustment; onDone: () => void }) {
           onClose={() => setAddingProduct(false)}
           onAdded={(line) => {
             // Fill the first empty line, otherwise add one.
-            const empty = lines.findIndex((item) => !item.productId);
+            const empty = lines.findLastIndex((item) => !item.productId);
             setLines(empty >= 0 ? lines.map((item, i) => (i === empty ? line : item)) : [...lines, line]);
             setAddingProduct(false);
           }}

@@ -12,7 +12,7 @@ import { Button, Drawer, ErrorBanner, IconButton, Modal, SelectField, TextAreaFi
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction } from "@/lib/hooks";
-import { LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
+import { LINE_INPUT, qty, useWarehouses, newestFirst } from "@/lib/inventory";
 import { today } from "@/lib/sales";
 import { StockHint } from "@/lib/stock";
 import type { Customer, Product } from "@/lib/types";
@@ -161,7 +161,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {rows.map((row, index) => (
+                  {newestFirst(rows).map(({ line: row, index }) => (
                     <tr key={index} className="align-middle">
                       <td className="px-3 py-2 text-ink-soft tabular-nums">{index + 1}</td>
                       <td className="px-3 py-2 font-medium break-words">{row.label}<StockHint product={row.productId} warehouse={warehouseValue} wanted={doc ? undefined : row.quantity} /></td>

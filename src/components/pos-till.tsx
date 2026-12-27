@@ -13,6 +13,7 @@ import type { ReceiptLang } from "@/components/print-parts";
 import { Button, ButtonLink, ErrorBanner, IconButton, Loading, Modal, SelectField, TextField } from "@/components/ui";
 import { api, withQuery } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { newestFirst } from "@/lib/inventory";
 import { useAction, useResource } from "@/lib/hooks";
 import { decimalsOf, formatAmount, fromMinor, toMinor } from "@/lib/money";
 import { formatTime, lineTotals, POS_METHODS, PrintButton, ReceiptLangToggle, ReceiptSlip, trimQty, useReceiptLang, useRegisters } from "@/lib/pos";
@@ -442,7 +443,7 @@ function Till({ register, receiptLang, onReceiptLang, onSold, slot }: { slot: HT
             </div>
           ) : (
             <ul aria-label={t("Current sale")} className="divide-y divide-line">
-              {cart.map((line, index) => {
+              {newestFirst(cart).map(({ line, index }) => {
                 const short = line.product.stock !== null && Number(line.quantity || "0") > Number(line.product.stock);
                 const title = name(line.product);
                 const priced = Number(priceOf(line)) > 0;

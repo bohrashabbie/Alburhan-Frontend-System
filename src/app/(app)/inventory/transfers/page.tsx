@@ -10,7 +10,7 @@ import { Button, Drawer, ErrorBanner, IconButton, Menu, MenuDivider, MenuItem, S
 import { api, idOrNull } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { onSubmit, useAction } from "@/lib/hooks";
-import { DocStatus, LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
+import { DocStatus, LINE_INPUT, qty, useWarehouses, LineNumber, newestFirst } from "@/lib/inventory";
 import { StockHint } from "@/lib/stock";
 import type { Product, Transfer } from "@/lib/types";
 import { ImportTransfer } from "@/components/import-transfer";
@@ -151,7 +151,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {lines.map((line, index) => (
+                {newestFirst(lines, !answering).map(({ line, index }) => (
                   <tr key={index}>
                     <td className="px-2 py-2">
                       {line.productId && !line.product ? (
@@ -172,6 +172,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
                       <IconButton label={t("Remove line")} disabled={lines.length <= 1} onClick={() => setLines(lines.filter((_, i) => i !== index))}>
                         <Trash2 aria-hidden className="size-4" />
                       </IconButton>
+                      <LineNumber index={index} />
                     </td>
                   </tr>
                 ))}
@@ -209,7 +210,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
           onClose={() => setAddingProduct(false)}
           onAdded={(line) => {
             // Fill the first empty line, otherwise add one.
-            const empty = lines.findIndex((item) => !item.productId);
+            const empty = lines.findLastIndex((item) => !item.productId);
             setLines(empty >= 0 ? lines.map((item, i) => (i === empty ? line : item)) : [...lines, line]);
             setAddingProduct(false);
           }}

@@ -11,7 +11,7 @@ import { Button, Drawer, ErrorBanner, IconButton, Loading, Modal, SelectField, T
 import { api, idOrNull } from "@/lib/api";
 import { formatDate, formatMoney } from "@/lib/format";
 import { onSubmit, useAction, useResource } from "@/lib/hooks";
-import { LINE_INPUT, qty, useWarehouses } from "@/lib/inventory";
+import { LINE_INPUT, qty, useWarehouses, LineNumber, newestFirst } from "@/lib/inventory";
 import { decimalsOf, formatAmount, toMinor } from "@/lib/money";
 import { NEXT_STATUS, PROJECT_STATUSES, ProjectStatusBadge } from "@/lib/projects";
 import { StockHint } from "@/lib/stock";
@@ -155,7 +155,7 @@ function Editor({ doc, onDone }: { doc?: Project; onDone: () => void }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {lines.map((line, index) => (
+                {newestFirst(lines, !locked).map(({ line, index }) => (
                   <tr key={line.id ?? `new-${index}`} className="align-top">
                     <td className="px-2 py-2">
                       {line.productId && !line.product ? (
@@ -171,7 +171,7 @@ function Editor({ doc, onDone }: { doc?: Project; onDone: () => void }) {
                     <td className="px-1.5 py-2"><input aria-label={`${t("Unit cost")} ${index + 1}`} inputMode="decimal" value={line.unit_cost} onChange={(e) => setLine(index, { unit_cost: e.target.value })} disabled={locked} className={`${LINE_INPUT} text-end tabular-nums`} /></td>
                     <td className="px-3 py-2 pt-4 text-end font-medium tabular-nums">{line.productId ? formatAmount((toMinor(line.quantity || "0", 4) * toMinor(line.unit_price || "0", decimals)) / 10000n, decimals) : <span className="text-ink-faint">—</span>}</td>
                     <td className="px-2 py-2 pt-4 text-end text-ink-soft tabular-nums">{line.id ? qty(line.issued) : "—"}</td>
-                    <td className="px-1 py-2 text-center">{!locked ? <IconButton label={t("Remove line")} disabled={lines.length <= 1 || Number(line.issued) > 0} onClick={() => setLines(lines.filter((_, i) => i !== index))}><Trash2 aria-hidden className="size-4" /></IconButton> : null}</td>
+                    <td className="px-1 py-2 text-center">{!locked ? <IconButton label={t("Remove line")} disabled={lines.length <= 1 || Number(line.issued) > 0} onClick={() => setLines(lines.filter((_, i) => i !== index))}><Trash2 aria-hidden className="size-4" /></IconButton> : null}<LineNumber index={index} /></td>
                   </tr>
                 ))}
               </tbody>

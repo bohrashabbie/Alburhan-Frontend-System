@@ -8,6 +8,7 @@ import { ProductPicker } from "@/components/product-picker";
 import { Button, CheckboxField, EmptyState, PageHeader, SelectField } from "@/components/ui";
 import { withQuery } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { newestFirst } from "@/lib/inventory";
 import { useResource } from "@/lib/hooks";
 import type { Page, PriceList, PriceListItem, Product } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -80,7 +81,7 @@ export default function BarcodesPage() {
                 <tr><th className="px-4 py-2.5 text-start font-medium">{t("Product")}</th><th className="px-4 py-2.5 text-start font-medium">{t("Barcode")}</th><th className="px-4 py-2.5 text-start font-medium">{t("Labels")}</th><th /></tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map((row) => (
+                {newestFirst(rows).map(({ line: row }) => (
                   <tr key={row.product.id}>
                     <td className="px-4 py-2.5"><span className="font-medium">{name(row.product)}</span><span className="block font-mono text-xs text-ink-soft">{row.product.sku}</span></td>
                     <td className="px-4 py-2.5 font-mono text-xs">{row.product.barcode || row.product.sku}</td>

@@ -30,6 +30,18 @@ export function useWarehouses({ countryWide = false }: { countryWide?: boolean }
   return all.filter((item) => item.branch === null || allowed.has(item.branch));
 }
 
+/** The lines of a form with the newest on top, so what was just added is always in sight under the
+ * search box. Only the way they are shown: they are saved and printed in the order typed. */
+export function newestFirst<T>(lines: T[], reverse = true) {
+  const shown = lines.map((line, index) => ({ line, index }));
+  return reverse ? shown.reverse() : shown;
+}
+
+/** The place of a line on the document, as it will be printed. */
+export function LineNumber({ index }: { index: number }) {
+  return <span className="mt-1 block text-center text-xs text-ink-soft tabular-nums">{index + 1}</span>;
+}
+
 /** "12" for whole units, "2.5" for fractions: trims the API's 4 fixed decimals. */
 export function qty(value: string | number | null | undefined) {
   if (value === null || value === undefined || value === "") return "—";

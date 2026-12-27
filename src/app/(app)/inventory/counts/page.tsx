@@ -113,7 +113,7 @@ function Editor({ doc, onDone }: { doc?: StockCount; onDone: () => void }) {
                 <ListPlus aria-hidden className="size-4" />
                 {t("Fill from stock")}
               </Button>
-              <Button variant="secondary" onClick={() => setLines([...lines, { product: null, productId: null, label: "", expected: "0", counted: "" }])}>
+              <Button variant="secondary" onClick={() => setLines([{ product: null, productId: null, label: "", expected: "0", counted: "" }, ...lines])}>
                 <Plus aria-hidden className="size-4" />
                 {t("Add line")}
               </Button>
