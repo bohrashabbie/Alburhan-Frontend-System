@@ -7,6 +7,7 @@ import { useSWRConfig } from "swr";
 
 import { FamilyPicker, useFamilies } from "@/components/family-picker";
 import { PhotoPicker, PhotoThumb, PhotoUpload } from "@/components/photo-upload";
+import { DatasheetPicker, DatasheetUpload } from "@/components/product-datasheet";
 import { ActiveBadge, ResourcePage } from "@/components/resource-page";
 import { api, downloadFile, upload } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
@@ -78,9 +79,11 @@ export default function ProductsPage() {
   const storeList = (stores.data?.results ?? []).filter((store) => store.warehouse_type !== "transit");
   const [photo, setPhoto] = useState<File | null>(null);
   const [opening, setOpening] = useState<{ store: string; quantity: string }[]>([{ store: "", quantity: "" }]);
-  const resetNew = () => { setPhoto(null); setOpening([{ store: "", quantity: "" }]); };
+  const [sheet, setSheet] = useState<File | null>(null);
+  const resetNew = () => { setPhoto(null); setSheet(null); setOpening([{ store: "", quantity: "" }]); };
   const afterCreate = async (created: Product) => {
     if (photo) await upload(`/catalog/products/${created.id}/image`, { image: photo });
+    if (sheet) await upload(`/catalog/products/${created.id}/datasheet`, { file: sheet });
     const entries = opening.filter((row) => row.store && Number(row.quantity) > 0);
     if (entries.length && created.product_type === "stock") {
       await api.post("/inventory/stock-entry", {
@@ -97,6 +100,7 @@ export default function ProductsPage() {
       <div>
         <h3 className="mb-3 text-base font-bold">{t("Photo")}</h3>
         <PhotoPicker file={photo} onChange={setPhoto} name="" />
+        <div className="mt-5"><DatasheetPicker file={sheet} onChange={setSheet} /></div>
       </div>
       {canStock ? (
         <div>
@@ -298,6 +302,7 @@ export default function ProductsPage() {
           title="Photo"
           hint="PNG, JPEG or WebP, up to 2 MB. Upload a file or take a photo with the camera."
         />
+        <DatasheetUpload product={row} canEdit={can("catalog.product.update")} onChanged={refresh} />
         </>
       )}
     />

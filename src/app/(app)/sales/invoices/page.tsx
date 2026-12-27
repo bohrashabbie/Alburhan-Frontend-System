@@ -43,7 +43,7 @@ function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
   // discount is spread over the lines only when the invoice is saved.
   const [lines, setLines] = useState<LineDraft[]>(() => {
     const goods = (doc?.lines ?? []).filter((line) => line.sku !== "SHIPPING").map((line) => ({ ...line, discount_percent: line.line_discount_percent ?? line.discount_percent }));
-    return goods.length ? fromSalesLines(goods) : [newLine(defaultTax)];
+    return goods.length ? fromSalesLines(goods, Boolean(doc?.frozen_warehouse)) : [newLine(defaultTax)];
   });
   const [discountType, setDiscountType] = useState<"flat" | "percent">(doc?.order_discount_type ?? "flat");
   const [discountValue, setDiscountValue] = useState(Number(doc?.order_discount_value) ? qty(doc?.order_discount_value ?? "0") : "");

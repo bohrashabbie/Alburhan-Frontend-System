@@ -3,33 +3,13 @@
 import { Camera, ImagePlus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { CameraDialog } from "@/components/photo-upload";
+import { CameraDialog, shrink } from "@/components/photo-upload";
 import { Button } from "@/components/ui";
 import { api, upload } from "@/lib/api";
 import type { Quotation, QuotationPhoto } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 const MOST = 10;
-const LONGEST_SIDE = 1600;
-
-/** A phone's photo is far bigger than needed: it is made smaller here, so it goes up quickly and
- * is never refused for its size. */
-async function shrink(file: File): Promise<File> {
-  const picture = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(picture.width * scale));
-  canvas.height = Math.max(1, Math.round(picture.height * scale));
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("no canvas");
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
-  picture.close();
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
-  if (!blob) throw new Error("no picture");
-  return new File([blob], "photo.jpg", { type: "image/jpeg" });
-}
 
 /** The reference photos of a quotation being written. Nothing is sent before the quotation itself
  * is saved: `apply` then adds the new ones and takes the removed ones away. */

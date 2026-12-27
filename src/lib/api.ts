@@ -73,7 +73,7 @@ export const api = {
 };
 
 /** Uploads files as multipart/form-data, e.g. upload("/organization/companies/1/logo", { logo: file }). */
-export async function upload<T>(path: string, files: Record<string, Blob>): Promise<T> {
+export async function upload<T>(path: string, files: Record<string, Blob | string>): Promise<T> {
   const form = new FormData();
   for (const [name, file] of Object.entries(files)) form.append(name, file);
   let response: Response;

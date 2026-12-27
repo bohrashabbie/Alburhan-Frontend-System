@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, ScanBarcode, Trash2 } from "lucide-react";
+import { PackagePlus, Plus, ScanBarcode, Trash2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { ProductPicker } from "@/components/product-picker";
@@ -9,8 +9,8 @@ import { ApiError, api } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { LINE_INPUT, qty } from "@/lib/inventory";
 import { decimalsOf, formatAmount, toMinor } from "@/lib/money";
-import { StockHint, StorePicker } from "@/lib/stock";
-import type { Page, PriceList, Product, SalesLine, SalesSettings } from "@/lib/types";
+import { fitStores, StockHint, StoresPicker } from "@/lib/stock";
+import type { MoreStore, Page, PriceList, Product, SalesLine, SalesSettings } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 export type LineDraft = {
@@ -24,6 +24,9 @@ export type LineDraft = {
   tax_rate: string;
   /** The store this line's goods come from, when it is chosen line by line. */
   warehouse?: number | null;
+  more_stores?: MoreStore[];
+  /** What this document already holds for the line in each store: it may use that. */
+  own?: Record<number, number>;
   /** Purchasing: the goods-receipt line this bill line clears (kept through edits). */
   receipt_line?: number | null;
   account?: number | null;
@@ -33,7 +36,8 @@ export const newLine = (tax = "0", discount = "0"): LineDraft => ({
   product: null, productId: null, label: "", description: "", quantity: "1", unit_price: "", discount_percent: discount, tax_rate: tax,
 });
 
-export function fromSalesLines(lines: SalesLine[]): LineDraft[] {
+/** `held`: the document's goods are reserved, so its own reservation is not "taken". */
+export function fromSalesLines(lines: SalesLine[], held = false): LineDraft[] {
   return lines.map((line) => ({
     product: null,
     productId: line.product,
@@ -44,6 +48,8 @@ export function fromSalesLines(lines: SalesLine[]): LineDraft[] {
     discount_percent: qty(line.discount_percent),
     tax_rate: qty(line.tax_rate),
     warehouse: line.warehouse ?? null,
+    more_stores: (line.more_stores ?? []).map((row) => ({ ...row, quantity: qty(row.quantity) })),
+    own: held ? Object.fromEntries((line.from_stores ?? []).map((row) => [row.warehouse, Number(row.quantity)])) : undefined,
   }));
 }
 
@@ -66,6 +72,7 @@ export function toPayload(lines: LineDraft[]) {
       discount_percent: line.discount_percent || "0",
       tax_rate: line.tax_rate || "0",
       warehouse: line.warehouse ?? null,
+      more_stores: line.warehouse ? fitStores(line.quantity, line.more_stores) : [],
     }));
 }
 
@@ -112,7 +119,10 @@ export function SalesLinesEditor({
   warehouse,
   buying = false,
   stores = false,
+  onOutside,
 }: {
+  /** Offers to add a product that isn't in the catalogue yet, with its photo (quotations). */
+  onOutside?: () => void;
   /** Each line can name the store its goods come from. */
   stores?: boolean;
   /** The store the goods leave from, if one is chosen. */
@@ -149,6 +159,9 @@ export function SalesLinesEditor({
     // Show the chosen product at once; the price follows when the lookup returns.
     setLine(index, {
       product,
+      warehouse: null,
+      more_stores: [],
+      own: undefined,
       productId: product?.id ?? null,
       label: product ? `${product.sku} · ${product.name}` : "",
     });
@@ -192,10 +205,13 @@ export function SalesLinesEditor({
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <h3 className="text-base font-bold">{t("Lines")}</h3>
-        <Button variant="secondary" onClick={() => onChange([...lines, newLine(defaultTax, defaultDiscount)])}>
-          <Plus aria-hidden className="size-4" />
-          {t("Add line")}
-        </Button>
+        <span className="flex flex-wrap justify-end gap-2">
+          {onOutside ? <Button variant="secondary" onClick={onOutside}><PackagePlus aria-hidden className="size-4" />{t("Outside product")}</Button> : null}
+          <Button variant="secondary" onClick={() => onChange([...lines, newLine(defaultTax, defaultDiscount)])}>
+            <Plus aria-hidden className="size-4" />
+            {t("Add line")}
+          </Button>
+        </span>
       </div>
       <div className="flex items-start gap-3 rounded-xl border border-line bg-surface-muted/40 px-4 py-3">
         <ScanBarcode aria-hidden className="mt-8 size-6 shrink-0 text-link" />
@@ -237,8 +253,8 @@ export function SalesLinesEditor({
                   ) : (
                     <ProductPicker label="" warehouse={line.warehouse ?? warehouse} value={line.product} onChange={(product) => pick(index, product)} onScan={scan} />
                   )}
-                  {stores && line.productId ? <StorePicker label={`${t("From store")} ${index + 1}`} product={line.productId} value={line.warehouse ?? null} onChange={(store) => setLine(index, { warehouse: store })} /> : null}
-                  <StockHint product={line.productId} warehouse={line.warehouse ?? warehouse} wanted={buying ? undefined : line.quantity} />
+                  {stores && line.productId ? <StoresPicker label={`${t("From store")} ${index + 1}`} product={line.productId} quantity={line.quantity} value={line.warehouse ?? null} more={line.more_stores ?? []} own={line.own} onChange={(patch) => setLine(index, patch)} /> : null}
+                  <StockHint product={line.productId} warehouse={line.warehouse ?? warehouse} wanted={buying || line.more_stores?.length ? undefined : line.quantity} />
                   <input
                     aria-label={`${t("Description")} ${index + 1}`}
                     placeholder={t("Description (optional)")}
@@ -317,7 +333,7 @@ export function SalesLinesView({ lines, currency, extra, under, priceLabel = "Un
                 <span className="font-mono text-xs text-ink-soft">{line.sku}</span> <span className="font-medium">{line.product_name}</span>
                 {line.description ? <span className="block text-xs text-ink-soft">{line.description}</span> : null}
                 {line.product_type === "service" ? <Badge>{t("Service")}</Badge> : null}
-                {line.warehouse_name ? <span className="block text-xs font-medium text-link">{t("From store")}: {line.warehouse_name}</span> : null}
+                {line.warehouse_name ? <span className="block text-xs font-medium text-link">{t("From store")}: {(line.from_stores?.length ?? 0) > 1 ? line.from_stores!.map((row) => `${row.name} ${qty(row.quantity)}`).join(" + ") : line.warehouse_name}</span> : null}
                 {under ? under(line) : null}
               </td>
               <td className="px-3 py-2.5 text-end tabular-nums">{qty(line.quantity)} {line.uom}</td>

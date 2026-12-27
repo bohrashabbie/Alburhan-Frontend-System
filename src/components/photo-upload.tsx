@@ -10,6 +10,26 @@ import { useWorkspace } from "@/lib/workspace";
 
 const ACCEPT = "image/png,image/jpeg,image/webp";
 const MAX_BYTES = 2 * 1024 * 1024;
+const LONGEST_SIDE = 1600;
+
+/** A phone's photo is far bigger than needed: it is made smaller here, so it goes up quickly and
+ * is never refused for its size. */
+export async function shrink(file: File): Promise<File> {
+  const picture = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(picture.width * scale));
+  canvas.height = Math.max(1, Math.round(picture.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("no canvas");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+  if (!blob) throw new Error("no picture");
+  return new File([blob], "photo.jpg", { type: "image/jpeg" });
+}
 
 /** A square photo, or the record's initials when there is none. */
 export function PhotoThumb({
@@ -186,9 +206,9 @@ export function PhotoUpload({
   const send = (file: File) => {
     setLocalError("");
     if (!ACCEPT.split(",").includes(file.type)) return setLocalError("Use a PNG, JPEG or WebP image.");
-    if (file.size > MAX_BYTES) return setLocalError("The image must be 2 MB or smaller.");
     action.run(async () => {
-      const result = await upload<{ image_url?: string | null; logo_url?: string | null; avatar_url?: string | null }>(endpoint, { image: file });
+      const image = file.size > MAX_BYTES ? await shrink(file) : file;
+      const result = await upload<{ image_url?: string | null; logo_url?: string | null; avatar_url?: string | null }>(endpoint, { image });
       setUrl(result.image_url ?? result.logo_url ?? result.avatar_url ?? null);
       onChanged();
     });
@@ -264,7 +284,7 @@ export function PhotoUpload({
 
 /**
  * A photo chosen before the record is saved: shown at once, uploaded by the form after saving.
- * Same rules as PhotoUpload (PNG, JPEG or WebP, up to 2 MB; file or camera).
+ * Same rules as PhotoUpload (PNG, JPEG or WebP; file or camera; a big one is made smaller).
  */
 export function PhotoPicker({ file, onChange, name }: { file: File | null; onChange: (file: File | null) => void; name: string }) {
   const { t } = useWorkspace();
@@ -277,8 +297,8 @@ export function PhotoPicker({ file, onChange, name }: { file: File | null; onCha
   const take = (picked: File) => {
     setProblem("");
     if (!ACCEPT.split(",").includes(picked.type)) return setProblem("Use a PNG, JPEG or WebP image.");
-    if (picked.size > MAX_BYTES) return setProblem("The image must be 2 MB or smaller.");
-    onChange(picked);
+    if (picked.size <= MAX_BYTES) return onChange(picked);
+    shrink(picked).then(onChange, () => setProblem("This file can't be opened as a photo. Use a PNG, JPEG or WebP image."));
   };
   return (
     <div className="flex items-center gap-4">
@@ -295,7 +315,7 @@ export function PhotoPicker({ file, onChange, name }: { file: File | null; onCha
           {cameraPossible ? <Button variant="secondary" onClick={() => setCamera(true)}><Camera aria-hidden className="size-4" />{t("Take a photo")}</Button> : null}
           {file ? <Button variant="ghost" onClick={() => onChange(null)}><Trash2 aria-hidden className="size-4" />{t("Remove photo")}</Button> : null}
         </div>
-        <p className="text-xs text-ink-soft">{problem ? <span className="text-danger">{t(problem)}</span> : t("PNG, JPEG or WebP, up to 2 MB.")}</p>
+        <p className="text-xs text-ink-soft">{problem ? <span className="text-danger">{t(problem)}</span> : t("PNG, JPEG or WebP. A big photo is made smaller by itself.")}</p>
       </div>
       {camera ? <CameraDialog onClose={() => setCamera(false)} onCapture={(picked) => { setCamera(false); take(picked); }} /> : null}
     </div>

@@ -189,6 +189,8 @@ export type Product = Audited &
     rack_no: string;
     is_featured: boolean;
     datasheet_url: string;
+    /** The uploaded PDF: a link that expires. */
+    datasheet_pdf?: string | null;
     sku: string;
     model_code: string;
     barcode: string | null;
@@ -610,6 +612,8 @@ export type SlowMovingRow = {
 
 // --- Sales ----------------------------------------------------------------------------------
 
+export type MoreStore = { warehouse: number; quantity: string };
+
 export type SalesLine = {
   id?: number;
   product: number;
@@ -626,6 +630,10 @@ export type SalesLine = {
   /** Quotations and invoices: the store chosen for this line. */
   warehouse?: number | null;
   warehouse_name?: string | null;
+  /** What other stores add when that store hasn't enough. */
+  more_stores?: MoreStore[];
+  /** Every store of the line by name, for reading. */
+  from_stores?: { warehouse: number; name: string; quantity: string }[];
   quantity: string;
   unit_price: string;
   discount_percent: string;

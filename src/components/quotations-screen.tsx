@@ -9,6 +9,7 @@ import { DateAndTime, DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, missing, newLine, toPayload, useSalesDefaults } from "@/components/sales-lines";
 import { LegacyDetails } from "@/components/previous-system";
 import { QuotationPhotosField, QuotationPhotosView, useQuotationPhotos } from "@/components/quotation-photos";
+import { ManualProduct } from "@/components/manual-product";
 import { PrintLink } from "@/components/print-link";
 import { ReserveField, useReserve } from "@/components/reserve-stock";
 import { Badge, Button, Drawer, ErrorBanner, Menu, MenuItem, SelectField, TextAreaField, TextField } from "@/components/ui";
@@ -54,7 +55,8 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   const { settings, priceList } = useSalesDefaults(customer?.price_list);
   const groupDiscount = customer?.group_discount_percent ? String(Number(customer.group_discount_percent)) : "0";
   const defaultTax = settings ? String(Number(settings.default_tax_rate)) : "0";
-  const [lines, setLines] = useState<LineDraft[]>(doc?.lines.length ? fromSalesLines(doc.lines) : [newLine(defaultTax)]);
+  const [lines, setLines] = useState<LineDraft[]>(doc?.lines.length ? fromSalesLines(doc.lines, Boolean(doc.frozen_warehouse)) : [newLine(defaultTax)]);
+  const [addingOutside, setAddingOutside] = useState(false);
   const save = useAction();
   const remove = useAction();
   const reserve = useReserve({ permission: "sales.quotation.freeze", held: doc?.frozen_warehouse });
@@ -171,9 +173,26 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
           <TextField label={t("Price list")} value={priceList ? name(priceList) : "—"} disabled hint="From the customer, or the company default." />
           <div className="sm:col-span-2"><TextAreaField label={t("Notes")} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
-        <SalesLinesEditor stores={engineer} lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} warehouse={reserve.payload.reserve_at} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
+        <SalesLinesEditor onOutside={() => setAddingOutside(true)} stores={engineer} lines={lines} onChange={setLines} currency={currency} priceListId={priceList?.id ?? null} warehouse={reserve.payload.reserve_at} defaultTax={defaultTax} defaultDiscount={groupDiscount} error={save.field("lines")} />
         <ReserveField reserve={reserve} lineStores={lines.some((line) => line.warehouse)} error={save.field("reserve_at")} />
       </form>
+      {addingOutside ? (
+        <ManualProduct
+          quoting
+          endpoint="/sales/quotations/outside-product"
+          addLabel="Add to quotation"
+          onClose={() => setAddingOutside(false)}
+          onAdded={(added) => {
+            // Fills the first empty line, otherwise adds one.
+            const line = { ...newLine(defaultTax, groupDiscount), productId: added.productId, label: added.label, quantity: added.quantity || "1", unit_price: added.price ?? "" };
+            setLines((current) => {
+              const empty = current.findIndex((item) => !item.productId);
+              return empty >= 0 ? current.map((item, index) => (index === empty ? line : item)) : [...current, line];
+            });
+            setAddingOutside(false);
+          }}
+        />
+      ) : null}
     </Drawer>
   );
 }
