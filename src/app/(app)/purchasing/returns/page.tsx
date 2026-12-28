@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, newLine } from "@/components/sales-lines";
 import { SupplierPicker } from "@/components/supplier-picker";
@@ -38,7 +39,8 @@ function Editor({ doc, onDone }: { doc?: PurchaseReturn; onDone: () => void }) {
     company: company.id, supplier: supplierId, warehouse: warehouse ? Number(warehouse) : null, invoice: bill ? Number(bill) : null,
     date, currency, reference, notes, lines: toPurchasePayload(lines),
   });
-  const persist = async () => (doc ? api.patch<PurchaseReturn>(`/purchasing/returns/${doc.id}`, payload()) : api.post<PurchaseReturn>("/purchasing/returns", payload()));
+  const files = useAttachments("/purchasing/returns", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<PurchaseReturn>(`/purchasing/returns/${doc.id}`, payload()) : api.post<PurchaseReturn>("/purchasing/returns", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () => save.run(async () => { const saved = await persist(); await api.post(`/purchasing/returns/${saved.id}/post`); onDone(); });
   const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft return?")) return; await api.delete(`/purchasing/returns/${doc.id}`); onDone(); });
@@ -80,6 +82,7 @@ function Editor({ doc, onDone }: { doc?: PurchaseReturn; onDone: () => void }) {
         </div>
         <SalesLinesEditor lines={lines} onChange={setLines} currency={currency} priceListId={null} defaultTax="0" priceLabel="Unit cost" error={save.field("lines")} />
         <p className="text-sm text-ink-soft">{t("Posting takes the goods out of the warehouse and reduces what you owe the supplier.")}</p>
+        <AttachmentsField files={files} resource="purchasing.return" />
       </form>
     </Drawer>
   );
@@ -99,6 +102,7 @@ function Viewer({ doc, onDone }: { doc: PurchaseReturn; onDone: () => void }) {
         {doc.notes ? <p className="text-[15px]">{doc.notes}</p> : null}
         <SalesLinesView lines={asSalesLines(doc.lines)} currency={doc.currency} priceLabel="Unit cost" />
         <p className="text-end text-lg font-semibold tabular-nums">{t("Grand total")}: {formatAmount(doc.total, decimals)} {doc.currency}</p>
+        <Attachments path="/purchasing/returns" id={doc.id} resource="purchasing.return" />
       </div>
     </Drawer>
   );

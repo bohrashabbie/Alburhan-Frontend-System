@@ -4,6 +4,7 @@ import { CheckCircle2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { AttachmentsField, useAttachments } from "@/components/attachments";
 import { ProductPicker } from "@/components/product-picker";
 import { SupplierPicker } from "@/components/supplier-picker";
 import { Button, ButtonLink, Card, EmptyState, ErrorBanner, PageHeader, SelectField, TextAreaField, TextField } from "@/components/ui";
@@ -67,9 +68,10 @@ export default function AddPurchasePage() {
   const change = (key: number, patch: Partial<Row>) => setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
   const [ignoreMinus, setIgnoreMinus] = useState(false);
+  const files = useAttachments("/purchasing/orders");
   const submit = () =>
     save.run(async () => {
-      const saved = await api.post<Done>("/purchasing/orders/quick", {
+      const saved = await files.keep(api.post<Done>("/purchasing/orders/quick", {
         date,
         warehouse: idOrNull(warehouseValue),
         supplier: supplier?.id ?? null,
@@ -81,7 +83,8 @@ export default function AddPurchasePage() {
         paid_amount: paidNow > 0n ? fromMinor(paidNow, decimals) : "0",
         paid_from: paidNow > 0n ? idOrNull(journalValue) : null,
         lines: rows.map((row) => ({ product: row.product.id, quantity: row.quantity || "0", unit_cost: row.cost || "0", discount: row.discount || "0" })),
-      });
+      }));
+      files.clear();
       setDone(saved);
       setRows([]);
       setSupplier(null);
@@ -235,6 +238,7 @@ export default function AddPurchasePage() {
             {t("Submit")}
           </Button>
         </div>
+        <AttachmentsField files={files} resource="purchasing.order" />
       </form>
     </>
   );

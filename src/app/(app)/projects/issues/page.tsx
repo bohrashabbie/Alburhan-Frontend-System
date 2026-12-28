@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { ProductPicker } from "@/components/product-picker";
 import { Button, Drawer, ErrorBanner, IconButton, Loading, SelectField, TextAreaField, TextField } from "@/components/ui";
@@ -45,7 +46,8 @@ function Editor({ doc, presetProject, onDone }: { doc?: MaterialIssue; presetPro
     company: company.id, date, project: project?.id ?? doc?.project, warehouse: idOrNull(warehouseValue), issued_to: issuedTo, notes,
     lines: shown.filter((row) => Number(row.quantity) > 0).map((row) => ({ boq_line: row.boq_line, product: row.product, quantity: row.quantity })),
   });
-  const persist = async () => (doc ? api.patch<MaterialIssue>(`/projects/issues/${doc.id}`, payload()) : api.post<MaterialIssue>("/projects/issues", payload()));
+  const files = useAttachments("/projects/issues", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<MaterialIssue>(`/projects/issues/${doc.id}`, payload()) : api.post<MaterialIssue>("/projects/issues", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () => save.run(async () => { const saved = await persist(); await api.post(`/projects/issues/${saved.id}/post`); onDone(); });
   const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft?")) return; await api.delete(`/projects/issues/${doc.id}`); onDone(); });
@@ -100,6 +102,7 @@ function Editor({ doc, presetProject, onDone }: { doc?: MaterialIssue; presetPro
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
           <p className="text-xs text-ink-faint"><Plus aria-hidden className="inline size-3" /> {t("Issuing takes reserved stock first and books the cost to Installation materials.")}</p>
         </section>
+        <AttachmentsField files={files} resource="projects.issue" />
       </form>
     </Drawer>
   );
@@ -127,6 +130,7 @@ function Viewer({ doc, onDone }: { doc: MaterialIssue; onDone: () => void }) {
           </table>
         </div>
         {doc.notes ? <p className="text-sm whitespace-pre-line">{doc.notes}</p> : null}
+        <Attachments path="/projects/issues" id={doc.id} resource="projects.issue" />
       </div>
     </Drawer>
   );

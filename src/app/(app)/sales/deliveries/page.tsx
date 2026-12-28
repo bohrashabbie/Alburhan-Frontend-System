@@ -4,6 +4,7 @@ import { Printer } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { InvoicePicker } from "@/components/invoice-picker";
 import { LooseEditor, LooseReturn, LooseViewer, type LooseDelivery } from "@/components/loose-delivery";
@@ -77,7 +78,8 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: DeliveryNote; presetInvo
     company: company.id, date, invoice: invoice?.id ?? doc?.invoice, warehouse: idOrNull(warehouseValue), delivered_to: deliveredTo, address, driver, notes,
     lines: rows.filter((row) => Number(row.quantity) > 0).map((row) => ({ invoice_line: row.invoice_line, quantity: row.quantity })),
   });
-  const persist = async () => (doc ? api.patch<DeliveryNote>(`/sales/deliveries/${doc.id}`, payload()) : api.post<DeliveryNote>("/sales/deliveries", payload()));
+  const files = useAttachments("/sales/deliveries", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<DeliveryNote>(`/sales/deliveries/${doc.id}`, payload()) : api.post<DeliveryNote>("/sales/deliveries", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () => save.run(async () => { const saved = await persist(); await api.post(`/sales/deliveries/${saved.id}/post`); onDone(); });
   const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft delivery note?")) return; await api.delete(`/sales/deliveries/${doc.id}`); onDone(); });
@@ -150,6 +152,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: DeliveryNote; presetInvo
           )}
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
+        <AttachmentsField files={files} resource="sales.delivery" />
       </form>
     </Drawer>
   );
@@ -179,6 +182,7 @@ function Viewer({ doc, onDone }: { doc: DeliveryNote; onDone: () => void }) {
             </tbody>
           </table>
         </div>
+        <Attachments path="/sales/deliveries" id={doc.id} resource="sales.delivery" />
       </div>
     </Drawer>
   );

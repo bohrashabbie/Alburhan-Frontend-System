@@ -4,6 +4,7 @@ import { Banknote, PackagePlus, XCircle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, newLine } from "@/components/sales-lines";
 import { SupplierPicker } from "@/components/supplier-picker";
@@ -60,7 +61,8 @@ function Editor({ doc, presetOrder, onDone }: { doc?: SupplierBill; presetOrder?
     company: company.id, supplier: supplierId, order: order?.id ?? doc?.order ?? null, supplier_number: supplierNumber, date, due_date: dueDate || null,
     currency, reference, notes, lines: toPurchasePayload(lines),
   });
-  const persist = async () => (doc ? api.patch<SupplierBill>(`/purchasing/bills/${doc.id}`, payload()) : api.post<SupplierBill>("/purchasing/bills", payload()));
+  const files = useAttachments("/purchasing/bills", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<SupplierBill>(`/purchasing/bills/${doc.id}`, payload()) : api.post<SupplierBill>("/purchasing/bills", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () => save.run(async () => { const saved = await persist(); await api.post(`/purchasing/bills/${saved.id}/post`); onDone(); });
   const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft bill?")) return; await api.delete(`/purchasing/bills/${doc.id}`); onDone(); });
@@ -104,6 +106,7 @@ function Editor({ doc, presetOrder, onDone }: { doc?: SupplierBill; presetOrder?
         </div>
         <SalesLinesEditor buying lines={lines} onChange={setLines} currency={currency} priceListId={null} defaultTax="0" priceLabel="Unit cost" error={save.field("lines")} />
         <p className="text-sm text-ink-soft">{t("Stock items must come from a goods receipt (Add received goods). Services and expenses go to the product's expense account.")}{decimals ? "" : ""}</p>
+        <AttachmentsField files={files} resource="purchasing.invoice" />
       </form>
     </Drawer>
   );
@@ -146,6 +149,7 @@ function Viewer({ doc, onDone }: { doc: SupplierBill; onDone: () => void }) {
             {can("purchasing.payment.create") && Number(doc.amount_due) > 0 ? <Button onClick={() => { onDone(); router.push(`/purchasing/payments?bill=${doc.id}`); }}><Banknote aria-hidden className="size-4" />{t("Pay")}</Button> : null}
           </div>
         ) : null}
+        <Attachments path="/purchasing/bills" id={doc.id} resource="purchasing.invoice" />
       </div>
     </Drawer>
   );

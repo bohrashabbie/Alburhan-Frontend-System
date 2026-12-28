@@ -3,6 +3,7 @@
 import { Plus, Trash2, Undo2 } from "lucide-react";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { Badge, Button, Drawer, EmptyState, ErrorBanner, IconButton, Loading, PageHeader, SearchField, SelectField, Table, TextField } from "@/components/ui";
 import { useAccounts, useJournals } from "@/lib/accounting";
 import { api, idOrNull, withQuery } from "@/lib/api";
@@ -86,10 +87,11 @@ function DraftEditor({ entry, onDone }: { entry?: JournalEntry; onDone: () => vo
       })),
   });
 
+  const files = useAttachments("/accounting/entries", entry?.id);
   const persist = async () =>
-    entry
+    files.keep(entry
       ? api.patch<JournalEntry>(`/accounting/entries/${entry.id}`, payload())
-      : api.post<JournalEntry>("/accounting/entries", payload());
+      : api.post<JournalEntry>("/accounting/entries", payload()));
 
   const saveDraft = () =>
     save.run(async () => {
@@ -275,6 +277,7 @@ function DraftEditor({ entry, onDone }: { entry?: JournalEntry; onDone: () => vo
           </div>
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
+        <AttachmentsField files={files} resource="accounting.entry" />
       </form>
     </Drawer>
   );
@@ -383,6 +386,7 @@ function PostedView({ entry, onDone }: { entry: JournalEntry; onDone: () => void
             </div>
           </section>
         ) : null}
+        <Attachments path="/accounting/entries" id={entry.id} resource="accounting.entry" />
       </div>
     </Drawer>
   );

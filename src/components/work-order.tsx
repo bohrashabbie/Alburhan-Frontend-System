@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { CustomerPicker } from "@/components/customer-picker";
 import { Facts } from "@/components/document-list";
 import { PhoneField } from "@/components/phone-field";
@@ -63,7 +64,8 @@ export function WorkOrderEditor({ doc, presetProject, onDone }: { doc?: WorkOrde
     site_address: form.site_address, contact_name: form.contact_name, contact_phone: form.contact_phone, location_link: form.location_link.trim(),
     requested_date: form.requested_date || null, description: form.description,
   });
-  const submit = () => save.run(async () => { if (doc) await api.patch(`/installation/work-orders/${doc.id}`, payload()); else await api.post("/installation/work-orders", payload()); onDone(); });
+  const files = useAttachments("/installation/work-orders", doc?.id);
+  const submit = () => save.run(async () => { await files.keep(doc ? api.patch<WorkOrder>(`/installation/work-orders/${doc.id}`, payload()) : api.post<WorkOrder>("/installation/work-orders", payload())); onDone(); });
   const formId = "wo-form";
   return (
     <Drawer open large wide onClose={onDone} title={doc ? `${doc.number}` : t("New installation request")} action={doc ? <JobStatusBadge status={doc.status} /> : undefined}
@@ -86,6 +88,7 @@ export function WorkOrderEditor({ doc, presetProject, onDone }: { doc?: WorkOrde
           <SelectField label={t("Branch")} value={form.branch} onChange={set("branch")} error={save.field("branch")}>{branches.map((item) => <option key={item.id} value={item.id}>{name(item)}</option>)}</SelectField>
           <div>{doc && !project ? <TextField label={t("Project")} value={doc.project_number ? `${doc.project_number} · ${doc.project_name}` : "—"} disabled /> : <ProjectPicker label={`${t("Project")} (${t("optional")})`} value={project} onChange={setProject} customerId={customerId} error={save.field("project")} />}</div>
         </div>
+        <AttachmentsField files={files} resource="installation.work_order" />
       </form>
     </Drawer>
   );
@@ -193,6 +196,7 @@ export function WorkOrderViewer({ doc: initial, onDone, onEdit }: { doc: WorkOrd
           {doc.awaiting_signature && technician ? <Button onClick={() => setMode("sign")}><PenLine aria-hidden className="size-4" />{t("Customer sign-off")}</Button> : null}
           {doc.status === "completed" && can("sales.invoice.create") ? <Button variant={doc.awaiting_signature ? "secondary" : "primary"} onClick={() => setMode("bill")}><Receipt aria-hidden className="size-4" />{t("Bill")}</Button> : null}
         </div>
+        <Attachments path="/installation/work-orders" id={doc.id} resource="installation.work_order" />
       </div>
       {mode === "schedule" ? <Modal open onClose={() => setMode(null)} title={doc.status === "requested" ? t("Schedule the installation") : t("Reschedule")}><ScheduleForm doc={doc} pending={action.pending} error={action.field} onSubmit={(body) => run(() => api.post(`/installation/work-orders/${doc.id}/schedule`, body))} onCancel={() => setMode(null)} /></Modal> : null}
       {mode === "complete" ? <Modal open onClose={() => setMode(null)} title={t("Mark the job completed")}><CompleteForm pending={action.pending} onSubmit={(body) => run(() => api.post(`/installation/work-orders/${doc.id}/complete`, body), "sign")} onCancel={() => setMode(null)} /></Modal> : null}

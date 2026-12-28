@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { Attachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { Button, Drawer, ErrorBanner, TextField } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -96,6 +97,7 @@ function SaleDrawer({ sale: initial, onDone }: { sale: PosSale; onDone: () => vo
             <ReceiptSlip sale={sale} lang={receiptLang} />
           </div>
         </div>
+        {sale.invoice ? <Attachments path="/sales/invoices" id={sale.invoice} resource="sales.invoice" /> : null}
       </div>
     </Drawer>
   );

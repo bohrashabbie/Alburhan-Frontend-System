@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { CustomerPicker } from "@/components/customer-picker";
 import { DocumentList, Facts } from "@/components/document-list";
 import { Button, Drawer, ErrorBanner, Loading, SelectField, TextAreaField, TextField } from "@/components/ui";
@@ -50,7 +51,8 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: Receipt; presetInvoice?:
     company: company.id, branch: idOrNull(branchId), customer: customerId, date, method, journal: idOrNull(journalValue), reference, currency, amount: amount || "0", notes,
     allocations: Object.entries(allocations).filter(([, value]) => Number(value) > 0).map(([invoice, value]) => ({ invoice: Number(invoice), amount: value })),
   });
-  const persist = async () => (doc ? api.patch<Receipt>(`/sales/receipts/${doc.id}`, payload()) : api.post<Receipt>("/sales/receipts", payload()));
+  const files = useAttachments("/sales/receipts", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<Receipt>(`/sales/receipts/${doc.id}`, payload()) : api.post<Receipt>("/sales/receipts", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () => save.run(async () => { const saved = await persist(); await api.post(`/sales/receipts/${saved.id}/post`); onDone(); });
   const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft receipt?")) return; await api.delete(`/sales/receipts/${doc.id}`); onDone(); });
@@ -154,6 +156,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: Receipt; presetInvoice?:
           )}
           {save.field("allocations") ? <p className="text-sm text-danger">{save.field("allocations")}</p> : null}
         </section>
+        <AttachmentsField files={files} resource="sales.receipt" />
       </form>
     </Drawer>
   );
@@ -190,6 +193,7 @@ function Viewer({ doc, onDone }: { doc: Receipt; onDone: () => void }) {
           {doc.reference ? <>{t("Reference")}: <span className="text-ink">{doc.reference}</span> · </> : null}
           {doc.journal_number ? <>{t("Journal entry")}: <span className="font-mono text-ink">{doc.journal_number}</span></> : null}
         </p>
+        <Attachments path="/sales/receipts" id={doc.id} resource="sales.receipt" />
       </div>
     </Drawer>
   );

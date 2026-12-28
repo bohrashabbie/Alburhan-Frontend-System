@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { TargetBar } from "@/components/target-bar";
 import { EmptyState, ErrorBanner, Loading, PageHeader, TextField } from "@/components/ui";
 import { withQuery } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
@@ -11,7 +12,7 @@ import { useWorkspace } from "@/lib/workspace";
 
 /** "Daily sale objective" in the previous system: what each salesperson sold against their target. */
 export default function SalesTargetsPage() {
-  const { company, t } = useWorkspace();
+  const { company, name, t } = useWorkspace();
   const [period, setPeriod] = useState(new Date().toLocaleDateString("en-CA").slice(0, 7));
   const [year, month] = period.split("-").map(Number);
   const report = useResource<SalesTargets>(year && month ? withQuery("/reports/sales-targets", { company: company.id, year, month }) : null);
@@ -22,6 +23,24 @@ export default function SalesTargetsPage() {
       <PageHeader title={t("Sales target report")} description={`${t("What each salesperson invoiced in the month against their monthly target. Set a person's target under User → User list.")} ${company.currency}.`} />
       <div className="mb-4 max-w-xs"><TextField label={t("Month")} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} /></div>
       <ErrorBanner error={report.error} />
+      {r?.shops.length ? (
+        <section className="mb-6">
+          <h2 className="text-lg font-semibold">{t("Shops")}</h2>
+          <p className="mb-3 text-sm text-ink-soft">{t("Set a shop's target under Settings → Branches.")}</p>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {r.shops.map((shop) => (
+              <div key={shop.branch} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+                <p className="font-medium">{name(shop)}</p>
+                <p className="text-2xl font-bold tabular-nums">{formatAmount(shop.sold, decimals)}</p>
+                <p className="text-sm text-ink-soft">{t("Target")}: <span className="font-medium text-ink tabular-nums">{formatAmount(shop.target, decimals)}</span></p>
+                <TargetBar percent={Number(shop.percent)} />
+                <p className="text-sm text-ink-soft">{Number(shop.sold) >= Number(shop.target) ? t("Target reached") : <>{t("Still to sell")}: <span className="font-medium text-ink tabular-nums">{formatAmount(String(Number(shop.target) - Number(shop.sold)), decimals)}</span></>}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {r?.shops.length ? <h2 className="mb-3 text-lg font-semibold">{t("Salespeople")}</h2> : null}
       {!r ? (report.error ? null : <Loading label={t("Loading…")} />) : r.rows.length === 0 ? (
         <EmptyState title={t("No salespeople to show")} description={Number(r.unassigned) ? `${t("Sales with no salesperson")}: ${formatAmount(r.unassigned, decimals)}` : t("Give people a monthly target, or put a salesperson on invoices.")} />
       ) : (
@@ -42,10 +61,7 @@ export default function SalesTargetsPage() {
                       <td className="px-4 py-3 text-end tabular-nums">{Number(row.target) ? formatAmount(row.target, decimals) : <span className="text-ink-faint">—</span>}</td>
                       <td className="px-4 py-3">
                         {percent === null ? <span className="text-xs text-ink-faint">{t("No target set")}</span> : (
-                          <span className="flex items-center gap-3">
-                            <span className="h-2 flex-1 rounded-full bg-surface-muted"><span className="block h-2 rounded-full" style={{ width: `${Math.min(percent, 100)}%`, backgroundColor: percent >= 100 ? "var(--success)" : "var(--accent)" }} /></span>
-                            <span className="w-14 text-end text-xs font-medium tabular-nums">{percent}%</span>
-                          </span>
+                          <TargetBar percent={percent} />
                         )}
                       </td>
                     </tr>

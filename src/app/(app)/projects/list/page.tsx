@@ -4,6 +4,7 @@ import { Boxes, FileText, Plus, Receipt, Trash2, Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { AttachmentsField, useAttachments } from "@/components/attachments";
 import { CustomerPicker } from "@/components/customer-picker";
 import { DocumentList, Facts } from "@/components/document-list";
 import { ProductPicker } from "@/components/product-picker";
@@ -70,7 +71,8 @@ function Editor({ doc, onDone }: { doc?: Project; onDone: () => void }) {
     retention_percent: form.retention_percent || "0", notes: form.notes,
     boq: lines.filter((line) => line.productId).map((line) => ({ id: line.id, product: line.productId, description: line.description, quantity: line.quantity || "1", unit_price: line.unit_price || "0", unit_cost: line.unit_cost || "0" })),
   });
-  const persist = async () => (doc ? api.patch<Project>(`/projects/projects/${doc.id}`, payload()) : api.post<Project>("/projects/projects", payload()));
+  const files = useAttachments("/projects/projects", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<Project>(`/projects/projects/${doc.id}`, payload()) : api.post<Project>("/projects/projects", payload()));
   const saveProject = () => save.run(async () => { await persist(); onDone(); });
   const move = (status: ProjectStatus) => action.run(async () => { await api.post(`/projects/projects/${doc!.id}/status`, { status }); await live.mutate(); });
   const quote = () => action.run(async () => { await persist(); const quotation = await api.post<Quotation>(`/projects/projects/${doc!.id}/quote`); onDone(); router.push(`/sales/quotations?open=${quotation.id}`); });
@@ -183,6 +185,7 @@ function Editor({ doc, onDone }: { doc?: Project; onDone: () => void }) {
           </div>
           {save.field("boq") ? <p className="text-sm text-danger">{save.field("boq")}</p> : null}
         </section>
+        <AttachmentsField files={files} resource="projects.project" />
       </form>
       {reserving && doc ? (
         <Modal open onClose={() => setReserving(false)} title={t("Reserve stock")}>

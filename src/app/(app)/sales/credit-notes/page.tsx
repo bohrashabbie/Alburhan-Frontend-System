@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { InvoicePicker } from "@/components/invoice-picker";
 import { PreviousSystem } from "@/components/previous-system";
@@ -54,7 +55,8 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
     company: company.id, date, invoice: invoice?.id ?? doc?.invoice, branch: invoice?.branch ?? doc?.branch, customer: invoice?.customer ?? doc?.customer, currency, warehouse: warehouse ? Number(warehouse) : null, reason,
     lines: rows.filter((row) => Number(row.quantity) > 0).map((row) => ({ invoice_line: row.invoice_line, product: row.product, quantity: row.quantity, unit_price: row.unit_price, discount_percent: row.discount, tax_rate: row.tax, restock: row.restock })),
   });
-  const persist = async () => (doc ? api.patch<CreditNote>(`/sales/credit-notes/${doc.id}`, payload()) : api.post<CreditNote>("/sales/credit-notes", payload()));
+  const files = useAttachments("/sales/credit-notes", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<CreditNote>(`/sales/credit-notes/${doc.id}`, payload()) : api.post<CreditNote>("/sales/credit-notes", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () => save.run(async () => { const saved = await persist(); await api.post(`/sales/credit-notes/${saved.id}/post`); onDone(); });
   const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft return?")) return; await api.delete(`/sales/credit-notes/${doc.id}`); onDone(); });
@@ -132,6 +134,7 @@ function Editor({ doc, presetInvoice, onDone }: { doc?: CreditNote; presetInvoic
           {rows.length ? <p className="text-xs text-ink-soft">{t("Type how many pieces come back. To give back money only (a price correction), untick Return to stock — then part of a piece, like 0.5, is allowed.")}</p> : null}
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
+        <AttachmentsField files={files} resource="sales.credit_note" />
       </form>
     </Drawer>
   );
@@ -146,6 +149,7 @@ function Viewer({ doc, onDone }: { doc: CreditNote; onDone: () => void }) {
         {doc.reason ? <p className="text-[15px]">{doc.reason}</p> : null}
         <SalesLinesView lines={doc.lines} currency={doc.currency} />
         <p className="text-end text-lg font-semibold tabular-nums">{t("Total")}: {formatAmount(doc.total, decimalsOf(doc.currency))} {doc.currency}</p>
+        <Attachments path="/sales/credit-notes" id={doc.id} resource="sales.credit_note" />
       </div>
     </Drawer>
   );

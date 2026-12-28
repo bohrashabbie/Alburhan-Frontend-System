@@ -1,6 +1,7 @@
 "use client";
 
 import { ActiveBadge, ResourcePage } from "@/components/resource-page";
+import { formatMoney } from "@/lib/format";
 import type { Branch, BranchType } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -14,7 +15,7 @@ const BRANCH_TYPES: [BranchType, string][] = [
 ];
 
 export default function BranchesPage() {
-  const { company, name } = useWorkspace();
+  const { company, locale, name } = useWorkspace();
   const typeName = Object.fromEntries(BRANCH_TYPES);
 
   return (
@@ -30,6 +31,7 @@ export default function BranchesPage() {
         { label: "Name", render: (row) => <span className="font-medium">{name(row)}</span> },
         { label: "Type", render: (row) => typeName[row.branch_type] },
         { label: "Phone", render: (row) => row.phone || "—" },
+        { label: "Monthly sales target", render: (row) => (Number(row.monthly_target) ? <span className="tabular-nums">{formatMoney(row.monthly_target, company.currency, locale)}</span> : "—") },
         { label: "Status", render: (row) => <ActiveBadge active={row.is_active} /> },
       ]}
       fields={[
@@ -38,6 +40,7 @@ export default function BranchesPage() {
         { name: "name_ar", label: "Name (Arabic)" },
         { name: "phone", label: "Phone", type: "phone" },
         { name: "email", label: "Email", type: "email" },
+        { name: "monthly_target", label: "Monthly sales target", type: "number", hint: "What this shop aims to sell each month. 0 = no target." },
         { name: "address", label: "Address", type: "textarea" },
         { name: "is_active", label: "Active", type: "checkbox" },
       ]}
@@ -47,6 +50,7 @@ export default function BranchesPage() {
         name_ar: row?.name_ar ?? "",
         phone: row?.phone ?? "",
         email: row?.email ?? "",
+        monthly_target: row ? String(Number(row.monthly_target)) : "0",
         address: row?.address ?? "",
         is_active: row?.is_active ?? true,
       })}

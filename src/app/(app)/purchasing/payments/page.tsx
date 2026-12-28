@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { SupplierPicker } from "@/components/supplier-picker";
 import { Button, Drawer, ErrorBanner, Loading, SelectField, TextAreaField, TextField } from "@/components/ui";
@@ -49,7 +50,8 @@ function Editor({ doc, presetBill, onDone }: { doc?: SupplierPayment; presetBill
     company: company.id, supplier: supplierId, date, method, journal: idOrNull(journalValue), reference, currency, amount: amount || "0", notes,
     allocations: Object.entries(allocations).filter(([, value]) => Number(value) > 0).map(([invoice, value]) => ({ invoice: Number(invoice), amount: value })),
   });
-  const persist = async () => (doc ? api.patch<SupplierPayment>(`/purchasing/payments/${doc.id}`, payload()) : api.post<SupplierPayment>("/purchasing/payments", payload()));
+  const files = useAttachments("/purchasing/payments", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<SupplierPayment>(`/purchasing/payments/${doc.id}`, payload()) : api.post<SupplierPayment>("/purchasing/payments", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () => save.run(async () => { const saved = await persist(); await api.post(`/purchasing/payments/${saved.id}/post`); onDone(); });
   const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft payment?")) return; await api.delete(`/purchasing/payments/${doc.id}`); onDone(); });
@@ -124,6 +126,7 @@ function Editor({ doc, presetBill, onDone }: { doc?: SupplierPayment; presetBill
           )}
           {save.field("allocations") ? <p className="text-sm text-danger">{save.field("allocations")}</p> : null}
         </section>
+        <AttachmentsField files={files} resource="purchasing.payment" />
       </form>
     </Drawer>
   );
@@ -153,6 +156,7 @@ function Viewer({ doc, onDone }: { doc: SupplierPayment; onDone: () => void }) {
           </div>
         ) : null}
         <p className="text-sm text-ink-soft">{doc.reference ? <>{t("Reference")}: <span className="text-ink">{doc.reference}</span> · </> : null}{doc.journal_number ? <>{t("Journal entry")}: <span className="font-mono text-ink">{doc.journal_number}</span></> : null}</p>
+        <Attachments path="/purchasing/payments" id={doc.id} resource="purchasing.payment" />
       </div>
     </Drawer>
   );

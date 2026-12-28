@@ -4,6 +4,7 @@ import { FileText, PackageCheck, Plus, Send, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, newLine } from "@/components/sales-lines";
 import { SupplierPicker } from "@/components/supplier-picker";
@@ -45,7 +46,8 @@ function Editor({ doc, onDone }: { doc?: PurchaseOrder; onDone: () => void }) {
     company: company.id, branch: branchId ? idOrNull(branchId) : null, supplier: supplierId, warehouse: idOrNull(warehouseValue), date,
     expected_date: expected || null, currency, reference, notes, lines: toPurchasePayload(lines),
   });
-  const persist = async () => (doc ? api.patch<PurchaseOrder>(`/purchasing/orders/${doc.id}`, payload()) : api.post<PurchaseOrder>("/purchasing/orders", payload()));
+  const files = useAttachments("/purchasing/orders", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<PurchaseOrder>(`/purchasing/orders/${doc.id}`, payload()) : api.post<PurchaseOrder>("/purchasing/orders", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndSend = () => save.run(async () => { const saved = await persist(); await api.post(`/purchasing/orders/${saved.id}/send`); onDone(); });
   const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft order?")) return; await api.delete(`/purchasing/orders/${doc.id}`); onDone(); });
@@ -88,6 +90,7 @@ function Editor({ doc, onDone }: { doc?: PurchaseOrder; onDone: () => void }) {
           <div className="sm:col-span-2"><TextAreaField label={t("Notes")} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
         <SalesLinesEditor buying lines={lines} onChange={setLines} currency={currency} priceListId={null} defaultTax="0" priceLabel="Unit cost" error={save.field("lines")} />
+        <AttachmentsField files={files} resource="purchasing.order" />
       </form>
     </Drawer>
   );
@@ -129,6 +132,7 @@ function Viewer({ doc, onDone }: { doc: PurchaseOrder; onDone: () => void }) {
             {can("purchasing.receipt.create") && open ? <Button onClick={() => { onDone(); router.push(`/purchasing/receipts?order=${doc.id}`); }}><PackageCheck aria-hidden className="size-4" />{t("Receive goods")}</Button> : null}
           </div>
         ) : null}
+        <Attachments path="/purchasing/orders" id={doc.id} resource="purchasing.order" />
       </div>
     </Drawer>
   );

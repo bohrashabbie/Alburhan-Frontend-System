@@ -1,10 +1,11 @@
 "use client";
 
-import { Banknote, Clock, CreditCard, LayoutGrid, Link2, Maximize, Minus, Package, PauseCircle, Plus, Printer, ReceiptText, ScanBarcode, Search, PackagePlus, ShoppingBag, Star, Store, Tag, Trash2, TrendingUp, Undo2, UserRound, X } from "lucide-react";
+import { Banknote, Clock, CreditCard, LayoutGrid, Link2, Maximize, Minus, Package, PauseCircle, Plus, Printer, ReceiptText, ScanBarcode, Search, PackagePlus, ShoppingBag, Star, Store, Tag, Trash2, Target, TrendingUp, Undo2, UserRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useDeferredValue, useEffect, useRef, useState } from "react";
 
+import { TargetBar } from "@/components/target-bar";
 import { CustomerPhone, CustomerPicker } from "@/components/customer-picker";
 import { PhoneField } from "@/components/phone-field";
 import { ManualProduct } from "@/components/manual-product";
@@ -70,7 +71,9 @@ function TillNotice({ icon, title, description, action }: { icon: ReactNode; tit
 
 /** The till this computer last sold on, when the person can sell on more than one. */
 const TILL_KEY = "ab_till";
-type TodayFigures = { sales_count: number; sales_total: string; profit: string };
+type TodayFigures = { sales_count: number; sales_total: string; profit: string; /** The shop's target of the month, once one is set. */ month_target: string | null; month_total: string | null };
+
+const reached = (today: TodayFigures) => Math.round((Number(today.month_total) / Number(today.month_target)) * 100);
 
 /**
  * The till: a showroom bar with today's figures, then the sale and the products side by side. Staff
@@ -143,7 +146,7 @@ function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPic
       <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-1.5 py-1 text-sm whitespace-nowrap shadow-[0_1px_2px_rgb(74_20_24/0.04)]">
         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"><Store className="size-4.5" strokeWidth={1.8} /></span>
         <span className="flex shrink-0 items-center gap-1.5 pe-1">
-          <span className="hidden text-xs text-ink-soft @4xl:inline">{t("Selling at")}</span>
+          <span className="hidden text-xs text-ink-soft @[90rem]:inline">{t("Selling at")}</span>
           {registers.length > 1 ? (
             <select aria-label={t("Selling at")} value={String(register.id)} onChange={(e) => onPick(Number(e.target.value))} className="h-8 max-w-[15rem] cursor-pointer truncate rounded-md bg-transparent pe-1 text-sm font-bold">
               {registers.map((item) => <option key={item.id} value={item.id}>{name(item)}</option>)}
@@ -156,6 +159,8 @@ function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPic
           <>
             <Stat className="hidden @2xl:flex" tone="bg-surface-muted text-ink" icon={<ReceiptText aria-hidden className="size-4.5 text-ink-soft" />} label={t("Sales today")} value={today.sales_count} onClick={onToday} />
             <Stat className="hidden @lg:flex" tone="bg-gold-soft text-gold-strong" icon={<TrendingUp aria-hidden className="size-4.5" />} label={t("Today's sale")} value={formatMoney(today.sales_total, company.currency, locale)} onClick={onToday} />
+            {/* The percentage alone where the bar is short; the amounts too on a wide screen. */}
+            {today.month_target ? <Stat className="hidden @[82rem]:flex" tone={reached(today) >= 100 ? "bg-success-soft text-success" : "bg-accent-soft text-accent-strong"} icon={<Target aria-hidden className="size-4.5" />} label={t("Month target")} value={<><span className="hidden @[108rem]:inline">{formatAmount(today.month_total!, 0)} / {formatAmount(today.month_target, 0)} · </span>{reached(today)}%</>} onClick={onToday} /> : null}
           </>
         ) : null}
         <span className="flex-1" />
@@ -163,7 +168,7 @@ function TillBar({ registers, register, today, receiptLang, onReceiptLang, onPic
         <div ref={slot} className="flex shrink-0 items-center gap-1.5" />
         <span title={t("Receipt language")} className="hidden @3xl:inline-flex"><ReceiptLangToggle compact lang={receiptLang} onChange={onReceiptLang} /></span>
         {fullScreenHref ? (
-          <a href={fullScreenHref} target="_blank" rel="noopener" className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-muted @[84rem]:flex"><Maximize aria-hidden className="size-4" />{t("Open full-screen till")}</a>
+          <a href={fullScreenHref} target="_blank" rel="noopener" className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-muted @[96rem]:flex"><Maximize aria-hidden className="size-4" />{t("Open full-screen till")}</a>
         ) : null}
         <button type="button" title={t("Full screen")} aria-label={t("Full screen")} onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())} className="hidden size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink @lg:flex">
           <Maximize aria-hidden className="size-4.5" />
@@ -1063,7 +1068,7 @@ function SalesLookup({ register, replace, onClose, onShow }: { register: Registe
 
 function TodayModal({ register, showProfit, onClose }: { register: Register; showProfit: boolean; onClose: () => void }) {
   const { company, locale, t } = useWorkspace();
-  const today = useResource<{ sales_count: number; sales_total: string; profit: string }>(`/pos/registers/${register.id}/today`);
+  const today = useResource<TodayFigures>(`/pos/registers/${register.id}/today`);
   return (
     <Modal open onClose={onClose} title={t("Today's sale")}>
       <ErrorBanner error={today.error} />
@@ -1072,6 +1077,13 @@ function TodayModal({ register, showProfit, onClose }: { register: Register; sho
           <div className="flex justify-between py-3"><dt className="text-ink-soft">{t("Sales count")}</dt><dd className="text-lg font-bold tabular-nums">{today.data.sales_count}</dd></div>
           <div className="flex justify-between py-3"><dt className="text-ink-soft">{t("Today's sale")}</dt><dd className="text-2xl font-bold tabular-nums">{formatMoney(today.data.sales_total, company.currency, locale)}</dd></div>
           {showProfit ? <div className="flex justify-between py-3"><dt className="text-ink-soft">{t("Today's profit")}</dt><dd className="text-lg font-bold tabular-nums">{formatMoney(today.data.profit, company.currency, locale)}</dd></div> : null}
+          {today.data.month_target ? (
+            <div className="flex flex-col gap-2 py-3">
+              <div className="flex justify-between gap-4"><dt className="text-ink-soft">{t("Sold this month")}</dt><dd className="text-lg font-bold tabular-nums">{formatMoney(today.data.month_total!, company.currency, locale)}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-ink-soft">{t("Target of the month")}</dt><dd className="text-lg font-bold tabular-nums">{formatMoney(today.data.month_target, company.currency, locale)}</dd></div>
+              <TargetBar percent={reached(today.data)} />
+            </div>
+          ) : null}
         </dl>
       )}
     </Modal>

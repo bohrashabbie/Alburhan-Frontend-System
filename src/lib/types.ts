@@ -48,6 +48,7 @@ export type Branch = Audited &
     address: string;
     phone: string;
     email: string;
+    monthly_target: string;
     is_active: boolean;
   };
 
@@ -1669,7 +1670,9 @@ export type ProductMovement = {
 
 export type WarehouseStock = { currency: string; total_value: string; rows: { warehouse: number; name: string; quantity: string; products: number; value: string }[] };
 
-export type SalesTargets = { currency: string; year: number; month: number; unassigned: string; rows: { user: number; name: string; target: string; sold: string; invoices: number; percent: string | null }[] };
+export type ShopTarget = { branch: number; name: string; name_ar: string; target: string; sold: string; invoices: number; percent: string };
+
+export type SalesTargets = { shops: ShopTarget[]; currency: string; year: number; month: number; unassigned: string; rows: { user: number; name: string; target: string; sold: string; invoices: number; percent: string | null }[] };
 
 export type CustomerGroup = Audited & { id: number; company: number; name: string; name_ar: string; discount_percent: string; is_active: boolean; customer_count: number };
 

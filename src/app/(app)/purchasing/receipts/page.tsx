@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { Button, Drawer, ErrorBanner, Loading, SelectField, TextAreaField, TextField } from "@/components/ui";
 import { api, idOrNull } from "@/lib/api";
@@ -41,7 +42,8 @@ function Editor({ doc, presetOrder, onDone }: { doc?: GoodsReceipt; presetOrder?
     freight_cost: freight || "0", customs_cost: customs || "0", notes,
     lines: shown.filter((row) => Number(row.quantity) > 0).map((row) => ({ order_line: row.order_line, quantity: row.quantity })),
   });
-  const persist = async () => (doc ? api.patch<GoodsReceipt>(`/purchasing/receipts/${doc.id}`, payload()) : api.post<GoodsReceipt>("/purchasing/receipts", payload()));
+  const files = useAttachments("/purchasing/receipts", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<GoodsReceipt>(`/purchasing/receipts/${doc.id}`, payload()) : api.post<GoodsReceipt>("/purchasing/receipts", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndPost = () => save.run(async () => { const saved = await persist(); await api.post(`/purchasing/receipts/${saved.id}/post`); onDone(); });
   const destroy = () => remove.run(async () => { if (!doc || !window.confirm("Delete this draft receipt?")) return; await api.delete(`/purchasing/receipts/${doc.id}`); onDone(); });
@@ -110,6 +112,7 @@ function Editor({ doc, presetOrder, onDone }: { doc?: GoodsReceipt; presetOrder?
           )}
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
+        <AttachmentsField files={files} resource="purchasing.receipt" />
       </form>
     </Drawer>
   );
@@ -150,6 +153,7 @@ function Viewer({ doc, onDone }: { doc: GoodsReceipt; onDone: () => void }) {
           </table>
         </div>
         {doc.notes ? <p className="text-sm whitespace-pre-line">{doc.notes}</p> : null}
+        <Attachments path="/purchasing/receipts" id={doc.id} resource="purchasing.receipt" />
       </div>
     </Drawer>
   );

@@ -4,6 +4,7 @@ import { Banknote, Eye, FileText, Pencil, Truck, Undo2, Wallet, Warehouse, XCirc
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { CustomerPicker } from "@/components/customer-picker";
 import { DateAndTime, DocumentList, Facts } from "@/components/document-list";
 import { type LineDraft, SalesLinesEditor, SalesLinesView, fromSalesLines, missing, newLine, toPayload, totals, useSalesDefaults } from "@/components/sales-lines";
@@ -69,9 +70,10 @@ function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
   const [draft, setDraft] = useState<Invoice | null>(null);
   const saved = doc ?? draft;
   const check = () => { const problem = missing(customerId, lines); if (problem) throw problem; };
+  const files = useAttachments("/sales/invoices", doc?.id);
   const persist = async () => {
     check();
-    const invoice = saved ? await api.patch<Invoice>(`/sales/invoices/${saved.id}`, payload()) : await api.post<Invoice>("/sales/invoices", payload());
+    const invoice = await files.keep(saved ? api.patch<Invoice>(`/sales/invoices/${saved.id}`, payload()) : api.post<Invoice>("/sales/invoices", payload()));
     setDraft(invoice);
     return invoice;
   };
@@ -158,6 +160,7 @@ function Editor({ doc, onDone }: { doc?: Invoice; onDone: () => void }) {
           <TextAreaField label={t("Sale Note")} value={notes} onChange={(e) => setNotes(e.target.value)} />
           <TextAreaField label={t("Staff Note")} value={staffNote} onChange={(e) => setStaffNote(e.target.value)} />
         </div>
+        <AttachmentsField files={files} resource="sales.invoice" />
       </form>
     </Drawer>
   );
@@ -246,6 +249,7 @@ function Viewer({ doc, onDone }: { doc: Invoice; onDone: () => void }) {
             ) : null}
           </div>
         ) : null}
+        <Attachments path="/sales/invoices" id={doc.id} resource="sales.invoice" />
       </div>
     </Drawer>
   );

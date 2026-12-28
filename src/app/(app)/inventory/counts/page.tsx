@@ -3,6 +3,7 @@
 import { ListPlus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { ProductPicker } from "@/components/product-picker";
 import { Button, Drawer, ErrorBanner, IconButton, SelectField, TextAreaField, TextField } from "@/components/ui";
@@ -41,7 +42,8 @@ function Editor({ doc, onDone }: { doc?: StockCount; onDone: () => void }) {
     note,
     lines: lines.filter((line) => line.productId).map((line) => ({ product: line.productId, counted_quantity: line.counted || "0" })),
   });
-  const persist = async () => (doc ? api.patch<StockCount>(`/inventory/counts/${doc.id}`, payload()) : api.post<StockCount>("/inventory/counts", payload()));
+  const files = useAttachments("/inventory/counts", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<StockCount>(`/inventory/counts/${doc.id}`, payload()) : api.post<StockCount>("/inventory/counts", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const fill = () =>
     save.run(async () => {
@@ -165,6 +167,7 @@ function Editor({ doc, onDone }: { doc?: StockCount; onDone: () => void }) {
           ) : null}
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
+        <AttachmentsField files={files} resource="inventory.count" />
       </form>
     </Drawer>
   );
@@ -202,6 +205,7 @@ function Viewer({ doc, onDone }: { doc: StockCount; onDone: () => void }) {
             </tbody>
           </table>
         </div>
+        <Attachments path="/inventory/counts" id={doc.id} resource="inventory.count" />
       </div>
     </Drawer>
   );

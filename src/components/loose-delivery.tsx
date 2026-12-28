@@ -3,6 +3,7 @@
 import { PackagePlus, Printer, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { CustomerPicker } from "@/components/customer-picker";
 import { Facts } from "@/components/document-list";
 import { ManualProduct } from "@/components/manual-product";
@@ -63,6 +64,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
   const setRow = (index: number, patch: Partial<Row>) => setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
   const problem = () => missing(customerId, returned ? [{ productId: 1 }] : rows);
+  const files = useAttachments("/sales/loose-deliveries", doc?.id);
   const persist = async () => {
     const stop = problem();
     if (stop) throw stop;
@@ -71,7 +73,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
       attention_to: attention, project, address, notes,
       ...(returned ? {} : { lines: rows.map((row) => ({ product: row.productId, description: row.description, quantity: row.quantity || "1" })) }),
     };
-    return doc ? api.patch<LooseDelivery>(`/sales/loose-deliveries/${doc.id}`, payload) : api.post<LooseDelivery>("/sales/loose-deliveries", payload);
+    return files.keep(doc ? api.patch<LooseDelivery>(`/sales/loose-deliveries/${doc.id}`, payload) : api.post<LooseDelivery>("/sales/loose-deliveries", payload));
   };
   const saveOnly = () => save.run(async () => { await persist(); onDone(); });
   // The tab is opened before saving, or the browser would block it as a pop-up.
@@ -177,6 +179,7 @@ export function LooseEditor({ doc, onDone }: { doc?: LooseDelivery; onDone: () =
           <p className="text-sm font-medium text-ink-soft">{t("Products on this note")}: <span className="text-ink tabular-nums">{rows.length}</span></p>
           {save.field("lines") ? <p className="text-sm text-danger">{save.field("lines")}</p> : null}
         </section>
+        <AttachmentsField files={files} resource="sales.delivery" />
       </form>
       {addingProduct ? (
         <ManualProduct
@@ -275,6 +278,7 @@ export function LooseViewer({ doc, onDone, onEdit }: { doc: LooseDelivery; onDon
         </div>
         {doc.returns?.length ? <p className="text-sm text-ink-soft">{t("Returns")}: {doc.returns.map((back) => `${back.number} (${formatDate(back.date, locale)})`).join(", ")}</p> : null}
         {can("sales.delivery.update") ? <div className="flex justify-end border-t border-line pt-5"><Button variant="secondary" onClick={onEdit}>{t("Edit")}</Button></div> : null}
+        <Attachments path="/sales/loose-deliveries" id={doc.id} resource="sales.delivery" />
       </div>
     </Drawer>
   );

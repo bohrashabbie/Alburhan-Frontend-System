@@ -60,7 +60,7 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   const save = useAction();
   const remove = useAction();
   const reserve = useReserve({ permission: "sales.quotation.freeze", held: doc?.frozen_warehouse });
-  // For the engineers (and the office): photos to look back at, and the store of each line.
+  // For the engineers (and the office): the store of each line.
   const engineer = can("sales.quotation.freeze") && !(doc ? doc.is_proforma : proforma);
   const photos = useQuotationPhotos(doc?.photos ?? []);
 
@@ -146,7 +146,7 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
             <a href={`/print/quotation/${previewed.id}?preview=1`} target="_blank" rel="noopener" className="font-semibold text-link hover:underline">{t("Open preview")}</a>
           </p>
         ) : null}
-        {engineer ? <QuotationPhotosField photos={photos} /> : null}
+        {can("sales.quotation.update") ? <QuotationPhotosField photos={photos} /> : null}
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             {doc && !customer ? (

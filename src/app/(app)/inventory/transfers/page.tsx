@@ -3,6 +3,7 @@
 import { ArrowRight, PackagePlus, PackageCheck, Plus, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { Attachments, AttachmentsField, useAttachments } from "@/components/attachments";
 import { DocumentList, Facts } from "@/components/document-list";
 import { ManualProduct } from "@/components/manual-product";
 import { ProductPicker } from "@/components/product-picker";
@@ -58,7 +59,8 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
   const [keepRest, setKeepRest] = useState(true);
   const shortLines = answering ? lines.filter((line) => line.requested != null && Number(line.quantity || 0) < Number(line.requested)) : [];
   const short = shortLines.length > 0;
-  const persist = async () => (doc ? api.patch<Transfer>(`/inventory/transfers/${doc.id}${amend ? "/amend" : ""}`, payload()) : api.post<Transfer>("/inventory/transfers", payload()));
+  const files = useAttachments("/inventory/transfers", doc?.id);
+  const persist = async () => files.keep(doc ? api.patch<Transfer>(`/inventory/transfers/${doc.id}${amend ? "/amend" : ""}`, payload()) : api.post<Transfer>("/inventory/transfers", payload()));
   const saveDraft = () => save.run(async () => { await persist(); onDone(); });
   const saveAndSend = () =>
     save.run(async () => {
@@ -202,6 +204,7 @@ function Editor({ doc, onDone }: { doc?: Transfer; onDone: () => void }) {
             </div>
           ) : null}
         </section>
+        <AttachmentsField files={files} resource="inventory.transfer" />
       </form>
       {addingProduct ? (
         <ManualProduct
@@ -306,6 +309,7 @@ function Viewer({ doc, onDone }: { doc: Transfer; onDone: () => void }) {
             </div>
           </section>
         ) : null}
+        <Attachments path="/inventory/transfers" id={doc.id} resource="inventory.transfer" />
       </div>
     </Drawer>
   );
