@@ -66,13 +66,37 @@ function Sellers({ rows, show, money }: { rows: BestSeller[]; show: "quantity" |
   );
 }
 
+/** The month against each shop's target. A shop sees its own; the office sees them all. */
+function MonthTargets({ rows, money }: { rows: Dashboard["sales"]["targets"]; money: (value: string | number) => string }) {
+  const { locale, t } = useWorkspace();
+  return (
+    <ul className="mt-4 space-y-3">
+      {rows.map((row) => {
+        const left = Number(row.target) - Number(row.sold);
+        return (
+          <li key={row.branch} className="text-sm tabular-nums">
+            <div className="flex flex-wrap justify-between gap-x-4">
+              <span>
+                <span className="text-white/70">{rows.length > 1 ? (locale === "ar" && row.name_ar) || row.name : t("Target of the month")}</span>{" "}
+                <b>{rows.length > 1 ? `${money(row.sold)} / ${money(row.target)}` : money(row.target)}</b>
+              </span>
+              <span className="text-white/80">{left <= 0 ? `${t("Target reached")} · ` : rows.length > 1 ? "" : `${t("Still to sell")} ${money(left)} · `}<b className="text-white">{row.percent}%</b></span>
+            </div>
+            <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-white/15"><span className="block h-2 rounded-full bg-gold" style={{ width: `${Math.max(0, Math.min(Number(row.percent), 100))}%` }} /></span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
  * The home page staff know from their previous system: four totals with a period switch, money
  * in and out by month, this month at a glance, bought against sold through the year, the latest
  * documents and the best sellers.
  */
 export function BusinessOverview({ data }: { data: Dashboard }) {
-  const { company, locale, t } = useWorkspace();
+  const { can, company, locale, t } = useWorkspace();
   const [period, setPeriod] = useState<DashboardPeriod>("week");
   const [tab, setTab] = useState<keyof Dashboard["recent"]>("sales");
   const money = (value: string | number) => formatMoney(value, company.currency, locale);
@@ -98,8 +122,10 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
         <span aria-hidden className="absolute -bottom-24 start-1/3 size-64 rounded-full bg-gold/20 blur-3xl" />
         <div className="relative grid items-end gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div>
-            <p className="text-sm text-white/70">{t("Sales this month")}</p>
+            <p className="text-sm text-white/70">{t("Sales this month, after returns")}</p>
             <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">{money(data.sales.month)}</p>
+            <p className="mt-2 text-sm text-white/80 tabular-nums">{t("Sales")} {money(data.sales.month_gross)} − {t("Returns")} {money(data.sales.month_returned)}</p>
+            <MonthTargets rows={data.sales.targets} money={money} />
             <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-white/80">
               {change !== null ? (
                 <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${change >= 0 ? "bg-gold/25 text-gold-soft" : "bg-danger/25 text-danger-soft"}`}>
@@ -111,7 +137,7 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Link href="/till" className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-ink transition-transform hover:-translate-y-0.5"><ShoppingCart aria-hidden className="size-4" />{t("Open the till")}</Link>
-              <Link href="/sales/invoices?new=1" className="inline-flex h-11 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/20 transition-colors hover:bg-white/15">{t("New invoice")}</Link>
+              {can("sales.invoice.create") ? <Link href="/sales/invoices?new=1" className="inline-flex h-11 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/20 transition-colors hover:bg-white/15">{t("New invoice")}</Link> : null}
               <Link href="/purchasing/add" className="inline-flex h-11 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/20 transition-colors hover:bg-white/15">{t("Add purchase")}</Link>
             </div>
           </div>

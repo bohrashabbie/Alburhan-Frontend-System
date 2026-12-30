@@ -44,6 +44,7 @@ const AR: Record<string, string> = {
   "Sold this month, after returns": "مبيعات هذا الشهر بعد المرتجعات",
   "Returned this month": "مرتجعات هذا الشهر",
   "Target of the month": "هدف الشهر",
+  "Sales this month, after returns": "مبيعات هذا الشهر بعد المرتجعات",
   "Shops": "المعارض",
   "Still to sell": "المتبقي للبيع",
   "Target reached": "تم تحقيق الهدف",

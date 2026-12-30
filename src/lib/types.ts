@@ -1332,8 +1332,13 @@ export type Dashboard = {
   sales: {
     today: string;
     today_count: number;
+    /** Sales of the month less what customers returned in it. */
     month: string;
+    month_gross: string;
+    month_returned: string;
     month_count: number;
+    /** The month against the target of each shop the viewer works in. */
+    targets: { branch: number; name: string; name_ar: string; target: string; sold: string; percent: string }[];
     previous_month: string;
     change_percent: string | null;
     series: { date: string; amount: string }[];
