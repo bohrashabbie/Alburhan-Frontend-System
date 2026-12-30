@@ -1353,6 +1353,8 @@ export type Dashboard = {
   jobs_today: number;
   open_shifts: number;
   purchase_orders: { open: number; value: string };
+  /** Profit and expense are for those who may see the accounts; for others they are zero. */
+  show_profit: boolean;
   periods: Record<DashboardPeriod, { sale: string; sale_return: string; purchase: string; profit: string }>;
   cash_flow: { month: string; received: string; sent: string }[];
   month_mix: { purchase: string; revenue: string; expense: string };

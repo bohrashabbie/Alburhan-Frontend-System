@@ -156,14 +156,14 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
           options={[["today", t("Today")], ["week", t("Last 7 days")], ["month", t("This month")], ["year", t("This year")]]}
         />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid gap-3 ${data.show_profit ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3"}`}>
         <Figure icon={BarChart3} label={t("Total sale")} hint={t("What customers bought")} value={money(totals.sale)} chip="bg-accent-soft text-link" />
         <Figure icon={Undo2} label={t("Sale return")} hint={t("What customers gave back")} value={money(totals.sale_return)} chip="bg-surface-muted text-ink" />
         <Figure icon={ShoppingBag} label={t("Total purchase")} hint={t("What we bought from suppliers")} value={money(totals.purchase)} chip="bg-surface-muted text-ink" />
-        <Figure icon={Trophy} label={t("Profit")} hint={t("Sales minus the cost of the goods")} value={money(totals.profit)} chip={profit < 0 ? "bg-danger-soft text-danger" : "bg-gold-soft text-gold-strong"} bad={profit < 0} />
+        {data.show_profit ? <Figure icon={Trophy} label={t("Profit")} hint={t("Sales minus the cost of the goods")} value={money(totals.profit)} chip={profit < 0 ? "bg-danger-soft text-danger" : "bg-gold-soft text-gold-strong"} bad={profit < 0} /> : null}
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[2fr_1fr]">
+      <div className={`mt-4 grid gap-4 ${data.show_profit ? "xl:grid-cols-[2fr_1fr]" : ""}`}>
         <Panel title={t("Sold and bought, month by month")} action={<span className="text-xs text-ink-soft">{data.today.slice(0, 4)} · {company.currency}</span>}>
           {bestMonth ? <p className="-mt-2 mb-4 text-sm text-ink-soft">{t("Best month for sales")}: <b className="text-ink">{hint(bestMonth.month)}</b> · {money(bestMonth.sold)}</p> : null}
           <TrendLines
@@ -173,7 +173,7 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
             points={data.yearly.map((p) => ({ label: label(p.month), hint: hint(p.month), first: Number(p.sold), second: Number(p.purchased) }))}
           />
         </Panel>
-        <Panel title={`${t("Where the money went")} · ${hint(data.today.slice(0, 7))}`}>
+        {data.show_profit ? <Panel title={`${t("Where the money went")} · ${hint(data.today.slice(0, 7))}`}>
           <Donut
             caption={t(left < 0 ? "Short by" : "Left over")}
             centre={money(Math.abs(left))}
@@ -185,7 +185,7 @@ export function BusinessOverview({ data }: { data: Dashboard }) {
             ]}
           />
           <p className="mt-4 rounded-xl bg-surface-muted px-3 py-2 text-center text-sm text-ink-soft">{t("Revenue")} <b className="text-ink">{money(data.month_mix.revenue)}</b></p>
-        </Panel>
+        </Panel> : null}
       </div>
 
       <div className="mt-4">
