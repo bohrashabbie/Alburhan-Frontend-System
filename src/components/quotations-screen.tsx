@@ -21,6 +21,9 @@ import { SalesStatus, today } from "@/lib/sales";
 import type { Currency, Customer, LegacyDocument, Page, Quotation, Warehouse } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
+/** Those who write invoices, and the shops, who may only turn a quotation into one. */
+const mayConvert = (can: (code: string) => boolean) => can("sales.invoice.create") || can("sales.quotation.convert");
+
 /** The quotation as an Excel file in Al-Burhan's own quotation layout (photos, specs, terms). */
 function DownloadQuotation({ doc }: { doc: Quotation }) {
   const { t } = useWorkspace();
@@ -43,6 +46,7 @@ const Proforma = createContext(false);
 function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
   const proforma = useContext(Proforma);
   const { company, branch, branches, can, name, t } = useWorkspace();
+  const router = useRouter();
   const currencies = useResource<Page<Currency>>("/organization/currencies?page_size=500&is_active=true");
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [customerId, setCustomerId] = useState<number | null>(doc?.customer ?? null);
@@ -104,6 +108,14 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
       await api.post(`/sales/quotations/${quotation.id}/send`);
       onDone();
     });
+  const saveAndConvert = () =>
+    save.run(async () => {
+      // Held stock locks the quotation for those who can't release it: it is converted as it stands.
+      const quotation = doc?.frozen_warehouse && !can("sales.quotation.freeze") ? doc : await persist();
+      const invoice = await api.post<{ id: number }>(`/sales/quotations/${quotation.id}/convert`);
+      onDone();
+      router.push(`/sales/invoices?open=${invoice.id}`);
+    });
   const destroy = () =>
     remove.run(async () => {
       if (!doc || !window.confirm("Delete this draft quotation?")) return;
@@ -126,6 +138,7 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
           <span className="flex-1" />
           <Button variant="secondary" onClick={onDone}>{t("Cancel")}</Button>
           <Button variant="secondary" pending={save.pending} onClick={preview}><Eye aria-hidden className="size-4" />{t("Preview")}</Button>
+          {doc && !doc.invoice && mayConvert(can) ? <Button variant="secondary" pending={save.pending} onClick={saveAndConvert}><FileCheck aria-hidden className="size-4" />{t("Convert to invoice")}</Button> : null}
           {doc && doc.status !== "draft" ? <Button type="submit" form={formId} pending={save.pending}>{t("Save changes")}</Button> : (
             <>
               <Button variant="secondary" type="submit" form={formId} pending={save.pending}>{t("Save draft")}</Button>
@@ -298,7 +311,7 @@ function Viewer({ doc, onDone, onEdit }: { doc: Quotation; onDone: () => void; o
               {t("Cancel quotation")}
             </Button>
           ) : null}
-          {convertible && can("sales.invoice.create") ? (
+          {convertible && mayConvert(can) ? (
             <Button pending={action.pending} onClick={convert}>
               <FileCheck aria-hidden className="size-4" />
               {t("Convert to invoice")}

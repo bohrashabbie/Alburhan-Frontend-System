@@ -26,12 +26,13 @@ export default function SalesTargetsPage() {
       {r?.shops.length ? (
         <section className="mb-6">
           <h2 className="text-lg font-semibold">{t("Shops")}</h2>
-          <p className="mb-3 text-sm text-ink-soft">{t("Set a shop's target under Settings → Branches.")}</p>
+          <p className="mb-3 text-sm text-ink-soft">{t("Sales less returns, in this month. Set a shop's target under Settings → Branches.")}</p>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {r.shops.map((shop) => (
               <div key={shop.branch} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
                 <p className="font-medium">{name(shop)}</p>
                 <p className="text-2xl font-bold tabular-nums">{formatAmount(shop.sold, decimals)}</p>
+                <p className="text-sm text-ink-soft">{t("Sales")} <span className="tabular-nums">{formatAmount(shop.gross, decimals)}</span> − {t("Returns")} <span className="tabular-nums">{formatAmount(shop.returned, decimals)}</span></p>
                 <p className="text-sm text-ink-soft">{t("Target")}: <span className="font-medium text-ink tabular-nums">{formatAmount(shop.target, decimals)}</span></p>
                 <TargetBar percent={Number(shop.percent)} />
                 <p className="text-sm text-ink-soft">{Number(shop.sold) >= Number(shop.target) ? t("Target reached") : <>{t("Still to sell")}: <span className="font-medium text-ink tabular-nums">{formatAmount(String(Number(shop.target) - Number(shop.sold)), decimals)}</span></>}</p>

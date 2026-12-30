@@ -1670,7 +1670,7 @@ export type ProductMovement = {
 
 export type WarehouseStock = { currency: string; total_value: string; rows: { warehouse: number; name: string; quantity: string; products: number; value: string }[] };
 
-export type ShopTarget = { branch: number; name: string; name_ar: string; target: string; sold: string; invoices: number; percent: string };
+export type ShopTarget = { branch: number; name: string; name_ar: string; target: string; gross: string; returned: string; /** After returns. */ sold: string; invoices: number; percent: string };
 
 export type SalesTargets = { shops: ShopTarget[]; currency: string; year: number; month: number; unassigned: string; rows: { user: number; name: string; target: string; sold: string; invoices: number; percent: string | null }[] };
 

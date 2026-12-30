@@ -71,7 +71,7 @@ function TillNotice({ icon, title, description, action }: { icon: ReactNode; tit
 
 /** The till this computer last sold on, when the person can sell on more than one. */
 const TILL_KEY = "ab_till";
-type TodayFigures = { sales_count: number; sales_total: string; profit: string; /** The shop's target of the month, once one is set. */ month_target: string | null; month_total: string | null };
+type TodayFigures = { sales_count: number; sales_total: string; profit: string; /** The shop's target of the month, once one is set. */ month_target: string | null; month_total: string | null; month_returned: string | null };
 
 const reached = (today: TodayFigures) => Math.round((Number(today.month_total) / Number(today.month_target)) * 100);
 
@@ -1079,7 +1079,8 @@ function TodayModal({ register, showProfit, onClose }: { register: Register; sho
           {showProfit ? <div className="flex justify-between py-3"><dt className="text-ink-soft">{t("Today's profit")}</dt><dd className="text-lg font-bold tabular-nums">{formatMoney(today.data.profit, company.currency, locale)}</dd></div> : null}
           {today.data.month_target ? (
             <div className="flex flex-col gap-2 py-3">
-              <div className="flex justify-between gap-4"><dt className="text-ink-soft">{t("Sold this month")}</dt><dd className="text-lg font-bold tabular-nums">{formatMoney(today.data.month_total!, company.currency, locale)}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-ink-soft">{t("Sold this month, after returns")}</dt><dd className="text-lg font-bold tabular-nums">{formatMoney(today.data.month_total!, company.currency, locale)}</dd></div>
+              {Number(today.data.month_returned) ? <div className="flex justify-between gap-4 text-sm"><dt className="text-ink-soft">{t("Returned this month")}</dt><dd className="tabular-nums">{formatMoney(today.data.month_returned!, company.currency, locale)}</dd></div> : null}
               <div className="flex justify-between gap-4"><dt className="text-ink-soft">{t("Target of the month")}</dt><dd className="text-lg font-bold tabular-nums">{formatMoney(today.data.month_target, company.currency, locale)}</dd></div>
               <TargetBar percent={reached(today.data)} />
             </div>
