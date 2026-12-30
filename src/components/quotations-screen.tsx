@@ -132,7 +132,7 @@ function Editor({ doc, onDone }: { doc?: Quotation; onDone: () => void }) {
       onClose={onDone}
       title={doc && doc.status !== "draft" ? `${t("Edit")} ${doc.number}` : doc ? t("Draft quotation") : t("New quotation")}
       footer={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {doc && doc.status === "draft" && can("sales.quotation.delete") ? <Button variant="danger" pending={remove.pending} onClick={destroy}>{t("Delete")}</Button> : null}
           {doc ? <DownloadQuotation doc={doc} /> : null}
           <span className="flex-1" />
