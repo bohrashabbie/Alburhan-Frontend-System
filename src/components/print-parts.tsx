@@ -41,16 +41,33 @@ export function Letterhead({ firm, compact = false }: { firm?: Firm | null; comp
   );
 }
 
+/** The paper of an A4 document. The page itself has no margin, because a browser writes its own
+ * lines (the date, the site's name, the web address) in the margins; `A4Sheet` makes the white
+ * edge instead. */
+export const A4_PAGE = "@page { size: A4; margin: 0; }";
+
 /** One A4 page: on screen a sheet of paper, when printed the page itself. It is at least one page
- * tall, so the footer sits at the bottom of the page however short the document is. */
+ * tall, so the footer sits at the bottom of the page however short the document is. The table
+ * round it is only for paper: its head and foot are empty and repeat on every page, which keeps
+ * the white edge at the top and bottom of each one (see A4_PAGE). */
 export function A4Sheet({ children, className = "", dir = "ltr" }: { children: ReactNode; className?: string; dir?: "ltr" | "rtl" }) {
   return (
-    <article
-      dir={dir}
-      className={`mx-auto flex min-h-[297mm] w-full max-w-[210mm] flex-col bg-white px-[12mm] py-[10mm] text-black shadow-[0_1px_4px_rgba(0,0,0,0.15)] print:min-h-[275mm] print:max-w-none print:p-0 print:shadow-none ${className}`}
-    >
-      {children}
-    </article>
+    <table className="block w-full border-collapse print:table">
+      <thead aria-hidden className="hidden print:table-header-group"><tr><td className="h-[10mm] p-0" /></tr></thead>
+      <tbody className="block print:table-row-group">
+        <tr className="block print:table-row">
+          <td className="block p-0 print:table-cell print:px-[10mm]">
+            <article
+              dir={dir}
+              className={`mx-auto flex min-h-[297mm] w-full max-w-[210mm] flex-col bg-white px-[12mm] py-[10mm] text-black shadow-[0_1px_4px_rgba(0,0,0,0.15)] print:min-h-[275mm] print:max-w-none print:p-0 print:shadow-none ${className}`}
+            >
+              {children}
+            </article>
+          </td>
+        </tr>
+      </tbody>
+      <tfoot aria-hidden className="hidden print:table-footer-group"><tr><td className="h-[10mm] p-0" /></tr></tfoot>
+    </table>
   );
 }
 

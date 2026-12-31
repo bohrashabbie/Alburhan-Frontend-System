@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 
 import { InvoiceSheet, type InvoiceView, PRINT_AR, uomAr } from "@/components/invoice-designs";
-import { A4Sheet, DocTitle, type Firm, Letterhead, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
+import { A4_PAGE, A4Sheet, DocTitle, type Firm, Letterhead, PALE, PrintFooter, ReceiptPaper } from "@/components/print-parts";
 import { Button, ErrorBanner, Loading } from "@/components/ui";
 import { withQuery } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
@@ -37,6 +37,13 @@ function sums(lines: Line[], decimals: number) {
   const gross = lines.reduce((sum, line) => sum + round(Number(line.quantity) * Number(line.unit_price)), 0);
   const net = lines.reduce((sum, line) => sum + Number(line.net_amount ?? 0), 0);
   return { gross: round(gross), discount: round(Math.max(0, gross - net)) };
+}
+
+/** The page is called by the document's number, so a PDF is saved under it. */
+function useTitle(number: string | undefined) {
+  useEffect(() => {
+    if (number) document.title = number;
+  }, [number]);
 }
 
 /**
@@ -73,6 +80,7 @@ function PrintOld() {
     return said ? `${said} · ${rest.join(" · ") || code} · ${rest.length ? code : ""}`.replace(/ · $/, "") : text;
   };
   const ready = Boolean(row && (firm.data || firm.error) && (!arabic || !codes.length || names.data || names.error));
+  useTitle(row?.number);
   const printed = useRef(false);
   useEffect(() => {
     if (!ready || printed.current) return;
@@ -128,7 +136,7 @@ function PrintOld() {
   };
   return (
     <>
-      <style>{`@page { size: A4; margin: 10mm; } @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
+      <style>{`${A4_PAGE} @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-end gap-3 px-4">
         <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
       </div>
@@ -148,6 +156,7 @@ function PrintOldDelivery() {
   const firm = useResource<Firm>(`/organization/companies/${company.id}`);
   const row = found.data?.results.find((item) => item.id === -Number(id));
   const ready = Boolean(row && (firm.data || firm.error));
+  useTitle(row?.number);
   const printed = useRef(false);
   useEffect(() => {
     if (!ready || printed.current) return;
@@ -162,7 +171,7 @@ function PrintOldDelivery() {
   const label = `${cell} w-[20%] font-bold uppercase`;
   return (
     <>
-      <style>{`@page { size: A4; margin: 10mm; } @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
+      <style>{`${A4_PAGE} @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-end gap-3 px-4">
         <Button onClick={() => window.print()}><Printer aria-hidden className="size-4" />Print / Save as PDF</Button>
       </div>
@@ -232,6 +241,7 @@ function PrintLive() {
   const { company } = useWorkspace();
   const doc = useResource<Doc>(ENDPOINT[kind] ? `${ENDPOINT[kind]}/${id}` : null);
   const firm = useResource<Firm>(`/organization/companies/${company.id}`);
+  useTitle(doc.data ? doc.data.number || "Draft" : undefined);
   const printed = useRef(false);
   // The company record only changes the footer; a cashier who may not read it still prints.
   const ready = Boolean(doc.data && (firm.data || firm.error));
@@ -252,7 +262,7 @@ function PrintLive() {
   const decimals = decimalsOf(currency);
   const money = (value: string | number | undefined) => formatAmount(String(value ?? 0), decimals);
   const lines: Line[] = kind === "delivery" || kind === "loose" ? [] : (d.lines as Line[]);
-  const page = receipt ? "@page { size: 80mm auto; margin: 3mm; }" : "@page { size: A4; margin: 10mm; }";
+  const page = receipt ? "@page { size: 80mm auto; margin: 3mm; }" : A4_PAGE;
   const toolbar = (
     <>
       <style>{`${page} @media print { body * { visibility: visible !important; } .no-print { display: none !important; } }`}</style>
