@@ -3,7 +3,7 @@
 import { Download, Printer } from "lucide-react";
 import { useState } from "react";
 
-import { Letterhead } from "@/components/print-parts";
+import { Letterhead, PrintSheet } from "@/components/print-parts";
 import { Button, EmptyState, ErrorBanner, Loading, PageHeader, SelectField } from "@/components/ui";
 import { withQuery } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
@@ -62,7 +62,7 @@ export default function LeaveReportPage() {
       {!report.data ? (report.error ? null : <Loading label={t("Loading…")} />) : rows.length === 0 ? (
         <EmptyState title={t("No employees here")} description={t("Add employees under HR → Employee.")} />
       ) : (
-        <div className="print-sheet">
+        <PrintSheet landscape title={`${t("Leave and absence report")} ${year}`}>
           <div className="mb-3 hidden print:block"><Letterhead /></div>
           <p className="mb-3 hidden text-lg font-semibold print:block">{t("Leave and absence report")} · {year}</p>
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -118,7 +118,7 @@ export default function LeaveReportPage() {
             </table>
           </div>
           <p className="mt-2 text-xs text-ink-soft">{t("* includes an adjustment (days carried over or used before the system). Pending leave is counted as used until it is decided.")}</p>
-        </div>
+        </PrintSheet>
       )}
     </>
   );

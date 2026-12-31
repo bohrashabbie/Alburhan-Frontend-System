@@ -71,6 +71,45 @@ export function A4Sheet({ children, className = "", dir = "ltr" }: { children: R
   );
 }
 
+/** The part of a screen that prints by itself on A4 (a statement, a report, a form), with the
+ * menus left out. Like `A4Sheet` it keeps the browser's own lines off the paper and makes the
+ * white edge itself. `title` is the name the PDF is saved under. */
+export function PrintSheet({ children, title, landscape = false, className = "" }: { children: ReactNode; title: string; landscape?: boolean; className?: string }) {
+  useEffect(() => {
+    let screenTitle: string | null = null;
+    const before = () => {
+      screenTitle ??= document.title;
+      document.title = title;
+    };
+    const after = () => {
+      if (screenTitle !== null) document.title = screenTitle;
+      screenTitle = null;
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+      after();
+    };
+  }, [title]);
+  return (
+    <div className="print-sheet print-sheet-a4">
+      <style>{landscape ? "@page { size: A4 landscape; margin: 0; }" : A4_PAGE}</style>
+      {/* A table only on paper, and made of divs, so the screens' table colours leave it alone. */}
+      <div className="print:table print:w-full">
+        <div aria-hidden className="hidden break-inside-avoid print:table-header-group"><div className="h-[10mm]" /></div>
+        <div className="print:table-row-group">
+          <div className="print:table-row">
+            <div className="print:table-cell print:px-[10mm]"><div className={className}>{children}</div></div>
+          </div>
+        </div>
+        <div aria-hidden className="hidden break-inside-avoid print:table-footer-group"><div className="h-[10mm]" /></div>
+      </div>
+    </div>
+  );
+}
+
 export function PrintFooter({ firm, serif = false }: { firm?: Firm | null; serif?: boolean }) {
   const lines = firm?.address
     ? [(firm.legal_name || firm.name).toUpperCase(), firm.address.replace(/\n/g, ", "), [firm.email ? `Email: ${firm.email}` : "", firm.phone ? `Tel: ${firm.phone}` : ""].filter(Boolean).join("   ")]

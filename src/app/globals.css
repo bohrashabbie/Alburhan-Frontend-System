@@ -633,6 +633,13 @@ input.input-bare:focus {
     background: #fff;
     color: #000;
   }
+  /* PrintSheet makes its own white edge, on every page. */
+  .print-sheet-a4 {
+    padding: 0;
+  }
+  .print-sheet-a4 .list-scroll tr {
+    break-inside: avoid;
+  }
 }
 
 /* Solid brand surfaces used by the shell, buttons and the till. */
