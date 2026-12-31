@@ -60,6 +60,7 @@ export default function ProductsPage() {
   const { can, company, isAdmin, name, t } = useWorkspace();
   const exporting = useAction();
   const decimals = decimalsOf(company.currency);
+  const setsPrice = can("catalog.price_list.update");
   const seesCost = isAdmin || can("accounting.report.view");
   const amount = (value: string | null | undefined) => (value === null || value === undefined ? <span className="text-ink-faint">—</span> : formatAmount(value, decimals));
   const worth = (quantity: string | null | undefined, each: string | null | undefined) => (quantity === null || quantity === undefined || each === null || each === undefined ? null : formatAmount(String(Number(quantity) * Number(each)), decimals));
@@ -202,6 +203,7 @@ export default function ProductsPage() {
             <FamilyPicker label={label} value={String(value ?? "")} onChange={onChange} error={error} disabled={disabled} />
           ),
         },
+        ...(setsPrice ? [{ name: "selling_price", label: `${t("Selling price")} (${company.currency})`, type: "number", nullable: true, hint: t("Used on new sales. Invoices already made keep their price.") } as const] : []),
         { name: "brand", label: "Brand", type: "select", nullable: true, options: brandOptions },
         { name: "product_type", label: "Type", type: "select", required: true, options: TYPES },
         { name: "uom", label: "Unit", type: "select", required: true, options: unitOptions },
@@ -243,6 +245,7 @@ export default function ProductsPage() {
         name: row?.name ?? "",
         name_ar: row?.name_ar ?? "",
         category: text(row?.category),
+        selling_price: row?.list_price ? String(Number(row.list_price)) : "",
         brand: text(row?.brand),
         product_type: row?.product_type ?? "stock",
         uom: text(row?.uom ?? unitOptions.find(([, label]) => label.startsWith("PCS"))?.[0]),
@@ -277,6 +280,7 @@ export default function ProductsPage() {
         is_active: row?.is_active ?? true,
       })}
       keepOpenAfterCreate
+      detailQuery={{ company: company.id }}
       createExtra={createExtra}
       afterCreate={afterCreate}
       drawerExtra={(row) => (

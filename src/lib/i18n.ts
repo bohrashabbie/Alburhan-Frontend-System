@@ -92,6 +92,8 @@ const AR: Record<string, string> = {
   "All pages": "كل الصفحات",
   "Pages": "الصفحات",
   "Selling price": "سعر البيع",
+  "Used on new sales. Invoices already made keep their price.": "يُستخدم في المبيعات الجديدة. الفواتير السابقة تحتفظ بسعرها.",
+  "Product name, code or barcode": "اسم المنتج أو رمزه أو الباركود",
   "Pieces in hand": "الكمية المتوفرة",
   "Add to sale": "أضف إلى البيع",
   "Saved on the till's price list, so it is priced next time too.": "يُحفظ في قائمة أسعار نقطة البيع ليظهر سعره في المرة القادمة أيضًا.",

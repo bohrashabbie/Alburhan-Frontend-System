@@ -1,11 +1,11 @@
 "use client";
 
-import { Check, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { ProductPicker } from "@/components/product-picker";
 import { ActiveBadge, ResourcePage } from "@/components/resource-page";
-import { Badge, Button, ErrorBanner, IconButton, TextField } from "@/components/ui";
+import { Badge, Button, ErrorBanner, IconButton, Loading, SearchField, TextField } from "@/components/ui";
 import { api, withQuery } from "@/lib/api";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useAction, useResource } from "@/lib/hooks";
@@ -71,7 +71,9 @@ function PriceRow({ item, canEdit, onChanged }: { item: PriceListItem; canEdit: 
 /** The products and prices inside one price list. */
 function PriceItems({ priceList }: { priceList: PriceList }) {
   const { can, t } = useWorkspace();
-  const path = withQuery("/catalog/price-list-items", { price_list: priceList.id, page_size: 500 });
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const path = withQuery("/catalog/price-list-items", { price_list: priceList.id, search: search.trim(), page });
   const items = useResource<Page<PriceListItem>>(path);
   const [product, setProduct] = useState<Product | null>(null);
   const [price, setPrice] = useState("");
@@ -94,13 +96,14 @@ function PriceItems({ priceList }: { priceList: PriceList }) {
     });
 
   const rows = items.data?.results ?? [];
+  const pages = Math.max(1, Math.ceil((items.data?.count ?? 0) / 50));
 
   return (
     <section className="border-t border-line pt-6">
       <div className="flex items-baseline justify-between">
         <h3 className="text-base font-bold">{t("Prices")}</h3>
         <span className="text-sm text-ink-soft tabular-nums">
-          {rows.length} · {priceList.currency}
+          {items.data?.count ?? priceList.item_count} · {priceList.currency}
         </span>
       </div>
 
@@ -130,7 +133,18 @@ function PriceItems({ priceList }: { priceList: PriceList }) {
         </div>
       ) : null}
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-line">
+      <div className="mt-4">
+        <SearchField
+          label={t("Search")}
+          placeholder={t("Product name, code or barcode")}
+          value={search}
+          onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+          onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
+        />
+      </div>
+      <ErrorBanner error={items.error} />
+      {!items.data && !items.error ? <Loading label={t("Loading…")} /> : null}
+      <div className={`mt-3 overflow-hidden rounded-xl border border-line ${items.data ? "" : "hidden"}`}>
         <table className="w-full text-sm">
           <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
             <tr>
@@ -144,7 +158,7 @@ function PriceItems({ priceList }: { priceList: PriceList }) {
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-4 py-6 text-center text-ink-soft">
-                  {t("No prices yet.")}
+                  {t(search.trim() ? "No matches" : "No prices yet.")}
                 </td>
               </tr>
             ) : (
@@ -155,13 +169,20 @@ function PriceItems({ priceList }: { priceList: PriceList }) {
           </tbody>
         </table>
       </div>
+      {pages > 1 ? (
+        <div className="mt-2 flex items-center justify-end gap-2 text-sm text-ink-soft">
+          <Button variant="secondary" aria-label={t("Previous")} disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft aria-hidden className="size-4 rtl:-scale-x-100" /></Button>
+          <span className="tabular-nums">{page} / {pages}</span>
+          <Button variant="secondary" aria-label={t("Next")} disabled={page >= pages} onClick={() => setPage(page + 1)}><ChevronRight aria-hidden className="size-4 rtl:-scale-x-100" /></Button>
+        </div>
+      ) : null}
     </section>
   );
 }
 
 export default function PriceListsPage() {
   const { company, locale, name } = useWorkspace();
-  const currencies = useResource<Page<Currency>>("/organization/currencies");
+  const currencies = useResource<Page<Currency>>("/organization/currencies?page_size=500");
   const currencyOptions = (currencies.data?.results ?? []).map(
     (item) => [item.code, `${item.code} · ${name(item)}`] as [string, string],
   );

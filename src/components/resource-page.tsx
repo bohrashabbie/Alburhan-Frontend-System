@@ -107,6 +107,7 @@ function ResourcePageInner<T extends { id: number }>({
   keepOpenAfterCreate = false,
   readOnly,
   toPayload,
+  detailQuery,
   wide = false,
   filters = [],
   headerActions,
@@ -150,6 +151,8 @@ function ResourcePageInner<T extends { id: number }>({
   /** Rows that can't be changed (e.g. built-in roles): return the reason to show, or null. */
   readOnly?: (row: T) => string | null;
   toPayload?: (values: Values) => Record<string, unknown>;
+  /** Added to the address when one row is opened by a link or saved, e.g. { company: 1 }. */
+  detailQuery?: Record<string, string | number>;
 }) {
   const { can, t } = useWorkspace();
   const [search, setSearch] = useState("");
@@ -175,7 +178,7 @@ function ResourcePageInner<T extends { id: number }>({
   const pathname = usePathname();
   const linkedId = params.get("open");
   const wantsNew = params.get("new") === "1" && canCreate;
-  const linked = useResource<T>(linkedId && canUpdate ? `${endpoint}/${linkedId}` : null);
+  const linked = useResource<T>(linkedId && canUpdate ? withQuery(`${endpoint}/${linkedId}`, detailQuery ?? {}) : null);
   const linkedRow = linkedId && linked.data ? linked.data : null;
   const rows = list.data?.results ?? [];
   const pages = list.data ? Math.max(1, Math.ceil(list.data.count / 50)) : 1;
@@ -301,6 +304,7 @@ function ResourcePageInner<T extends { id: number }>({
           afterCreate={afterCreate}
           readOnly={readOnly}
           toPayload={toPayload}
+          detailQuery={detailQuery}
           wide={wide}
           onClose={() => router.replace(pathname, { scroll: false })}
           onSaved={refreshAll}
@@ -321,6 +325,7 @@ function ResourcePageInner<T extends { id: number }>({
           afterCreate={afterCreate}
           readOnly={readOnly}
           toPayload={toPayload}
+          detailQuery={detailQuery}
           wide={wide}
           onClose={() => setEditing(null)}
           onSaved={refreshAll}
@@ -352,6 +357,7 @@ function EditDrawer<T extends { id: number }>({
   createExtra,
   afterCreate,
   toPayload,
+  detailQuery,
   wide,
   onClose,
   onSaved,
@@ -374,6 +380,7 @@ function EditDrawer<T extends { id: number }>({
   createExtra?: ReactNode;
   afterCreate?: (row: T) => Promise<void>;
   toPayload?: (values: Values) => Record<string, unknown>;
+  detailQuery?: Record<string, string | number>;
   onClose: () => void;
   onSaved: () => void;
   /** When set, a newly created row stays open (e.g. so a new user can be given roles at once). */
@@ -397,9 +404,9 @@ function EditDrawer<T extends { id: number }>({
   const submit = () =>
     save.run(async () => {
       const payload = { ...defaultPayload(fields, values), ...toPayload?.(values) };
-      if (row) await api.patch(`${endpoint}/${row.id}`, payload);
+      if (row) await api.patch(withQuery(`${endpoint}/${row.id}`, detailQuery ?? {}), payload);
       else {
-        const created = await api.post<T>(endpoint, payload);
+        const created = await api.post<T>(withQuery(endpoint, detailQuery ?? {}), payload);
         await afterCreate?.(created);
         if (onCreated) {
           onSaved();

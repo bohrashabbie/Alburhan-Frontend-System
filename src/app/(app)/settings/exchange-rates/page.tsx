@@ -8,7 +8,7 @@ import { useWorkspace } from "@/lib/workspace";
 
 export default function ExchangeRatesPage() {
   const { locale } = useWorkspace();
-  const currencies = useResource<Page<Currency>>("/organization/currencies");
+  const currencies = useResource<Page<Currency>>("/organization/currencies?page_size=500");
   const options = (currencies.data?.results ?? []).map(
     (item) => [item.code, item.code] as [string, string],
   );
