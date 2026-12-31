@@ -34,9 +34,9 @@ function PriceRow({ item, canEdit, onChanged }: { item: PriceListItem; canEdit: 
       <td className="px-4 py-2.5">
         <span className="block font-mono text-xs text-ink-soft">{item.sku}</span>
         <span className="block">{item.product_name}</span>
+        {Number(item.min_quantity) !== 1 ? <span className="block text-xs text-ink-soft">{t("Min. quantity")} {Number(item.min_quantity)}</span> : null}
         {action.error ? <span className="block text-xs text-danger">{action.field("unit_price") ?? action.error.message}</span> : null}
       </td>
-      <td className="px-4 py-2.5 text-end tabular-nums">{Number(item.min_quantity)}</td>
       <td className="px-4 py-2.5">
         {canEdit ? (
           <input
@@ -77,21 +77,22 @@ function PriceItems({ priceList }: { priceList: PriceList }) {
   const items = useResource<Page<PriceListItem>>(path);
   const [product, setProduct] = useState<Product | null>(null);
   const [price, setPrice] = useState("");
-  const [minQuantity, setMinQuantity] = useState("1");
   const action = useAction();
   const canEdit = can("catalog.price_list.update");
 
-  const add = () =>
+  // Sets the product's price, whether or not it already has one.
+  const save = () =>
     action.run(async () => {
-      await api.post("/catalog/price-list-items", {
-        price_list: priceList.id,
-        product: product?.id,
-        unit_price: price,
-        min_quantity: minQuantity || "1",
-      });
+      if (!product) return;
+      const found = await api.get<Page<PriceListItem>>(withQuery("/catalog/price-list-items", { price_list: priceList.id, product: product.id }));
+      const current = found.results.find((item) => Number(item.min_quantity) === 1);
+      if (current) await api.patch(`/catalog/price-list-items/${current.id}`, { unit_price: price });
+      else await api.post("/catalog/price-list-items", { price_list: priceList.id, product: product.id, unit_price: price, min_quantity: "1" });
+      // Show the product with its new price in the list below.
+      setSearch(product.sku);
+      setPage(1);
       setProduct(null);
       setPrice("");
-      setMinQuantity("1");
       await items.mutate();
     });
 
@@ -108,15 +109,8 @@ function PriceItems({ priceList }: { priceList: PriceList }) {
       </div>
 
       {canEdit ? (
-        <div className="mt-3 grid items-end gap-3 rounded-xl border border-line bg-surface-muted/40 p-4 sm:grid-cols-[minmax(0,1fr)_7rem_8rem_auto]">
+        <div className="mt-3 grid items-end gap-3 rounded-xl border border-line bg-surface-muted/40 p-4 sm:grid-cols-[minmax(0,1fr)_9rem_auto]">
           <ProductPicker label={t("Product")} value={product} onChange={setProduct} error={action.field("product")} />
-          <TextField
-            label={t("Min. quantity")}
-            inputMode="decimal"
-            value={minQuantity}
-            error={action.field("min_quantity")}
-            onChange={(event) => setMinQuantity(event.target.value)}
-          />
           <TextField
             label={`${t("Price")} (${priceList.currency})`}
             inputMode="decimal"
@@ -124,10 +118,10 @@ function PriceItems({ priceList }: { priceList: PriceList }) {
             error={action.field("unit_price")}
             onChange={(event) => setPrice(event.target.value)}
           />
-          <Button disabled={!product || !price} pending={action.pending} onClick={add}>
-            {t("Add")}
+          <Button disabled={!product || !price} pending={action.pending} onClick={save}>
+            {t("Save price")}
           </Button>
-          <div className="sm:col-span-4">
+          <div className="sm:col-span-3">
             <ErrorBanner error={action.error} hideFields />
           </div>
         </div>
@@ -149,7 +143,6 @@ function PriceItems({ priceList }: { priceList: PriceList }) {
           <thead className="border-b border-line bg-surface-muted/60 text-xs tracking-wide text-ink-soft uppercase">
             <tr>
               <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("Product")}</th>
-              <th scope="col" className="px-4 py-2.5 text-end font-medium">{t("Min. quantity")}</th>
               <th scope="col" className="px-4 py-2.5 text-start font-medium">{t("Price")}</th>
               <th scope="col" className="w-24 px-2 py-2.5" />
             </tr>
@@ -157,7 +150,7 @@ function PriceItems({ priceList }: { priceList: PriceList }) {
           <tbody className="divide-y divide-line">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-ink-soft">
+                <td colSpan={3} className="px-4 py-6 text-center text-ink-soft">
                   {t(search.trim() ? "No matches" : "No prices yet.")}
                 </td>
               </tr>

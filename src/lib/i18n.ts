@@ -92,6 +92,7 @@ const AR: Record<string, string> = {
   "All pages": "كل الصفحات",
   "Pages": "الصفحات",
   "Selling price": "سعر البيع",
+  "Save price": "حفظ السعر",
   "Used on new sales. Invoices already made keep their price.": "يُستخدم في المبيعات الجديدة. الفواتير السابقة تحتفظ بسعرها.",
   "Product name, code or barcode": "اسم المنتج أو رمزه أو الباركود",
   "Pieces in hand": "الكمية المتوفرة",
